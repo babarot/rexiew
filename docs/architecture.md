@@ -12,8 +12,9 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
-| 1 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/logging`, `internal/version`, `internal/xdg` | - |
-| 2 | `main` | Calls app.Run | `internal/app` | - |
+| 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | - |
+| 3 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/logging`, `internal/version`, `internal/xdg` | - |
+| 4 | `main` | Calls app.Run | `internal/app` | - |
 
 Standard library packages that reach outside the process:
 
@@ -21,8 +22,8 @@ Standard library packages that reach outside the process:
 |---|---|
 | `net` | none |
 | `net/http` | none |
-| `os/exec` | none |
-| `syscall` | none |
+| `os/exec` | `internal/run` |
+| `syscall` | `internal/run` |
 <!-- layers:end -->
 
 ## Rules

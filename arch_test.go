@@ -28,8 +28,9 @@ var layers = []layer{
 	{"internal/text", 0, nil, nil, "Text that others wrote made fit to draw or to send, as types only it can make"},
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
-	{"internal/app", 1, []string{"internal/logging", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
-	{"", 2, []string{"internal/app"}, nil, "Calls app.Run"},
+	{"internal/run", 1, []string{"internal/xdg"}, nil, "Running other programs: the PATH, time limits, stopping them and their errors"},
+	{"internal/app", 3, []string{"internal/logging", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
+	{"", 4, []string{"internal/app"}, nil, "Calls app.Run"},
 }
 
 // layer is a package's place: its layer, the packages of this module
@@ -48,8 +49,8 @@ type layer struct {
 var reach = map[string][]string{
 	"net":      {},
 	"net/http": {},
-	"os/exec":  {},
-	"syscall":  {},
+	"os/exec":  {"internal/run"},
+	"syscall":  {"internal/run"},
 }
 
 const module = "github.com/babarot/rexiew"
