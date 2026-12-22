@@ -13,6 +13,8 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
 | 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | - |
+| 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs | `internal/logging`, `internal/run`, `internal/xdg` | - |
+| 2 | `internal/gittest` | For tests: repositories, and git with none of the user's settings | `internal/run`, `internal/xdg` | - |
 | 3 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/logging`, `internal/version`, `internal/xdg` | - |
 | 4 | `main` | Calls app.Run | `internal/app` | - |
 

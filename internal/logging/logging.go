@@ -24,6 +24,10 @@ const (
 	// open in several panes.
 	KeyRun     = "run"
 	KeyVersion = "version"
+	KeyError   = "error"
+	// KeyStderr is all that a program wrote to stderr, where the error has
+	// one line of it.
+	KeyStderr = "stderr"
 )
 
 // Rotation defaults: the file is moved aside when it is over MaxSize at

@@ -29,6 +29,8 @@ var layers = []layer{
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
 	{"internal/run", 1, []string{"internal/xdg"}, nil, "Running other programs: the PATH, time limits, stopping them and their errors"},
+	{"internal/git", 2, []string{"internal/logging", "internal/run", "internal/xdg"}, nil, "Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs"},
+	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, and git with none of the user's settings"},
 	{"internal/app", 3, []string{"internal/logging", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
 	{"", 4, []string{"internal/app"}, nil, "Calls app.Run"},
 }
