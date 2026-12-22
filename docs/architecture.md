@@ -1,0 +1,29 @@
+# Architecture
+
+rexiew is split into layers. A package imports only packages of lower layers, and only the outside modules listed for it. The parts of the standard library that reach outside the process (running programs, the network, system calls) belong to the packages named below.
+
+`arch_test.go` holds the table and fails when a package imports what it may not, when a package is not in the table, or when the table allows an import no package makes. The table below is written from it: run `go test -run TestArchitectureDoc -update` after changing it.
+
+<!-- layers:start -->
+| Layer | Package | Does | May import | Outside modules |
+|---|---|---|---|---|
+| 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
+| 0 | `internal/version` | The release version, which the release tooling updates | - | - |
+| 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
+| 1 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/logging`, `internal/version`, `internal/xdg` | - |
+| 2 | `main` | Calls app.Run | `internal/app` | - |
+
+Standard library packages that reach outside the process:
+
+| Package | Only in |
+|---|---|
+| `net` | none |
+| `net/http` | none |
+| `os/exec` | none |
+| `syscall` | none |
+<!-- layers:end -->
+
+## Rules
+
+- State is passed down, never kept in a package variable. The logger and the environment come from `internal/app`, which gives each package what it needs. `slog.SetDefault` and `os.Getenv` are not used.
+- An interface is defined where it is used, so a test can give a made-up one.

@@ -1,0 +1,19 @@
+# rexiew
+
+Review diffs in a [Rex](https://www.superlogical.com/rex) pane and send your comments to the coding agent beside it.
+
+> [!NOTE]
+> rexiew is being written and does nothing useful yet. The first release will be v0.1.0.
+
+## Development
+
+[mise](https://mise.jdx.dev/) runs the tasks: `mise run test`, `mise run lint` and `mise run build`. [docs/architecture.md](docs/architecture.md) tells how the code is laid out.
+
+## Acknowledgements
+
+- [rexdiff](https://github.com/rednafi/rexdiff) by Redowan Delowar is the reference rexiew is written from. rexiew is a new program, not a fork, but it follows how rexdiff behaves in many places and adapts parts of its code, under the MIT License.
+- [herdr-reviewr](https://github.com/persiyanov/herdr-reviewr) gave ideas for the screen.
+
+## License
+
+[MIT](LICENSE)

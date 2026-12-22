@@ -1,0 +1,47 @@
+// Package xdg tells where rexiew keeps its files, by the XDG base directory
+// variables of the environment it is given.
+package xdg
+
+import (
+	"errors"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+const dir = "rexiew"
+
+// Env is an environment, as os.Environ gives it. It is read once, in main,
+// and passed down, so that a test can give one of its own.
+type Env []string
+
+// Get is the value of the variable named key, the last one set winning as it
+// does for a program started with this environment, and empty when none is.
+func (e Env) Get(key string) string {
+	for _, kv := range slices.Backward(e) {
+		if v, ok := strings.CutPrefix(kv, key+"="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// StateDir is where rexiew keeps what it remembers and its log:
+// $XDG_STATE_HOME/rexiew, or ~/.local/state/rexiew.
+func StateDir(env Env) (string, error) {
+	return under(env, "XDG_STATE_HOME", ".local", "state")
+}
+
+// under is rexiew's directory in the one the variable names, or in the
+// default, given below the home directory. The XDG specification has a
+// relative path in the variable ignored.
+func under(env Env, key string, def ...string) (string, error) {
+	if d := env.Get(key); filepath.IsAbs(d) {
+		return filepath.Join(d, dir), nil
+	}
+	home := env.Get("HOME")
+	if !filepath.IsAbs(home) {
+		return "", errors.New("$HOME is not set to an absolute path")
+	}
+	return filepath.Join(append(append([]string{home}, def...), dir)...), nil
+}
