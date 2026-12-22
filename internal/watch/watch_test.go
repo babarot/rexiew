@@ -26,10 +26,11 @@ var both = Change{Files: true, Refs: true}
 
 var errNothing = errors.New("nothing changed")
 
-// next is what Next gives, or no Change when nothing comes for ten minutes.
+// next is what Next gives, or no Change when nothing comes for two minutes,
+// which is longer than Next ever waits between two checks.
 func next(t *testing.T, w *Watcher) Change {
 	t.Helper()
-	ctx, cancel := context.WithTimeoutCause(t.Context(), 10*time.Minute, errNothing)
+	ctx, cancel := context.WithTimeoutCause(t.Context(), 2*time.Minute, errNothing)
 	defer cancel()
 	ch, err := w.Next(ctx)
 	if err != nil && !errors.Is(err, errNothing) {
@@ -470,6 +471,12 @@ func TestNextRests(t *testing.T) {
 				// The minute it took to list does not count.
 				if got := looks[1].Sub(listed); got != tt.every {
 					t.Errorf("the check after a listing came after %v, want %v", got, tt.every)
+				}
+				for range 5 {
+					want(t, w, "a later call", Change{})
+				}
+				if len(looks) < 10 {
+					t.Fatalf("only %d checks", len(looks))
 				}
 				for i := 3; i < len(looks); i++ {
 					if got := looks[i].Sub(looks[i-1]); got != tt.check+tt.every {
