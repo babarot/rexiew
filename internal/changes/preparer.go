@@ -42,11 +42,21 @@ type Text struct {
 	words map[int][]diff.Span // by row, of those asked for
 }
 
+// Pair is the row that took the place of row, or that row took the place of,
+// and -1 when there is none.
+func (t *Text) Pair(row int) int {
+	if t.pair == nil {
+		return -1
+	}
+	return int(t.pair[row]) - 1
+}
+
 // Words are the words to mark in Rows[row]: those that differ from the line
 // it took the place of, or that took its place. They are found when they are
 // first asked for, since in the hardest files it takes seconds to find all.
 func (t *Text) Words(row int) []diff.Span {
-	if t.pair == nil || t.pair[row] == 0 {
+	other := t.Pair(row)
+	if other < 0 {
 		return nil
 	}
 	t.mu.Lock()
@@ -54,7 +64,7 @@ func (t *Text) Words(row int) []diff.Span {
 	if w, ok := t.words[row]; ok {
 		return w
 	}
-	from, to := row, int(t.pair[row]-1)
+	from, to := row, other
 	if from > to { // the deleted line comes first
 		from, to = to, from
 	}
@@ -65,12 +75,15 @@ func (t *Text) Words(row int) []diff.Span {
 	return t.words[row]
 }
 
-// Colors are the parts of the code of a file. The zero Colors has none. It is
-// never changed.
+// Colors are the parts of the code of a file. A nil Colors has none, and so
+// has the zero one. It is never changed.
 type Colors struct{ old, new highlight.Lines }
 
 // Row is the parts of the line in row, a row of the Text of the same file.
 func (c *Colors) Row(row diff.Row) []highlight.Span {
+	if c == nil {
+		return nil
+	}
 	if row.New != 0 {
 		return c.new.At(row.New)
 	}

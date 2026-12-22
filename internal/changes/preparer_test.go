@@ -203,3 +203,22 @@ func TestKept(t *testing.T) {
 		t.Errorf("after it, size %d", k.size)
 	}
 }
+
+func TestPair(t *testing.T) {
+	text := textOf(t, newPreparer(), changed("a.txt", "same\none\ntwo\n", "same\n1\n"))
+	for row, want := range []int{-1, 3, -1, 1} {
+		if got := text.Pair(row); got != want {
+			t.Errorf("Pair(%d) = %d, want %d", row, got, want)
+		}
+	}
+	if got := textOf(t, newPreparer(), changed("a.txt", "", "one\n")).Pair(0); got != -1 {
+		t.Errorf("in a new file, Pair = %d", got)
+	}
+}
+
+func TestNoColors(t *testing.T) {
+	var c *Colors
+	if got := c.Row(diff.Row{New: 1}); got != nil {
+		t.Errorf("Row = %v", got)
+	}
+}
