@@ -1,0 +1,13 @@
+╭ files (11) ────────────────────────────────────╮
+│ M .github/workflows/test.yml             +1 -1 │
+│ M assets/logo.png                       binary │
+│ M cart/cart.go                       ●2 +14 -2 │
+│ A cart/cart_test.go                     +14 -0 │
+│ D cart/legacy.go                     ●1 +0 -10 │
+│ R cart/money.go                          moved │
+│ A internal/price/round.go                +6 -0 │
+│▎A …ound_test.go tap again to open ●12 +1209 -0 │
+│ M scripts/release.sh                      mode │
+│ M go.mod                                 +1 -1 │
+│ M README.md                             +55 -7 │
+╰────────────────────────────────────────────────╯

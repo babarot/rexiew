@@ -2,6 +2,7 @@ package draw
 
 import (
 	"image/color"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -146,4 +147,13 @@ func (s Style) sgr() string {
 		st = st.BackgroundColor(s.Ground)
 	}
 	return st.String()
+}
+
+// Grouped is a count with commas: 20,431.
+func Grouped(n int) text.Line {
+	s := strconv.Itoa(n)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return text.Code(s)
 }

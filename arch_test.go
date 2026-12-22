@@ -36,6 +36,7 @@ var layers = []layer{
 	{"internal/tui/keymap", 1, []string{"internal/near"}, nil, "The actions, their keys, and which action a key press is in each pane"},
 	{"internal/run", 1, []string{"internal/xdg"}, nil, "Running other programs: the PATH, time limits, stopping them and their errors"},
 	{"internal/config", 2, []string{"internal/tui/keymap", "internal/near"}, []string{"github.com/pelletier/go-toml/v2"}, "The settings: their table, and the config file with its mistakes"},
+	{"internal/tui/listpane", 2, []string{"internal/text", "internal/tui/draw", "internal/tui/theme"}, nil, "The list of the changed files: its folders, the cursor and the file shown, also when the files change, and its rows, drawn"},
 	{"internal/git", 2, []string{"internal/logging", "internal/run", "internal/xdg"}, nil, "Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs"},
 	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, and git with none of the user's settings"},
 	{"internal/install", 2, []string{"internal/text", "internal/xdg"}, nil, "Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is"},

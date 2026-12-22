@@ -1,0 +1,20 @@
+╭ Changes (11) ─────────────────────╮
+│ ▾ .github/workflows/              │
+│   M test.yml                +1 -1 │
+│ ▾ assets/                         │
+│   M logo.png               binary │
+│ ▾ cart/                           │
+│   M cart.go             ●2 +14 -2 │
+│   A cart_test.go           +14 -0 │
+│   D legacy.go           ●1 +0 -10 │
+│   R money.go                moved │
+│ ▾ internal/price/                 │
+│   A round.go                +6 -0 │
+│   A round_test.go    ●12 +1209 -0 │
+│ ▾ scripts/                        │
+│   M release.sh               mode │
+│ M go.mod                    +1 -1 │
+│ M README.md                +55 -7 │
+│                                   │
+│                                   │
+╰───────────────────────────────────╯

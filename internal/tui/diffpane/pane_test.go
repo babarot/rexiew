@@ -355,8 +355,8 @@ func TestSize(t *testing.T) {
 		}
 	}
 	for n, want := range map[int]string{0: "0", 999: "999", 1000: "1,000", 20431: "20,431", 1234567: "1,234,567"} {
-		if got := grouped(n).String(); got != want {
-			t.Errorf("grouped(%d) = %q, want %q", n, got, want)
+		if got := draw.Grouped(n).String(); got != want {
+			t.Errorf("draw.Grouped(%d) = %q, want %q", n, got, want)
 		}
 	}
 }

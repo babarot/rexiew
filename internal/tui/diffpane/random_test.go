@@ -257,7 +257,7 @@ func BenchmarkView(b *testing.B) {
 		plain.Colors = nil
 		for name, c := range map[string]Content{"colors": c, "plain": plain} {
 			for _, view := range []string{config.ViewUnified, config.ViewSplit} {
-				b.Run(name+"-"+view+"-"+grouped(n).String(), func(b *testing.B) {
+				b.Run(name+"-"+view+"-"+draw.Grouped(n).String(), func(b *testing.B) {
 					p := opened(b, view, c)
 					b.ReportAllocs()
 					for b.Loop() {

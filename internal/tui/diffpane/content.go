@@ -79,11 +79,11 @@ func Binary(before, after int64) Note {
 func TooLarge(bytes int64, lines int, maxBytes int64, maxLines int) Note {
 	is := size(bytes)
 	if lines > maxLines {
-		is = text.Concat(is, text.Const(", "), grouped(lines), text.Const(" lines"))
+		is = text.Concat(is, text.Const(", "), draw.Grouped(lines), text.Const(" lines"))
 	}
 	return Note{Head: text.Const("Too large to show"), Why: []text.Line{text.Concat(is,
 		text.Const(". rexiew shows files up to "), size(maxBytes),
-		text.Const(" and "), grouped(maxLines), text.Const(" lines."))}}
+		text.Const(" and "), draw.Grouped(maxLines), text.Const(" lines."))}}
 }
 
 // ModeChanged is the note for a file of which only the mode differs.
@@ -121,15 +121,6 @@ func size(n int64) text.Line {
 		s = s[:len(s)-2]
 	}
 	return text.Code(s + " " + units[:1] + "B")
-}
-
-// grouped is n with commas: 50,000.
-func grouped(n int) text.Line {
-	s := strconv.Itoa(n)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	return text.Code(s)
 }
 
 // Title is what stands on the frame of the pane: the file, and how much of it

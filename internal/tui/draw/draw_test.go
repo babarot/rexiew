@@ -387,3 +387,11 @@ func TestRandomText(t *testing.T) {
 		}
 	}
 }
+
+func TestGrouped(t *testing.T) {
+	for n, want := range map[int]string{0: "0", 999: "999", 1000: "1,000", 20431: "20,431", 1234567: "1,234,567", -100: "-100", -1000: "-1,000"} {
+		if got := Grouped(n).String(); got != want {
+			t.Errorf("Grouped(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

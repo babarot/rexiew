@@ -1,0 +1,12 @@
+╭ files (40) ────────────────────────────────────╮
+│ M pkg0/file07.go                         +7 -0 │
+│ M pkg1/file08.go                         +8 -0 │
+│ M pkg1/file09.go                         +9 -0 │
+│ M pkg1/file10.go                        +10 -0 │
+│ M pkg1/file11.go                        +11 -0 │
+│ M pkg1/file12.go                        +12 -0 │
+│ M pkg1/file13.go                        +13 -0 │
+│ M pkg1/file14.go                        +14 -0 │
+│▎M pkg1/file15.go                        +15 -0 │
+│  … 24 more                                     │
+╰────────────────────────────────────────────────╯

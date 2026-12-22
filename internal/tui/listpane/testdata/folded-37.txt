@@ -1,0 +1,14 @@
+╭ Changes (11) ─────────────────────╮
+│ ▾ .github/workflows/              │
+│   M test.yml                +1 -1 │
+│ ▾ assets/                         │
+│   M logo.png               binary │
+│ ▸ cart/                        ●3 │
+│ ▸ internal/price/             ●12 │
+│ ▾ scripts/                        │
+│   M release.sh               mode │
+│ M go.mod                    +1 -1 │
+│ M README.md                +55 -7 │
+│                                   │
+│                                   │
+╰───────────────────────────────────╯
