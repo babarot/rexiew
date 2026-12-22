@@ -11,8 +11,8 @@ import (
 	"log/slog"
 
 	"github.com/babarot/rexiew/internal/logging"
+	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/version"
-	"github.com/babarot/rexiew/internal/xdg"
 )
 
 // LevelEnv names the environment variable that sets the log level; --debug
@@ -52,6 +52,7 @@ func Run(args, env []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(fs.Output(), usage)
 		fs.PrintDefaults()
 	}
+	agent := fs.String("agent", "", "the Rex `block` of the agent rexiew is opened beside")
 	debug := fs.Bool("debug", false, "log at debug level (also "+LevelEnv+"=debug)")
 	showVersion := fs.Bool("version", false, "print the version")
 	if err := fs.Parse(args); err != nil {
@@ -76,32 +77,11 @@ func Run(args, env []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "rexiew: unknown command %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	if err := start(env, *debug); err != nil {
-		fmt.Fprintf(stderr, "rexiew: %v\n", err)
+	if err := start(env, startFlags{agent: *agent, debug: *debug}, stdout); err != nil {
+		fmt.Fprintf(stderr, "rexiew: %s\n", text.Clean(err.Error()).Line())
 		return exitError
 	}
 	return exitOK
-}
-
-// start opens the log and runs the screen.
-func start(environ []string, debug bool) error {
-	env := xdg.Env(environ)
-	level, err := logLevel(debug, env.Get(LevelEnv))
-	if err != nil {
-		return err
-	}
-	dir, err := xdg.StateDir(env)
-	if err != nil {
-		return err
-	}
-	log, closer, err := logging.Open(logging.Options{Path: logging.Path(dir), Level: level})
-	if err != nil {
-		return fmt.Errorf("open the log file: %w", err)
-	}
-	defer func() { _ = closer.Close() }()
-	log = log.With(logging.KeyRun, logging.NewID())
-	log.Info("start", logging.KeyVersion, version.String())
-	return errors.New("there is no screen yet; only --version works")
 }
 
 // logLevel is the log level: debug wins, then the variable.

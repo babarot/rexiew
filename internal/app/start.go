@@ -1,0 +1,104 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+
+	"github.com/charmbracelet/x/term"
+
+	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/git"
+	"github.com/babarot/rexiew/internal/highlight"
+	"github.com/babarot/rexiew/internal/logging"
+	"github.com/babarot/rexiew/internal/state"
+	"github.com/babarot/rexiew/internal/tui"
+	"github.com/babarot/rexiew/internal/version"
+	"github.com/babarot/rexiew/internal/xdg"
+)
+
+// startFlags are the flags of rexiew without a command.
+type startFlags struct {
+	// agent is the Rex block of the agent rexiew was opened beside, which is
+	// where the comments are to go. The key of Rex gives it.
+	agent string
+	debug bool
+}
+
+// start opens the log and shows the screen on out until the user quits.
+func start(environ []string, flags startFlags, out io.Writer) (err error) {
+	env := xdg.Env(environ)
+	level, err := logLevel(flags.debug, env.Get(LevelEnv))
+	if err != nil {
+		return err
+	}
+	stateDir, err := xdg.StateDir(env)
+	if err != nil {
+		return err
+	}
+	configDir, err := xdg.ConfigDir(env)
+	if err != nil {
+		return err
+	}
+	log, closer, err := logging.Open(logging.Options{Path: logging.Path(stateDir), Level: level})
+	if err != nil {
+		return fmt.Errorf("open the log file: %w", err)
+	}
+	defer func() { _ = closer.Close() }()
+	log = log.With(logging.KeyRun, logging.NewID())
+	log.Info("start", logging.KeyVersion, version.String(), "agent", flags.agent)
+	defer func() { log.Info("end", "failed", err != nil) }()
+
+	// What ends the program from outside ends this context, and everything
+	// stops by it: a closed pane sends a hangup.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+	err = show(ctx, environ, log, out, stateDir, filepath.Join(configDir, config.FileName))
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return nil
+	}
+	return err
+}
+
+// show finds the repository of the current directory and runs the screen. What
+// can fail does so before the screen opens, so that it can be read.
+func show(ctx context.Context, environ []string, log *slog.Logger, out io.Writer, stateDir, configPath string) (err error) {
+	if f, ok := out.(*os.File); !ok || !term.IsTerminal(f.Fd()) {
+		return errors.New("the output is not a terminal, and rexiew has nowhere to draw")
+	}
+	repo, err := git.Open(ctx, environ, log, ".")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cerr := repo.Close(); cerr != nil {
+			log.Warn("cannot remove the temporary files", logging.KeyError, cerr)
+		}
+	}()
+
+	settings := config.Load(configPath)
+	store := state.Open(stateDir)
+	kept, err := store.Load()
+	if err != nil {
+		log.Warn("cannot read how the screen was left", logging.KeyError, err)
+	}
+	return tui.Run(ctx, tui.Options{
+		Settings: settings.Settings,
+		Problems: settings.Problems,
+		Version:  "v" + version.Version,
+		Kept:     kept,
+		Store:    store,
+		Changes:  changes.NewReader(repo, log),
+		Files:    changes.NewPreparer(highlight.New(), log),
+		Log:      log,
+		Out:      out,
+		Env:      environ,
+	})
+}

@@ -3,7 +3,11 @@
 Review diffs in a [Rex](https://www.superlogical.com/rex) pane and send your comments to the coding agent beside it.
 
 > [!NOTE]
-> rexiew is being written and does nothing useful yet. The first release will be v0.1.0.
+> rexiew is being written. For now it shows what is not committed in a repository and follows the changes; comments cannot be written yet. The first release will be v0.1.0.
+
+## Trying it
+
+Run `rexiew` in a Git repository. `?` lists the keys that work, and `q` quits.
 
 ## Adding it to Rex
 

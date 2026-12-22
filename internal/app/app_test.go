@@ -27,6 +27,7 @@ func TestRun(t *testing.T) {
 		{"empty command", []string{""}, nil, 2, "", `unknown command ""`},
 		{"bad log level", nil, append([]string{LevelEnv + "=loud"}, env...), 1, "", `REXIEW_LOG_LEVEL: "loud"`},
 		{"no home", nil, nil, 1, "", "$HOME"},
+		{"agent without a block", []string{"--agent"}, nil, 2, "", "needs an argument"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
@@ -52,7 +53,10 @@ func check(t *testing.T, name, got, want string) {
 func TestStartLogs(t *testing.T) {
 	state := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	Run(nil, []string{"XDG_STATE_HOME=" + state}, &stdout, &stderr)
+	if code := Run(nil, []string{"XDG_STATE_HOME=" + state, "XDG_CONFIG_HOME=" + state}, &stdout, &stderr); code != exitError {
+		t.Errorf("without a terminal it exits with %d", code)
+	}
+	check(t, "stderr", stderr.String(), "not a terminal")
 	b, err := os.ReadFile(filepath.Join(state, "rexiew", "logs", "rexiew.log"))
 	if err != nil {
 		t.Fatal(err)

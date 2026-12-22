@@ -29,7 +29,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 3 | `internal/watch` | Finding out that a repository changed, by looking at the times and sizes of its files | `internal/git`, `internal/logging`, `internal/run` | - |
 | 4 | `internal/changes` | What there is to review: the changed files, read again when the repository changes, and each file made ready to draw | `internal/diff`, `internal/git`, `internal/highlight`, `internal/logging`, `internal/run`, `internal/watch` | - |
 | 5 | `internal/tui` | The program on the screen: the layout, which pane gets a key or a press, and the messages between the panes and what is read | `internal/changes`, `internal/config`, `internal/git`, `internal/logging`, `internal/state`, `internal/text`, `internal/tui/diffpane`, `internal/tui/draw`, `internal/tui/keyhelp`, `internal/tui/keymap`, `internal/tui/listpane`, `internal/tui/theme` | `charm.land/bubbletea/v2`, `github.com/charmbracelet/ultraviolet`, `github.com/charmbracelet/x/ansi` |
-| 6 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/config`, `internal/install`, `internal/logging`, `internal/text`, `internal/version`, `internal/xdg` | - |
+| 6 | `internal/app` | Putting it together: the command line, the environment, the log and the signals | `internal/changes`, `internal/config`, `internal/git`, `internal/highlight`, `internal/install`, `internal/logging`, `internal/state`, `internal/text`, `internal/tui`, `internal/version`, `internal/xdg` | `github.com/charmbracelet/x/term` |
 | 7 | `main` | Calls app.Run | `internal/app` | - |
 
 Standard library packages that reach outside the process:
@@ -39,7 +39,7 @@ Standard library packages that reach outside the process:
 | `net` | none |
 | `net/http` | none |
 | `os/exec` | `internal/run` |
-| `syscall` | `internal/run`, `internal/watch` |
+| `syscall` | `internal/app`, `internal/run`, `internal/watch` |
 <!-- layers:end -->
 
 ## Rules

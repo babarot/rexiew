@@ -45,7 +45,7 @@ var layers = []layer{
 	{"internal/watch", 3, []string{"internal/git", "internal/logging", "internal/run"}, nil, "Finding out that a repository changed, by looking at the times and sizes of its files"},
 	{"internal/changes", 4, []string{"internal/diff", "internal/git", "internal/highlight", "internal/logging", "internal/run", "internal/watch"}, nil, "What there is to review: the changed files, read again when the repository changes, and each file made ready to draw"},
 	{"internal/tui", 5, []string{"internal/changes", "internal/config", "internal/git", "internal/logging", "internal/state", "internal/text", "internal/tui/diffpane", "internal/tui/draw", "internal/tui/keyhelp", "internal/tui/keymap", "internal/tui/listpane", "internal/tui/theme"}, []string{"charm.land/bubbletea/v2", "github.com/charmbracelet/ultraviolet", "github.com/charmbracelet/x/ansi"}, "The program on the screen: the layout, which pane gets a key or a press, and the messages between the panes and what is read"},
-	{"internal/app", 6, []string{"internal/config", "internal/install", "internal/logging", "internal/text", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
+	{"internal/app", 6, []string{"internal/changes", "internal/config", "internal/git", "internal/highlight", "internal/install", "internal/logging", "internal/state", "internal/text", "internal/tui", "internal/version", "internal/xdg"}, []string{"github.com/charmbracelet/x/term"}, "Putting it together: the command line, the environment, the log and the signals"},
 	{"", 7, []string{"internal/app"}, nil, "Calls app.Run"},
 }
 
@@ -66,7 +66,7 @@ var reach = map[string][]string{
 	"net":      {},
 	"net/http": {},
 	"os/exec":  {"internal/run"},
-	"syscall":  {"internal/run", "internal/watch"},
+	"syscall":  {"internal/app", "internal/run", "internal/watch"},
 }
 
 const module = "github.com/babarot/rexiew"
