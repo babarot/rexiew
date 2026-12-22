@@ -443,3 +443,34 @@ func TestCloseStopsASnapshot(t *testing.T) {
 		t.Errorf("Close took %v", d)
 	}
 }
+
+// Git looks into a submodule during a snapshot. That must not write there.
+func TestSnapshotLeavesTheIndexOfASubmodule(t *testing.T) {
+	t.Parallel()
+	r, dir := repo(t)
+	inner := filepath.Join(t.TempDir(), "inner")
+	gittest.Init(t, inner)
+	gittest.Write(t, inner, "f", "1\n")
+	gittest.Commit(t, inner, "1")
+	gittest.Git(t, dir, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", inner, "inner")
+	gittest.Commit(t, dir, "submodule")
+	index := filepath.Join(dir, ".git/modules/inner/index")
+	// The same text with another time makes git want to save the new time.
+	old := filepath.Join(dir, "inner", "f")
+	before, err := os.Stat(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := before.ModTime().Add(-3600e9)
+	if err := os.Chtimes(old, later, later); err != nil {
+		t.Fatal(err)
+	}
+	snapshot(t, r)
+	after, err := os.Stat(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sameIndex(before, after) {
+		t.Error("the snapshot wrote the index of the submodule")
+	}
+}

@@ -50,9 +50,13 @@ func Open(ctx context.Context, env []string, log *slog.Logger, dir string) (*Rep
 	}
 	r := &Repo{
 		root: dir,
-		// A partial clone can fetch while it reads. Asking for a password
-		// would write over the screen.
-		env:    append(append(xdg.Env{}, env...), "GIT_TERMINAL_PROMPT=0"),
+		env: append(append(xdg.Env{}, env...),
+			// A partial clone can fetch while it reads. Asking for a password
+			// would write over the screen.
+			"GIT_TERMINAL_PROMPT=0",
+			// git add looks into each submodule, and would write the index of
+			// one to save the next look some time.
+			"GIT_OPTIONAL_LOCKS=0"),
 		log:    log,
 		snap:   snapshots{lock: make(chan struct{}, 1)},
 		limits: defaultLimits,
