@@ -38,16 +38,31 @@ func ConfigDir(env Env) (string, error) {
 	return under(env, "XDG_CONFIG_HOME", ".config")
 }
 
-// under is rexiew's directory in the one the variable names, or in the
-// default, given below the home directory. The XDG specification has a
-// relative path in the variable ignored.
+// ConfigHome is where every program has its settings: $XDG_CONFIG_HOME, or
+// ~/.config.
+func ConfigHome(env Env) (string, error) {
+	return base(env, "XDG_CONFIG_HOME", ".config")
+}
+
+// under is rexiew's directory in the base directory.
 func under(env Env, key string, def ...string) (string, error) {
+	d, err := base(env, key, def...)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(d, dir), nil
+}
+
+// base is the directory the variable names, or the default, given below the
+// home directory. The XDG specification has a relative path in the variable
+// ignored.
+func base(env Env, key string, def ...string) (string, error) {
 	if d := env.Get(key); filepath.IsAbs(d) {
-		return filepath.Join(d, dir), nil
+		return d, nil
 	}
 	home := env.Get("HOME")
 	if !filepath.IsAbs(home) {
 		return "", errors.New("$HOME is not set to an absolute path")
 	}
-	return filepath.Join(append(append([]string{home}, def...), dir)...), nil
+	return filepath.Join(append([]string{home}, def...)...), nil
 }

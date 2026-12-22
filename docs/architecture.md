@@ -19,8 +19,9 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 2 | `internal/config` | The settings: their table, and the config file with its mistakes | `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
 | 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs | `internal/logging`, `internal/run`, `internal/xdg` | - |
 | 2 | `internal/gittest` | For tests: repositories, and git with none of the user's settings | `internal/run`, `internal/xdg` | - |
+| 2 | `internal/install` | Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is | `internal/text`, `internal/xdg` | - |
 | 3 | `internal/watch` | Finding out that a repository changed, by looking at the times and sizes of its files | `internal/git`, `internal/logging`, `internal/run` | - |
-| 4 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/config`, `internal/logging`, `internal/text`, `internal/version`, `internal/xdg` | - |
+| 4 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/config`, `internal/install`, `internal/logging`, `internal/text`, `internal/version`, `internal/xdg` | - |
 | 5 | `main` | Calls app.Run | `internal/app` | - |
 
 Standard library packages that reach outside the process:

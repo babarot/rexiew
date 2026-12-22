@@ -25,9 +25,13 @@ agent beside it.
 Usage:
   rexiew [flags]
   rexiew config check [path]
+  rexiew install
+  rexiew uninstall
 
 Commands:
   config check  print the mistakes in the config file, without starting
+  install       add rexiew to Rex: a key that opens it, and its Lua module
+  uninstall     take out of Rex what install added
 
 Flags:
 `
@@ -61,8 +65,13 @@ func Run(args, env []string, stdout, stderr io.Writer) int {
 		return exitOK
 	}
 	if fs.NArg() > 0 {
-		if fs.Arg(0) == "config" {
-			return runConfig(fs.Args()[1:], env, stdout, stderr)
+		switch args := fs.Args()[1:]; fs.Arg(0) {
+		case "config":
+			return runConfig(args, env, stdout, stderr)
+		case "install":
+			return runInstall(args, env, programPath, stdout, stderr)
+		case "uninstall":
+			return runUninstall(args, env, stdout, stderr)
 		}
 		fmt.Fprintf(stderr, "rexiew: unknown command %q\n", fs.Arg(0))
 		return exitUsage

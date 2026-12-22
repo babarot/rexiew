@@ -5,6 +5,10 @@ Review diffs in a [Rex](https://www.superlogical.com/rex) pane and send your com
 > [!NOTE]
 > rexiew is being written and does nothing useful yet. The first release will be v0.1.0.
 
+## Adding it to Rex
+
+`rexiew install` adds a key to Rex that opens rexiew beside the agent, and `rexiew uninstall` takes it out again. [docs/install.md](docs/install.md) tells what they write, how to have rexiew in a layout, and what to do with Nix.
+
 ## Development
 
 [mise](https://mise.jdx.dev/) runs the tasks: `mise run test`, `mise run lint` and `mise run build`. [docs/architecture.md](docs/architecture.md) tells how the code is laid out.

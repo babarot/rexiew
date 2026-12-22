@@ -53,3 +53,11 @@ func TestStateDirWithoutHome(t *testing.T) {
 		}
 	}
 }
+
+func TestConfigHome(t *testing.T) {
+	for env, want := range map[string]string{"XDG_CONFIG_HOME=/config": "/config", "XDG_CONFIG_HOME=config": "/home/a/.config"} {
+		if got, err := ConfigHome(Env{"HOME=/home/a", env}); err != nil || got != want {
+			t.Errorf("with %s it is %q, %v; want %q", env, got, err, want)
+		}
+	}
+}
