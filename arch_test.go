@@ -24,6 +24,7 @@ import (
 // on purpose.
 var layers = []layer{
 	{"internal/diff", 0, nil, []string{"znkr.io/diff"}, "What changed between two texts, as rows: lines, words, hunks and the pairs of the split view"},
+	{"internal/highlight", 0, nil, []string{"github.com/alecthomas/chroma/v3"}, "What the parts of source code are: keywords, comments and so on, whatever their colors"},
 	{"internal/logging", 0, nil, nil, "The slog logger, the log file and the attribute keys"},
 	{"internal/near", 0, nil, nil, "The name closest to a mistyped one, for did-you-mean"},
 	{"internal/state", 0, nil, nil, "How the screen was left, kept for the next time"},

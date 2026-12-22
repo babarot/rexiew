@@ -8,6 +8,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | Layer | Package | Does | May import | Outside modules |
 |---|---|---|---|---|
 | 0 | `internal/diff` | What changed between two texts, as rows: lines, words, hunks and the pairs of the split view | - | `znkr.io/diff` |
+| 0 | `internal/highlight` | What the parts of source code are: keywords, comments and so on, whatever their colors | - | `github.com/alecthomas/chroma/v3` |
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
 | 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
 | 0 | `internal/state` | How the screen was left, kept for the next time | - | - |
