@@ -1,5 +1,3 @@
-// Parts adapted from rexdiff (MIT), Copyright (c) 2026 Redowan Delowar.
-
 // Package text makes text that others wrote fit to draw or to send: the
 // contents and names of files, what Git and gh print, pull requests, the
 // names of agents. An escape sequence in a file must not reach the terminal,

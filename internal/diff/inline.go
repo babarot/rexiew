@@ -28,10 +28,8 @@ const (
 // have too little in common or are too long. A span can end between the
 // parts of one character on the screen, such as a letter and its accent.
 //
-// It compares words by their longest common subsequence. Should marks
-// read poorly, github.com/sergi/go-diff is the one to compare it with:
-// its DiffCleanupSemantic moves the edges of what changed to where a
-// reader expects them, which this does not do.
+// It compares words by their longest common subsequence, and does not move the
+// edges of a change to where a reader would expect them.
 func Inline(old, new string) (oldSpans, newSpans []Span) {
 	if max(len(old), len(new)) > maxInlineBytes {
 		return nil, nil
