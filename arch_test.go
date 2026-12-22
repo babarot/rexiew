@@ -39,6 +39,7 @@ var layers = []layer{
 	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, and git with none of the user's settings"},
 	{"internal/install", 2, []string{"internal/text", "internal/xdg"}, nil, "Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is"},
 	{"internal/watch", 3, []string{"internal/git", "internal/logging", "internal/run"}, nil, "Finding out that a repository changed, by looking at the times and sizes of its files"},
+	{"internal/changes", 4, []string{"internal/diff", "internal/git", "internal/highlight", "internal/logging", "internal/run", "internal/watch"}, nil, "What there is to review: the changed files, read again when the repository changes, and each file made ready to draw"},
 	{"internal/app", 4, []string{"internal/config", "internal/install", "internal/logging", "internal/text", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
 	{"", 5, []string{"internal/app"}, nil, "Calls app.Run"},
 }

@@ -28,6 +28,8 @@ const (
 	// KeyStderr is all that a program wrote to stderr, where the error has
 	// one line of it.
 	KeyStderr = "stderr"
+	// KeyPath is a file of the repository.
+	KeyPath = "path"
 )
 
 // Rotation defaults: the file is moved aside when it is over MaxSize at
