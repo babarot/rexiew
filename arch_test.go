@@ -32,6 +32,7 @@ var layers = []layer{
 	{"internal/tui/theme", 0, nil, []string{"github.com/charmbracelet/x/ansi"}, "The built-in themes, and every color of the screen by what it means"},
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
+	{"internal/tui/draw", 1, []string{"internal/text", "internal/tui/theme"}, []string{"github.com/charmbracelet/x/ansi"}, "What every pane draws with: lines of styled text cut by cells, frames, the scrollbar and the places to press"},
 	{"internal/tui/keymap", 1, []string{"internal/near"}, nil, "The actions, their keys, and which action a key press is in each pane"},
 	{"internal/run", 1, []string{"internal/xdg"}, nil, "Running other programs: the PATH, time limits, stopping them and their errors"},
 	{"internal/config", 2, []string{"internal/tui/keymap", "internal/near"}, []string{"github.com/pelletier/go-toml/v2"}, "The settings: their table, and the config file with its mistakes"},
