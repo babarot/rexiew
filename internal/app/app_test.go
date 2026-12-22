@@ -24,6 +24,7 @@ func TestRun(t *testing.T) {
 		{"help", []string{"--help"}, nil, 0, "", "Usage:"},
 		{"unknown flag", []string{"--nope"}, nil, 2, "", "not defined: -nope"},
 		{"unknown command", []string{"nope"}, nil, 2, "", `unknown command "nope"`},
+		{"empty command", []string{""}, nil, 2, "", `unknown command ""`},
 		{"bad log level", nil, append([]string{LevelEnv + "=loud"}, env...), 1, "", `REXIEW_LOG_LEVEL: "loud"`},
 		{"no home", nil, nil, 1, "", "$HOME"},
 	} {

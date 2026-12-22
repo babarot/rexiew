@@ -31,8 +31,10 @@ var layers = []layer{
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
 	{"internal/tui/keymap", 1, []string{"internal/near"}, nil, "The actions, their keys, and which action a key press is in each pane"},
 	{"internal/run", 1, []string{"internal/xdg"}, nil, "Running other programs: the PATH, time limits, stopping them and their errors"},
+	{"internal/config", 2, []string{"internal/tui/keymap", "internal/near"}, []string{"github.com/pelletier/go-toml/v2"}, "The settings: their table, and the config file with its mistakes"},
 	{"internal/git", 2, []string{"internal/logging", "internal/run", "internal/xdg"}, nil, "Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs"},
 	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, and git with none of the user's settings"},
+	{"internal/app", 3, []string{"internal/config", "internal/logging", "internal/text", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
 	{"", 4, []string{"internal/app"}, nil, "Calls app.Run"},
 }
 

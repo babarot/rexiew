@@ -10,7 +10,6 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/diff` | What changed between two texts, as rows: lines, words, hunks and the pairs of the split view | - | `znkr.io/diff` |
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
 | 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
-| 0 | `internal/state` | How the screen was left, kept for the next time | - | - |
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |

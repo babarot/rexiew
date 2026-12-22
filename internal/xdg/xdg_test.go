@@ -23,6 +23,28 @@ func TestStateDir(t *testing.T) {
 	}
 }
 
+func TestConfigDir(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		env  Env
+		want string
+	}{
+		{"the variable", Env{"HOME=/home/a", "XDG_CONFIG_HOME=/config"}, "/config/rexiew"},
+		{"not set", Env{"HOME=/home/a", "XDG_STATE_HOME=/state"}, "/home/a/.config/rexiew"},
+		{"relative", Env{"HOME=/home/a", "XDG_CONFIG_HOME=config"}, "/home/a/.config/rexiew"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ConfigDir(tt.env)
+			if err != nil || got != tt.want {
+				t.Errorf("got %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+	if got, err := ConfigDir(nil); err == nil {
+		t.Errorf("without a home it is %q, want an error", got)
+	}
+}
+
 // Without a home, a file must not end up in the repository under review.
 func TestStateDirWithoutHome(t *testing.T) {
 	for _, env := range []Env{nil, {"HOME="}, {"HOME=here"}} {

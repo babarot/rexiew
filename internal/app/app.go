@@ -24,6 +24,10 @@ agent beside it.
 
 Usage:
   rexiew [flags]
+  rexiew config check [path]
+
+Commands:
+  config check  print the mistakes in the config file, without starting
 
 Flags:
 `
@@ -52,13 +56,16 @@ func Run(args, env []string, stdout, stderr io.Writer) int {
 		}
 		return exitUsage
 	}
-	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "rexiew: unknown command %q\n", fs.Arg(0))
-		return exitUsage
-	}
 	if *showVersion {
 		fmt.Fprintln(stdout, "rexiew", version.String())
 		return exitOK
+	}
+	if fs.NArg() > 0 {
+		if fs.Arg(0) == "config" {
+			return runConfig(fs.Args()[1:], env, stdout, stderr)
+		}
+		fmt.Fprintf(stderr, "rexiew: unknown command %q\n", fs.Arg(0))
+		return exitUsage
 	}
 	if err := start(env, *debug); err != nil {
 		fmt.Fprintf(stderr, "rexiew: %v\n", err)

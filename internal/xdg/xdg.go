@@ -32,6 +32,12 @@ func StateDir(env Env) (string, error) {
 	return under(env, "XDG_STATE_HOME", ".local", "state")
 }
 
+// ConfigDir is where the user's settings are: $XDG_CONFIG_HOME/rexiew, or
+// ~/.config/rexiew.
+func ConfigDir(env Env) (string, error) {
+	return under(env, "XDG_CONFIG_HOME", ".config")
+}
+
 // under is rexiew's directory in the one the variable names, or in the
 // default, given below the home directory. The XDG specification has a
 // relative path in the variable ignored.
