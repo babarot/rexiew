@@ -28,6 +28,7 @@ var layers = []layer{
 	{"internal/near", 0, nil, nil, "The name closest to a mistyped one, for did-you-mean"},
 	{"internal/state", 0, nil, nil, "How the screen was left, kept for the next time"},
 	{"internal/text", 0, nil, nil, "Text that others wrote made fit to draw or to send, as types only it can make"},
+	{"internal/tui/theme", 0, nil, []string{"github.com/charmbracelet/x/ansi"}, "The built-in themes, and every color of the screen by what it means"},
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
 	{"internal/tui/keymap", 1, []string{"internal/near"}, nil, "The actions, their keys, and which action a key press is in each pane"},

@@ -12,6 +12,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
 | 0 | `internal/state` | How the screen was left, kept for the next time | - | - |
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
+| 0 | `internal/tui/theme` | The built-in themes, and every color of the screen by what it means | - | `github.com/charmbracelet/x/ansi` |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
 | 1 | `internal/tui/keymap` | The actions, their keys, and which action a key press is in each pane | `internal/near` | - |
