@@ -8,6 +8,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | Layer | Package | Does | May import | Outside modules |
 |---|---|---|---|---|
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
+| 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
 | 1 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/logging`, `internal/version`, `internal/xdg` | - |

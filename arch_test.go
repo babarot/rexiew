@@ -24,6 +24,7 @@ import (
 // on purpose.
 var layers = []layer{
 	{"internal/logging", 0, nil, nil, "The slog logger, the log file and the attribute keys"},
+	{"internal/text", 0, nil, nil, "Text that others wrote made fit to draw or to send, as types only it can make"},
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
 	{"internal/app", 1, []string{"internal/logging", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
