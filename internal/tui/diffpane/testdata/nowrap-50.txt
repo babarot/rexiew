@@ -1,0 +1,32 @@
+    …  ⋯ 22 lines  @@ -23,18 +23,30 @@           ↑¦
+   23   uts an item into the cart.               █¦
+   24   *Cart) Add(it Item) { c.items = append(c…█¦
+   25                                            █¦
+▎  26 -  adds up the prices of the items.        █¦
+   26 +  adds up the price times the quantity of…█¦
+   27   *Cart) Total() (int, error) {            █¦
+   28   (c.items) == 0 {                         █¦
+   29   rn 0, ErrEmpty                           █¦
+   30                                            █¦
+   31    0                                       █¦
+   32    it := range c.items {                   █¦
+   33 - += it.Price                              █¦
+   33 + += it.Price * it.Qty                     █¦
+   34                                            █¦
+   35    sum, nil                                █¦
+   36                                            █¦
+   37                                            █¦
+   38 + e takes the item with the SKU out of the…█¦
+   39 + art had the item.                        █¦
+   40 + *Cart) Remove(sku string) bool {         █¦
+   41 +  it := range c.items {                   █¦
+   42 + t.SKU == sku {                           █¦
+   43 + items = append(c.items[:i], c.items[i+1:…█¦
+   44 + turn true                                █¦
+   45 +                                          █¦
+   46 +                                          █¦
+   47 +  false                                   █¦
+   48 +                                          █¦
+   49 +                                          │¦
+   50    takes everything out.                   │¦
+   51   *Cart) Clear() { c.items = nil }         ↓¦

@@ -1,0 +1,80 @@
+empty:
+
+
+
+                                                       Empty file
+
+
+
+
+
+binary:
+
+                                                       Binary file
+
+                                                    12.4 KB → 15.1 KB
+                                             It has no lines to comment on.
+
+
+
+
+new binary:
+
+                                                       Binary file
+
+                                                         1 byte
+                                             It has no lines to comment on.
+
+
+
+
+large:
+
+
+                                                    Too large to show
+
+                                 3.2 MB. rexiew shows files up to 2 MB and 50,000 lines.
+
+
+
+
+many lines:
+
+
+                                                    Too large to show
+
+                          120 KB, 60,000 lines. rexiew shows files up to 2 MB and 50,000 lines.
+
+
+
+
+mode:
+
+
+                                               Only the file mode changed
+
+                                                     100644 → 100755
+
+
+
+
+moved:
+
+                                              Moved, with no change inside
+
+                                                      cart/price.go
+                                                     → cart/money.go
+
+
+
+
+failed:
+
+
+                                                 Could not read the file
+
+                           fatal: unable to read tree 5c1a9e2f0b8d7c6a5e4f3a2b1c0d9e8f7a6b5c4d
+
+
+
+

@@ -1,0 +1,318 @@
+package diffpane
+
+import (
+	"math/rand"
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/diff"
+	"github.com/babarot/rexiew/internal/highlight"
+	"github.com/babarot/rexiew/internal/tui/draw"
+)
+
+// source is where the made-up input comes from: the numbers of a seed, or the
+// bytes of the fuzzer.
+type source func(n int) int
+
+var pieces = []string{"a", "foo", " ", "  ", "(", ", ", "\t", "日本", "e\u0301", "\u0301", "\u200d", "\ufe0f", "👩\u200d💻", "👨\u200d👩\u200d👧\u200d👦",
+	"🇯🇵", "🇯", "\u202e", "\x1b[31m", "\r", "\x00", "\xff", "\xe3\x81", "\u0e33", "स्ते", "\u0d4e", "#\ufe0f\u20e3", "\u00ad", "\u200b", "}", "return x"}
+
+func madeUpText(pick source, lines int) string {
+	var b strings.Builder
+	for range pick(lines) {
+		// Many lines alike, so that some are in both versions.
+		for range pick(3) {
+			b.WriteString(pieces[pick(len(pieces))])
+		}
+		if pick(30) == 0 {
+			b.WriteString(strings.Repeat(pieces[pick(len(pieces))], pick(900)))
+		}
+		b.WriteString([]string{"\n", "\n", "\n", "\r\n"}[pick(4)])
+	}
+	s := b.String()
+	if pick(4) == 0 {
+		s = strings.TrimSuffix(s, "\n")
+	}
+	return s
+}
+
+func madeUpSyntax(pick source, lines int) highlight.Lines {
+	out := make(highlight.Lines, pick(lines+1))
+	for i := range out {
+		at := 0
+		for range pick(3) {
+			start := at + pick(5)
+			at = start + 1 + pick(5)
+			out[i] = append(out[i], highlight.Span{Start: start, End: at, Kind: highlight.Kind(1 + pick(5))})
+		}
+	}
+	return out
+}
+
+// exercise does things at random to a pane with random text, and checks after
+// each that what it draws is whole, and that its places agree with it.
+func exercise(t *testing.T, pick source, steps int) {
+	content := func(old string) (Content, string) {
+		now := madeUpText(pick, 60)
+		if pick(3) > 0 && old != "" { // mostly the old one with something in it
+			ls := strings.SplitAfter(old, "\n")
+			i := pick(len(ls))
+			now = strings.Join(ls[:i], "") + madeUpText(pick, 5) + strings.Join(ls[min(i+pick(4), len(ls)):], "")
+		}
+		c := file(t, "a", old, now)
+		from, to := madeUpSyntax(pick, 60), madeUpSyntax(pick, 60)
+		c.Colors = func(r diff.Row) []highlight.Span {
+			if r.New == 0 {
+				return from.At(r.Old)
+			}
+			return to.At(r.New)
+		}
+		return c, old
+	}
+	p := New(mocha(t), settings())
+	c, old := content(madeUpText(pick, 60))
+	p.Show(c, Place{})
+	var places []Place
+	var before []Content
+	for range steps {
+		moved := false
+		switch pick(20) {
+		case 0:
+			p.SetSize(pick(200), pick(40), pick(3) == 0)
+		case 1:
+			p.SetSize(pick(20), pick(6), pick(3) == 0)
+		case 2:
+			view := []string{config.ViewUnified, config.ViewSplit}[pick(2)]
+			p.SetSettings(config.Diff{View: view, Wrap: pick(2) == 0, Signs: pick(2) == 0, ScrollOff: pick(9)})
+		case 3:
+			p.SetPen(draw.Pen{Widths: ansi.Method(pick(2))})
+		case 4, 5:
+			c, old = content(old)
+			p.Show(c, p.Place())
+		case 6:
+			before, places = append(before, p.content), append(places, p.Place())
+			i := pick(len(places))
+			p.Show(before[i], places[i])
+		case 7:
+			p.Scroll(pick(60) - 30)
+		case 8, 9, 10:
+			hits := p.View().Places
+			if len(hits) > 0 {
+				at := hits[pick(len(hits))]
+				top := p.top
+				h := hits.At(at.X+pick(max(at.W, 1)), at.Y+pick(max(at.H, 1)))
+				if got := p.Press(h); got == OnLine && p.top != top {
+					t.Fatalf("a click on a line scrolled from %d to %d", top, p.top)
+				}
+			}
+		case 11:
+			p.Right()
+		case 12:
+			p.Left()
+		default:
+			moved = true
+			switch pick(9) {
+			case 0:
+				p.Down(pick(9) - 4)
+			case 1:
+				p.Page(1 - 2*pick(2))
+			case 2:
+				p.HalfPage(1 - 2*pick(2))
+			case 3:
+				p.Start()
+			case 4:
+				p.End()
+			case 5:
+				moved = p.NextChange()
+			case 6:
+				moved = p.PrevChange()
+			case 7:
+				moved = p.OpenFold()
+			case 8:
+				moved = p.CloseFold()
+			}
+		}
+		check(t, p, moved)
+	}
+}
+
+func check(t *testing.T, p *Pane, moved bool) {
+	t.Helper()
+	lines := screen(t, p)
+	v := p.View()
+	for i, l := range v.Lines {
+		if strings.ContainsFunc(ansi.Strip(l.String()), func(r rune) bool { return r < ' ' || r == 0x7f || r == 0x202e }) {
+			t.Fatalf("line %d has a character that is not to be drawn: %q", i, l)
+		}
+	}
+	for _, pl := range v.Places {
+		if pl.X < 0 || pl.Y < 0 || pl.W < 0 || pl.H <= 0 || pl.X+pl.W > p.width || pl.Y+pl.H > p.height {
+			// In a pane too narrow for its gutter a side is outside.
+			if p.width > 20 {
+				t.Fatalf("%+v is outside of a pane of %d by %d", pl, p.width, p.height)
+			}
+		}
+	}
+	if !p.hasLines() || p.height == 0 {
+		return
+	}
+	if p.top < 0 || p.top > max(p.total()-p.height, 0) {
+		t.Fatalf("the top is %d of %d rows, %d in sight", p.top, p.total(), p.height)
+	}
+	if want := min(p.total()-p.top, p.height); p.width > 30 {
+		rows := 0
+		for _, pl := range v.Places {
+			if _, ok := pl.Target.(rowTarget); ok && pl.X == 0 {
+				rows += pl.H
+			}
+		}
+		if rows != want {
+			t.Fatalf("%d of %d rows can be pressed", rows, want)
+		}
+	}
+	if it := p.items[p.itemOf[p.cursor]]; it.kind == foldItem && int(it.a) != p.cursor {
+		t.Fatalf("the cursor is on row %d, inside of a fold", p.cursor)
+	}
+	if moved && p.width > 1 {
+		i := int(p.itemOf[p.cursor])
+		if first := p.tops[i] + p.within; first < p.top || first >= p.top+p.height {
+			t.Fatalf("the cursor is at row %d, and %d rows from %d are in sight\n%s", first, p.height, p.top, strings.Join(lines, "\n"))
+		}
+	}
+	// The heights that were counted are those drawn.
+	i := p.itemAt(p.top)
+	for row, n := range map[int]int{int(p.items[i].a): p.code[0], int(p.items[i].b): p.code[1]} {
+		if p.items[i].kind != foldItem && row >= 0 && len(p.shape(row, n).starts) > p.heightOf(i) {
+			t.Fatalf("row %d is drawn in %d rows, and counted as %d", row, len(p.shape(row, n).starts), p.heightOf(i))
+		}
+	}
+}
+
+func TestRandom(t *testing.T) {
+	for seed := range int64(100) {
+		exercise(t, rand.New(rand.NewSource(seed)).Intn, 40)
+	}
+}
+
+func FuzzPane(f *testing.F) {
+	f.Add([]byte("a seed of no meaning"))
+	f.Add([]byte{0, 1, 2, 3, 250, 17, 99, 4, 4, 4, 31, 200, 7, 8, 9, 5, 0, 0, 1})
+	f.Fuzz(func(t *testing.T, b []byte) {
+		n := 0
+		pick := func(max int) int {
+			if len(b) == 0 {
+				return 0
+			}
+			v := int(b[n%len(b)])<<8 | int(b[(n*7+3)%len(b)])
+			n++
+			return (v + n/len(b)) % max
+		}
+		exercise(t, pick, min(len(b), 60))
+	})
+}
+
+// big is a file of n lines of code, with a change in every hundredth.
+func big(b testing.TB, n int) Content {
+	with := map[int]string{}
+	for i := 50; i < n; i += 100 {
+		with[i] = "\tif err := run(ctx, \"日本\", i); err != nil { return fmt.Errorf(\"line %d: %w\", i, err) }\n"
+	}
+	line := "\tfor _, it := range items { sum += it.Price * it.Quantity } // adds up what is there"
+	old := strings.Repeat(line+"\n", n)
+	ls := strings.SplitAfter(old, "\n")
+	for i, s := range with {
+		ls[i] = s
+	}
+	return colored(b, "a.go", old, strings.Join(ls, ""))
+}
+
+func opened(b testing.TB, view string, c Content) *Pane {
+	s := settings()
+	s.View = view
+	p := show(b, c, s, 170, 50)
+	p.opened = []lines{{0, 1 << 40}}
+	p.relayout(func() {})
+	p.jump(p.total() / 2)
+	return p
+}
+
+func BenchmarkView(b *testing.B) {
+	for _, n := range []int{1_000, 100_000} {
+		c := big(b, n)
+		// So many lines get no colors, but a frame should not depend on that.
+		of := big(b, 1_000).Colors
+		c.Colors = func(r diff.Row) []highlight.Span {
+			if r.New != 0 {
+				r.New = (r.New-1)%1_000 + 1
+			}
+			if r.Old != 0 {
+				r.Old = (r.Old-1)%1_000 + 1
+			}
+			return of(r)
+		}
+		plain := c
+		plain.Colors = nil
+		for name, c := range map[string]Content{"colors": c, "plain": plain} {
+			for _, view := range []string{config.ViewUnified, config.ViewSplit} {
+				b.Run(name+"-"+view+"-"+grouped(n).String(), func(b *testing.B) {
+					p := opened(b, view, c)
+					b.ReportAllocs()
+					for b.Loop() {
+						for _, l := range p.View().Lines {
+							_ = l.String()
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+// BenchmarkMove is a key and the frame after it.
+func BenchmarkMove(b *testing.B) {
+	p := opened(b, config.ViewUnified, big(b, 100_000))
+	d := 1
+	for b.Loop() {
+		p.Page(d)
+		d = -d
+		p.View()
+	}
+}
+
+func BenchmarkResize(b *testing.B) {
+	p := opened(b, config.ViewUnified, big(b, 100_000))
+	w := 0
+	for b.Loop() {
+		w++
+		p.SetSize(100+w%50, 50, false)
+	}
+}
+
+func BenchmarkShow(b *testing.B) {
+	c := big(b, 100_000)
+	p := opened(b, config.ViewUnified, c)
+	b.Run("same", func(b *testing.B) {
+		for b.Loop() {
+			p.Show(c, p.Place())
+		}
+	})
+	b.Run("again", func(b *testing.B) {
+		again := big(b, 100_001)
+		at := p.Place()
+		for b.Loop() {
+			p.Show(again, at)
+		}
+	})
+}
+
+// BenchmarkLongLine is a frame in the middle of a line of two million bytes.
+func BenchmarkLongLine(b *testing.B) {
+	p := show(b, file(b, "a", "", strings.Repeat("var a=1;", 250_000)+"\n"), settings(), 170, 50)
+	p.jump(p.total() / 2)
+	for b.Loop() {
+		p.View()
+	}
+}

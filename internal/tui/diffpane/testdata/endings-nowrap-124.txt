@@ -1,0 +1,8 @@
+╭ a.txt  +2 -2 ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│▎   1     -  long long long long long long long long long long long long long long long long long long long long  ␍       │
+│    2     -                                                                                                               │
+│        1 +  long long long long long long long long long long long long long long long long long long long long          │
+│        2 +                                                                                                               │
+│                                                                                                                          │
+│                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

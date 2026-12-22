@@ -1,0 +1,34 @@
+╭ cart/cart.go  +14 -2 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│    …   …  ⋯ 22 unmodified lines  @@ -23,18 +23,30 @@                                                                                                                   │
+│   23   // Add puts an item into the cart.                                          │ 23   // Add puts an item into the cart.                                           │
+│   24   func (c *Cart) Add(it Item) { c.items = append(c.items, it) }               │ 24   func (c *Cart) Add(it Item) { c.items = append(c.items, it) }                │
+│   25                                                                               │ 25                                                                                │
+│▎  26 - // Total adds up the prices of the items.                                   │ 26 + // Total adds up the price times the quantity of each item, before any disc… │
+│   27   func (c *Cart) Total() (int, error) {                                       │ 27   func (c *Cart) Total() (int, error) {                                        │
+│   28       if len(c.items) == 0 {                                                  │ 28       if len(c.items) == 0 {                                                   │
+│   29           return 0, ErrEmpty                                                  │ 29           return 0, ErrEmpty                                                   │
+│   30       }                                                                       │ 30       }                                                                        │
+│   31       sum := 0                                                                │ 31       sum := 0                                                                 │
+│   32       for _, it := range c.items {                                            │ 32       for _, it := range c.items {                                             │
+│   33 -         sum += it.Price                                                     │ 33 +         sum += it.Price * it.Qty                                             │
+│   34       }                                                                       │ 34       }                                                                        │
+│   35       return sum, nil                                                         │ 35       return sum, nil                                                          │
+│   36   }                                                                           │ 36   }                                                                            │
+│   37                                                                               │ 37                                                                                │
+│                                                                                    │ 38 + // Remove takes the item with the SKU out of the cart. It reports whether    │
+│                                                                                    │ 39 + // the cart had the item.                                                    │
+│                                                                                    │ 40 + func (c *Cart) Remove(sku string) bool {                                     │
+│                                                                                    │ 41 +     for i, it := range c.items {                                             │
+│                                                                                    │ 42 +         if it.SKU == sku {                                                   │
+│                                                                                    │ 43 +             c.items = append(c.items[:i], c.items[i+1:]...)                  │
+│                                                                                    │ 44 +             return true                                                      │
+│                                                                                    │ 45 +         }                                                                    │
+│                                                                                    │ 46 +     }                                                                        │
+│                                                                                    │ 47 +     return false                                                             │
+│                                                                                    │ 48 + }                                                                            │
+│                                                                                    │ 49 +                                                                              │
+│   38   // Clear takes everything out.                                              │ 50   // Clear takes everything out.                                               │
+│   39   func (c *Cart) Clear() { c.items = nil }                                    │ 51   func (c *Cart) Clear() { c.items = nil }                                     │
+│   40                                                                               │ 52                                                                                │
+│    …   …  ⋯ 2 unmodified lines                                                                                                                                         │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

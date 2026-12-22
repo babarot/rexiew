@@ -1,0 +1,30 @@
+    1   // Package cart is a shopping cart.      ↑¦
+    2   package cart                             █¦
+    3                                            █¦
+    4   import (                                 █¦
+    5     "errors"                               █¦
+    6     "slices"                               █¦
+▎   7   )                                        █¦
+    8                                            █¦
+    9   // ErrEmpty is returned for a cart with  █¦
+        nothing in it.                           █¦
+   10   var ErrEmpty = errors.New("cart: empty") █¦
+   11                                            █¦
+   12   // Item is something to buy.             █¦
+   13   type Item struct {                       █¦
+   14     SKU   string                           █¦
+   15     Name  string // 名前                   │¦
+   16     Price int                              │¦
+   17     Qty   int                              │¦
+   18   }                                        │¦
+   19                                            │¦
+   20   // Cart holds the items to buy.          │¦
+   21   type Cart struct{ items []Item }         │¦
+   22                                            │¦
+   23   // Add puts an item into the cart.       │¦
+   24   func (c *Cart) Add(it Item) { c.items =  │¦
+        append(c.items, it) }                    │¦
+   25                                            │¦
+   26 - // Total adds up the prices of the items.│¦
+   26 + // Total adds up the price times the     │¦
+        quantity of each item, before any        ↓¦
