@@ -1,0 +1,12 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                         rexiew 
+╭───────────────────────────────────────────────────────────────────────────╮ ╭ Changes (0) ───────╮
+│                                                                           │ │                    │
+│                          No uncommitted changes                           │ │                    │
+│                                                                           │ │                    │
+│                   The files are as in the last commit:                    │ │                    │
+│                         8d0e4b7 cart: add Remove                          │⋮│                    │
+│                                                                           │ │                    │
+│                                                                           │ │                    │
+│                                                                           │ │                    │
+╰───────────────────────────────────────────────────────────────────────────╯ ╰────────────────────╯
+ ? all keys  q quit                                                                                 

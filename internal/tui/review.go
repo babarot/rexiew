@@ -1,0 +1,256 @@
+package tui
+
+import (
+	"context"
+	"maps"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/diffpane"
+	"github.com/babarot/rexiew/internal/tui/listpane"
+)
+
+// review is what is being looked at: the changes as they were last read, and
+// the file of them on the screen.
+type review struct {
+	reader Reader
+	files  Preparer
+
+	state  *changes.State // nil until the changes were read once
+	err    error          // why the last read failed
+	byPath map[string]changes.File
+
+	// chosen is the file to show, and shown the one the pane has. They differ
+	// while the lines of the chosen one are being prepared: until then the
+	// pane keeps what it has, so that nothing flickers.
+	chosen, shown changes.File
+	// request is the number of the last file asked for. An answer to an
+	// earlier one is dropped.
+	request int
+	drop    context.CancelFunc // ends what is asked for
+	// places are where one was in each file.
+	places map[string]diffpane.Place
+
+	spin int // steps of the spinner, 0 while it is not shown yet
+}
+
+type (
+	updateMsg struct{ changes.Update }
+	textMsg   struct {
+		request int
+		text    *changes.Text
+	}
+	colorsMsg struct {
+		request int
+		colors  *changes.Colors
+	}
+	slowMsg struct{ request int }
+	spinMsg struct{}
+)
+
+const (
+	// patience is how long nothing is said about something that takes time.
+	// Most of it is over sooner, and would only flicker.
+	patience   = 200 * time.Millisecond
+	spinnerGap = 100 * time.Millisecond
+)
+
+func (r *review) loading() bool { return r.state == nil && r.err == nil }
+
+// behind reports that the changes shown may not be what they are now.
+func (r *review) behind() bool { return r.state != nil && r.err != nil }
+
+// waiting reports that keys have nothing to act on yet, but soon will.
+func (m *model) waiting() bool {
+	return m.loading() || m.chosen.Path != m.shown.Path
+}
+
+// next waits for what the reader tells next. It is called once at the start,
+// and again when the last answer was taken in.
+func (m *model) next() tea.Cmd {
+	return m.jobs.run(func() tea.Msg {
+		u, err := m.reader.Next(m.jobs.ctx)
+		if err != nil { // the program has ended
+			return nil
+		}
+		return updateMsg{u}
+	})
+}
+
+func (m *model) onUpdate(u changes.Update) tea.Cmd {
+	was := m.err
+	m.err = u.Err
+	var cmds []tea.Cmd
+	switch {
+	case u.Err != nil && u.State != nil && (was == nil || u.Asked):
+		cmds = append(cmds, m.say(text.Concat(text.Const("refresh failed: "), text.Clean(u.Err.Error()).Line())))
+	case u.Err == nil && u.Asked && !u.Changed:
+		cmds = append(cmds, m.say(text.Const("read the changes again: nothing new")))
+	}
+	if u.State != nil && u.State != m.state {
+		m.state = u.State
+		cmds = append(cmds, m.setFiles(u.State))
+	}
+	m.showNote()
+	return tea.Batch(cmds...)
+}
+
+// setFiles takes the changes as they are now. The list tells which file is
+// shown then: the same one, or what comes in its place.
+func (m *model) setFiles(s *changes.State) tea.Cmd {
+	m.byPath = make(map[string]changes.File, len(s.Files))
+	list := make([]listpane.File, len(s.Files))
+	for i, f := range s.Files {
+		m.byPath[f.Path] = f
+		list[i] = listed(f)
+	}
+	if s.TooMany > 0 {
+		m.list.SetTooMany(s.TooMany)
+	} else {
+		m.list.SetFiles(list)
+	}
+	maps.DeleteFunc(m.places, func(p string, _ diffpane.Place) bool { return !m.has(p) })
+	return m.follow()
+}
+
+func (r *review) has(path string) bool {
+	_, ok := r.byPath[path]
+	return ok
+}
+
+// follow opens the file the list shows, when it is not the one on the screen
+// or is not what it was.
+func (m *model) follow() tea.Cmd {
+	l, ok := m.list.Shown()
+	if !ok {
+		m.forget()
+		m.chosen, m.shown = changes.File{}, changes.File{}
+		return nil
+	}
+	if f := m.byPath[l.Path]; f != m.chosen {
+		return m.open(f)
+	}
+	return nil
+}
+
+// forget drops what is asked for.
+func (r *review) forget() {
+	r.request++
+	if r.drop != nil {
+		r.drop()
+		r.drop = nil
+	}
+}
+
+// open shows a file, at once when it is known and else as soon as it is.
+func (m *model) open(f changes.File) tea.Cmd {
+	m.forget()
+	m.chosen = f
+	if t, c := m.files.Ready(f); t != nil {
+		return m.show(f, t, c)
+	}
+	ctx, n := m.ask()
+	prepare := m.jobs.run(func() tea.Msg {
+		t, err := m.files.Text(ctx, f)
+		if err != nil { // another file was asked for
+			return nil
+		}
+		return textMsg{n, t}
+	})
+	if f.Path == m.shown.Path {
+		return prepare
+	}
+	return tea.Batch(prepare, tea.Tick(patience, func(time.Time) tea.Msg { return slowMsg{n} }))
+}
+
+// ask is the context and the number of what is asked for now.
+func (m *model) ask() (context.Context, int) {
+	if m.drop != nil {
+		m.drop()
+	}
+	ctx, drop := context.WithCancel(m.jobs.ctx)
+	m.drop = drop
+	return ctx, m.request
+}
+
+func (m *model) onText(msg textMsg) tea.Cmd {
+	if msg.request != m.request {
+		return nil
+	}
+	return m.show(m.chosen, msg.text, nil)
+}
+
+func (m *model) onColors(msg colorsMsg) {
+	if msg.request == m.request {
+		m.diff.SetColors(msg.colors.Row)
+	}
+}
+
+// onSlow tells that the file takes its time, in place of the one before.
+func (m *model) onSlow(msg slowMsg) {
+	if msg.request == m.request && m.shown.Path != m.chosen.Path {
+		at := m.leave(m.chosen)
+		m.shown = changes.File{File: m.chosen.File}
+		m.shown.Old.ID, m.shown.New.ID = "", "" // it is there by its name only
+		c := named(m.chosen)
+		c.Note = diffpane.Note{Head: text.Const("Loading the file…"), Tone: diffpane.Quiet}
+		m.diff.Show(c, at)
+	}
+}
+
+// leave keeps where one is in the file on the screen, for as long as that file
+// is there. It gives the place to be at in f, which can be the same file under
+// a new name.
+func (m *model) leave(f changes.File) diffpane.Place {
+	was, at := m.shown.Path, m.diff.Place()
+	if m.has(was) {
+		m.places[was] = at
+	}
+	if p, ok := m.places[f.Path]; ok || was == "" || was != f.OldPath {
+		return p
+	}
+	return at
+}
+
+// show puts a file on the screen, and asks for its colors when they are not
+// known: the text is what one waits for.
+func (m *model) show(f changes.File, t *changes.Text, c *changes.Colors) tea.Cmd {
+	at := m.leave(f)
+	m.shown = f
+	m.diff.Show(content(f, t, c), at)
+	if c != nil {
+		return nil
+	}
+	ctx, n := m.ask()
+	return m.jobs.run(func() tea.Msg {
+		c, err := m.files.Colors(ctx, f)
+		if err != nil {
+			return nil
+		}
+		return colorsMsg{n, c}
+	})
+}
+
+// waitForSpinner starts the spinner when the first read takes long.
+func waitForSpinner() tea.Cmd {
+	return tea.Tick(patience, func(time.Time) tea.Msg { return spinMsg{} })
+}
+
+func (m *model) onSpin() tea.Cmd {
+	if !m.loading() {
+		return nil
+	}
+	m.spin++
+	m.showNote()
+	return tea.Tick(spinnerGap, func(time.Time) tea.Msg { return spinMsg{} })
+}
+
+// showNote says in place of a file why there is none.
+func (m *model) showNote() {
+	if n, ok := m.note(); ok {
+		m.diff.Show(diffpane.Content{Note: n}, diffpane.Place{})
+	}
+}

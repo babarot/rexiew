@@ -44,8 +44,9 @@ var layers = []layer{
 	{"internal/tui/diffpane", 3, []string{"internal/config", "internal/diff", "internal/highlight", "internal/text", "internal/tui/draw", "internal/tui/theme"}, nil, "The pane with the diff of one file: where the cursor is, what is in sight and folded, and its rows, drawn"},
 	{"internal/watch", 3, []string{"internal/git", "internal/logging", "internal/run"}, nil, "Finding out that a repository changed, by looking at the times and sizes of its files"},
 	{"internal/changes", 4, []string{"internal/diff", "internal/git", "internal/highlight", "internal/logging", "internal/run", "internal/watch"}, nil, "What there is to review: the changed files, read again when the repository changes, and each file made ready to draw"},
-	{"internal/app", 4, []string{"internal/config", "internal/install", "internal/logging", "internal/text", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
-	{"", 5, []string{"internal/app"}, nil, "Calls app.Run"},
+	{"internal/tui", 5, []string{"internal/changes", "internal/config", "internal/git", "internal/logging", "internal/state", "internal/text", "internal/tui/diffpane", "internal/tui/draw", "internal/tui/keyhelp", "internal/tui/keymap", "internal/tui/listpane", "internal/tui/theme"}, []string{"charm.land/bubbletea/v2", "github.com/charmbracelet/ultraviolet", "github.com/charmbracelet/x/ansi"}, "The program on the screen: the layout, which pane gets a key or a press, and the messages between the panes and what is read"},
+	{"internal/app", 6, []string{"internal/config", "internal/install", "internal/logging", "internal/text", "internal/version", "internal/xdg"}, nil, "Putting it together: the command line, the environment and the log"},
+	{"", 7, []string{"internal/app"}, nil, "Calls app.Run"},
 }
 
 // layer is a package's place: its layer, the packages of this module

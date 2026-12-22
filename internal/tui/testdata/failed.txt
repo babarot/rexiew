@@ -1,0 +1,12 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                         rexiew 
+╭───────────────────────────────────────────────────────────────────────────╮ ╭ Changes ───────────╮
+│                                                                           │ │                    │
+│                        Could not read the changes                         │ │                    │
+│                                                                           │ │                    │
+│                   git diff: fatal: unable to read tree                    │ │                    │
+│                      rexiew keeps trying by itself.                       │⋮│                    │
+│                                                                           │ │                    │
+│                                                                           │ │                    │
+│                                                                           │ │                    │
+╰───────────────────────────────────────────────────────────────────────────╯ ╰────────────────────╯
+ ● config: 1 error  r try again  ? all keys  q quit                                                 

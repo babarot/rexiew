@@ -1,0 +1,40 @@
+ uncommitted      ‹ 1 Changes ›               1/3 
+╭ keys ──────────────────────────────────────────╮
+│                                 rexiew v0.1.0  │
+│                                                │
+│ ▾ the diff pane ─────────────────────────────  │
+│   ]               next change                  │
+│   [               previous change              │
+│   h left          scroll left; fold opened     │
+│                   lines                        │
+│   l right         scroll right; open a fold    │
+│   enter           open a fold                  │
+│ ▸ the file list (2) · not on a narrow screen   │
+│ ▸ anywhere (15) ─────────────────────────────  │
+│ ▸ a popup (3) · only in a popup ─────────────  │
+│ ▸ this list (7) ─────────────────────────────  │
+│ ▸ mouse (5) ─────────────────────────────────  │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+╰────────────────────────────────────────────────╯
+ esc close                                        

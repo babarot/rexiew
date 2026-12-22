@@ -1,0 +1,30 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                         rexiew 
+╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────────╮
+│    …   …  ⋯ 20 unmodified lines  @@ -21,14 +21,26 @@                                            ↑│
+│   21  21   // line 21                                                                           █│
+│   22  22   // line 22                                                                           █│
+│   23  23   // line 23                                                                           █│
+│▎  24     - // Total adds up the prices of the items.                                            █│
+│       24 + // Total adds up the price times the quantity of each item.                          █│
+│   25  25   func (c *Cart) Total() (int, error) {                                                █│
+│   26  26       if len(c.items) == 0 {                                                           █│
+│   27  27           return 0, ErrEmpty                                                           █│
+│   28  28       }                                                                                █│
+│   29  29       sum := 0                                                                         █│
+│   30  30       for _, it := range c.items {                                                     █│
+│   31     -         sum += it.Price                                                              ││
+│       31 +         sum += it.Price * it.Qty                                                     ││
+│   32  32       }                                                                                ││
+│   33  33       return sum, nil                                                                  ││
+│   34  34   }                                                                                    ││
+│       35 +                                                                                      ││
+│       36 + // Remove takes the item with the SKU out of the cart. It reports whether            ↓│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                 ⋯                                                  
+╭ Changes (4) ─────────────────────────────────────────────────────────────────────────────────────╮
+│ ▾ cart/                                                                                         ↑│
+│   M cart.go                                                                               +14 -2█│
+│   A cart_test.go                                                                          +14 -0█│
+│ M go.mod                                                                                   +1 -1↓│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ tab list pane  ↑↓ move  ? all keys  q quit                                                         

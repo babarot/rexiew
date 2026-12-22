@@ -1,0 +1,12 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                         rexiew 
+╭───────────────────────────────────────────────────────────────────────────╮ ╭ Changes (20,431) ──╮
+│                                                                           │ │                    │
+│                  20,431 files changed: too many to show                   │ │                    │
+│                                                                           │ │                    │
+│                        rexiew shows up to 20,000.                         │ │                    │
+│                 Generated files missing from .gitignore?                  │⋮│                    │
+│                                                                           │ │                    │
+│                                                                           │ │                    │
+│                                                                           │ │                    │
+╰───────────────────────────────────────────────────────────────────────────╯ ╰────────────────────╯
+ ? all keys  q quit                                                                                 

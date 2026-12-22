@@ -1,0 +1,174 @@
+package tui
+
+import (
+	"context"
+	"log/slog"
+
+	tea "charm.land/bubbletea/v2"
+	uv "github.com/charmbracelet/ultraviolet"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/tui/diffpane"
+	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/listpane"
+	"github.com/babarot/rexiew/internal/tui/theme"
+)
+
+// model is the state of the screen.
+type model struct {
+	log      *slog.Logger
+	jobs     *jobs
+	settings config.Settings
+	problems config.Problems
+	version  string
+
+	width, height int
+	pen           draw.Pen
+	terminal      theme.Terminal
+	theme         *theme.Theme
+
+	diff *diffpane.Pane
+	list *listpane.Pane
+	// over is the popup that is open, or nil.
+	over popup
+
+	review
+	message message
+	drag    drag
+
+	// position is where the list is, and hidden that it is not shown.
+	position string
+	hidden   bool
+	// inList tells that the list has the focus. Ask listFocused, since a list
+	// that is not on the screen cannot have it.
+	inList bool
+	size   listSize
+
+	tap int // the number of the last first press of two
+
+	// held are the keys pressed while there was nothing for them to act on
+	// yet.
+	held []string
+}
+
+func newModel(ctx context.Context, o Options) (*model, error) {
+	m := &model{
+		log:      o.Log,
+		jobs:     newJobs(ctx, o.Log),
+		settings: o.Settings,
+		problems: o.Problems,
+		version:  o.Version,
+		position: o.Settings.FileList.Position,
+		review:   review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
+		size: listSize{store: o.Store, columns: o.Kept.ListWidth, rows: o.Kept.ListHeight,
+			set: o.Settings.FileList.Width},
+	}
+	t, err := m.chooseTheme()
+	if err != nil {
+		return nil, err
+	}
+	m.theme = t
+	m.diff = diffpane.New(t, o.Settings.Diff)
+	m.list = listpane.New(t)
+	return m, nil
+}
+
+// Init asks for what the screen is drawn from.
+func (m *model) Init() tea.Cmd {
+	return tea.Batch(m.next(), waitForSpinner(), m.askTerminal())
+}
+
+// Update takes in one message.
+func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	defer logPanic(m.log)
+	cmd := m.take(msg)
+	// What was taken in can have been what held keys were waiting for.
+	for len(m.held) > 0 && !m.waiting() {
+		key := m.held[0]
+		m.held = m.held[1:]
+		cmd = tea.Batch(cmd, m.press(key))
+	}
+	m.arrange()
+	return m, cmd
+}
+
+func (m *model) take(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+		m.drag = drag{}
+	case tea.KeyPressMsg:
+		return m.onKey(msg.Key())
+	case tea.MouseClickMsg:
+		return m.onClick(msg.Mouse())
+	case tea.MouseMotionMsg:
+		m.onDrag(msg.Mouse())
+	case tea.MouseReleaseMsg:
+		return m.onRelease()
+	case tea.MouseWheelMsg:
+		m.onWheel(msg.Mouse())
+
+	case updateMsg:
+		return tea.Batch(m.onUpdate(msg.Update), m.next())
+	case textMsg:
+		return m.onText(msg)
+	case colorsMsg:
+		m.onColors(msg)
+	case slowMsg:
+		m.onSlow(msg)
+	case spinMsg:
+		return m.onSpin()
+	case messageOverMsg:
+		if msg.id == m.message.id {
+			m.hush()
+		}
+	case tapOverMsg:
+		if msg.tap == m.tap {
+			m.list.StopWaiting()
+		}
+	case savedMsg:
+		return m.onSaved(msg)
+
+	case tea.ModeReportMsg:
+		// Bubble Tea counts an emoji of several characters as one from here
+		// on, and so must whatever draws.
+		if msg.Mode == ansi.ModeUnicodeCore && !msg.Value.IsNotRecognized() && !msg.Value.IsPermanentlyReset() {
+			m.setPen(draw.Pen{Widths: ansi.GraphemeWidth})
+		}
+	case uv.DarkColorSchemeEvent:
+		return m.onScheme(true)
+	case uv.LightColorSchemeEvent:
+		return m.onScheme(false)
+	case tea.BackgroundColorMsg:
+		m.terminal.Background = msg.Color
+		return m.retheme()
+	case tea.ForegroundColorMsg:
+		m.terminal.Foreground = msg.Color
+		return m.retheme()
+	case uv.UnknownOscEvent:
+		return m.onOSC(string(msg))
+	}
+	return nil
+}
+
+func (m *model) setPen(p draw.Pen) {
+	m.pen = p
+	m.diff.SetPen(p)
+	m.list.SetPen(p)
+	if k, ok := m.over.(*keysPopup); ok {
+		k.help.SetPen(p)
+	}
+}
+
+// View is the screen as the terminal is to show it.
+func (m *model) View() tea.View {
+	defer logPanic(m.log)
+	v := tea.NewView(m.screen().String())
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	// Without this a terminal may tell of ? as shift and /.
+	v.KeyboardEnhancements.ReportAlternateKeys = true
+	v.ProgramStatus = m.status()
+	return v
+}
