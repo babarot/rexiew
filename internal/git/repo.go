@@ -23,8 +23,12 @@ import (
 type Repo struct {
 	root  string // a real path, with no link in it
 	index string // the real index, which only git itself writes
-	env   xdg.Env
-	log   *slog.Logger
+	// gitDir has what is of this worktree alone, such as HEAD, and common what
+	// all worktrees of the repository share. They are one folder unless this
+	// is a linked worktree.
+	gitDir, common string
+	env            xdg.Env
+	log            *slog.Logger
 
 	// life ends when the Repo is closed, which stops a snapshot under way.
 	life context.Context
@@ -69,6 +73,12 @@ func Open(ctx context.Context, env []string, log *slog.Logger, dir string) (*Rep
 	}
 	// Asked, not put together: a linked worktree has its index elsewhere.
 	if r.index, err = r.path(ctx, "rev-parse", "--path-format=absolute", "--git-path", "index"); err != nil {
+		return nil, err
+	}
+	if r.gitDir, err = r.path(ctx, "rev-parse", "--path-format=absolute", "--git-dir"); err != nil {
+		return nil, err
+	}
+	if r.common, err = r.path(ctx, "rev-parse", "--path-format=absolute", "--git-common-dir"); err != nil {
 		return nil, err
 	}
 	r.life, r.end = context.WithCancelCause(context.WithoutCancel(ctx))
