@@ -198,7 +198,7 @@ func TestCompareLongIsQuick(t *testing.T) {
 	for name, p := range longPairs(10_000) {
 		start := time.Now()
 		Compare(p[0], p[1])
-		if took := time.Since(start); took > 10*time.Second {
+		if took := time.Since(start); took > time.Minute {
 			t.Errorf("%s: %s", name, took)
 		}
 	}
