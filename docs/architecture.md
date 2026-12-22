@@ -9,13 +9,17 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 |---|---|---|---|---|
 | 0 | `internal/diff` | What changed between two texts, as rows: lines, words, hunks and the pairs of the split view | - | `znkr.io/diff` |
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
+| 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
+| 0 | `internal/state` | How the screen was left, kept for the next time | - | - |
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
+| 1 | `internal/tui/keymap` | The actions, their keys, and which action a key press is in each pane | `internal/near` | - |
 | 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | - |
+| 2 | `internal/config` | The settings: their table, and the config file with its mistakes | `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
 | 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs | `internal/logging`, `internal/run`, `internal/xdg` | - |
 | 2 | `internal/gittest` | For tests: repositories, and git with none of the user's settings | `internal/run`, `internal/xdg` | - |
-| 3 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/logging`, `internal/version`, `internal/xdg` | - |
+| 3 | `internal/app` | Putting it together: the command line, the environment and the log | `internal/config`, `internal/logging`, `internal/text`, `internal/version`, `internal/xdg` | - |
 | 4 | `main` | Calls app.Run | `internal/app` | - |
 
 Standard library packages that reach outside the process:
