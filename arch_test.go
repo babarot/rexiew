@@ -23,6 +23,7 @@ import (
 // A package not in the table fails the test, so a new one is placed here
 // on purpose.
 var layers = []layer{
+	{"internal/diff", 0, nil, []string{"znkr.io/diff"}, "What changed between two texts, as rows: lines, words, hunks and the pairs of the split view"},
 	{"internal/logging", 0, nil, nil, "The slog logger, the log file and the attribute keys"},
 	{"internal/text", 0, nil, nil, "Text that others wrote made fit to draw or to send, as types only it can make"},
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
