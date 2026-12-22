@@ -1,0 +1,88 @@
+╭ keys ────────────────────────────────────────────────────────────────────╮
+│                                                           rexiew v0.1.0  │
+│                                                                          │
+│ ▾ the diff pane ───────────────────────────────────────────────────────  │
+│   c               comment on the line, or on the selection               │
+│   e               edit the comment, else open the editor                 │
+│   d               delete the comment the cursor is on                    │
+│   ]               next change                                            │
+│   [               previous change                                        │
+│   n               next comment                                           │
+│   N               previous comment                                       │
+│   :               go to a line                                           │
+│   ctrl+f          find in this file                                      │
+│   v               select lines (j/k stretch)                             │
+│   space           select the line and go down                            │
+│   h left          scroll left; fold opened lines                         │
+│   l right         scroll right; open a fold                              │
+│   enter           comment on the lines chosen, or the line; open a fold  │
+│ ▾ the file list · not in this pane ────────────────────────────────────  │
+│   h left          fold the folder                                        │
+│   l right         unfold the folder                                      │
+│   j k             move, opening the file                                 │
+│   enter           a folder: fold or unfold; a file: go to its diff       │
+│ ▾ anywhere ────────────────────────────────────────────────────────────  │
+│   j down          down                                                   │
+│   k up            up                                                     │
+│   1 2 3           Changes, Files, PR tab                                 │
+│   s               send the comments to the agent                         │
+│   S               send, choosing the agent                               │
+│   y               copy the comments                                      │
+│   ,               settings                                               │
+│   Q               quit, dropping unsent comments                         │
+│   f               next file                                              │
+│   F               previous file                                          │
+│   |               side by side / unified                                 │
+│   w               wrap long lines                                        │
+│   m               Markdown: rendered / source                            │
+│   p               move the file list                                     │
+│   z               hide the file list                                     │
+│   <               widen the file list                                    │
+│   >               narrow the file list                                   │
+│   shift+tab       next scope: uncommitted, branch, last turn             │
+│   pgup            a page up                                              │
+│   pgdown          a page down                                            │
+│   ctrl+u          half a page up                                         │
+│   ctrl+d          half a page down                                       │
+│   C               the list of comments                                   │
+│   /               search the files and the code                          │
+│   r               read the changes again                                 │
+│   o               open the PR in the browser                             │
+│   B               the branch the branch scope compares with              │
+│   G               the commits the commits scope shows                    │
+│   tab             the other pane                                         │
+│   ?               this list                                              │
+│   q               quit; unsent comments are kept                         │
+│   esc             clear, close, cancel                                   │
+│   ctrl+c          quit at once                                           │
+│ ▾ writing a comment · only while writing ──────────────────────────────  │
+│   enter           save                                                   │
+│   shift+enter     new line                                               │
+│   esc             cancel                                                 │
+│ ▾ a popup · only in a popup ───────────────────────────────────────────  │
+│   j k             move                                                   │
+│   enter           choose                                                 │
+│   1-9             choose by number                                       │
+│   v               commits: a range of them                               │
+│   type            base branch: filter, or a revision                     │
+│   esc             close                                                  │
+│ ▾ this list ───────────────────────────────────────────────────────────  │
+│   j k             scroll                                                 │
+│   space pgdown    ten rows down                                          │
+│   pgup            ten rows up                                            │
+│   ctrl+d          five rows down                                         │
+│   ctrl+u          five rows up                                           │
+│   z enter         fold or unfold a section                               │
+│   w               what's new: the release notes                          │
+│   esc ? q         close                                                  │
+│ ▾ mouse ───────────────────────────────────────────────────────────────  │
+│   click           a row: cursor; a pane: focus; a header: tab, scope     │
+│   double click    a row: comment                                         │
+│   click a fold    open its lines                                         │
+│   click a comment the cursor on it; again: edit it                       │
+│   drag            line numbers: select lines; code: copy; the border of  │
+│                   a pane: resize                                         │
+│   wheel           scroll                                                 │
+│   scrollbar       ↑ ↓: a line; the track: jump, drag                     │
+│   click outside   a popup: close                                         │
+╰──────────────────────────────────────────────────────────────────────────╯

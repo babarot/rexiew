@@ -1,0 +1,53 @@
+╭ keys ────────────────────────────────────────────────────────────────────╮
+│                                                           rexiew v0.1.0  │
+│                                                                          │
+│ ▾ the diff pane ───────────────────────────────────────────────────────  │
+│   ]               next change                                            │
+│   [               previous change                                        │
+│   h left          scroll left; fold opened lines                         │
+│   l right         scroll right; open a fold                              │
+│   enter           open a fold                                            │
+│ ▾ the file list · not in this pane ────────────────────────────────────  │
+│   h left          fold the folder                                        │
+│   l right         unfold the folder                                      │
+│   j k             move, opening the file                                 │
+│   enter           a folder: fold or unfold; a file: go to its diff       │
+│ ▾ anywhere ────────────────────────────────────────────────────────────  │
+│   j down          down                                                   │
+│   k up            up                                                     │
+│   1               Changes tab                                            │
+│   f               next file                                              │
+│   F               previous file                                          │
+│   |               side by side / unified                                 │
+│   w               wrap long lines                                        │
+│   p               move the file list                                     │
+│   z               hide the file list                                     │
+│   pgup            a page up                                              │
+│   pgdown          a page down                                            │
+│   ctrl+u          half a page up                                         │
+│   ctrl+d          half a page down                                       │
+│   r               read the changes again                                 │
+│   tab             the other pane                                         │
+│   ?               this list                                              │
+│   q               quit                                                   │
+│   esc             clear, close, cancel                                   │
+│   ctrl+c          quit at once                                           │
+│ ▾ a popup · only in a popup ───────────────────────────────────────────  │
+│   j k             move                                                   │
+│   enter           choose                                                 │
+│   esc             close                                                  │
+│ ▾ this list ───────────────────────────────────────────────────────────  │
+│   j k             scroll                                                 │
+│   space pgdown    ten rows down                                          │
+│   pgup            ten rows up                                            │
+│   ctrl+d          five rows down                                         │
+│   ctrl+u          five rows up                                           │
+│   z enter         fold or unfold a section                               │
+│   esc ? q         close                                                  │
+│ ▾ mouse ───────────────────────────────────────────────────────────────  │
+│   click           a row: cursor; a pane: focus                           │
+│   click a fold    open its lines                                         │
+│   wheel           scroll                                                 │
+│   scrollbar       ↑ ↓: a line; the track: jump, drag                     │
+│   click outside   a popup: close                                         │
+╰──────────────────────────────────────────────────────────────────────────╯
