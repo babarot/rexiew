@@ -238,8 +238,8 @@ func TestSecondAmidATurn(t *testing.T) {
 	}
 }
 
-// TestWrittenAgainAndAgain has an agent write one file all the time from the
-// start of a turn. The snapshot has some of that in it, and the file has only
+// TestWrittenAgainAndAgain has an agent write one file all the time while a
+// turn starts. The snapshot has some of that in it, and the file has only
 // the time of its last write.
 func TestWrittenAgainAndAgain(t *testing.T) {
 	t.Parallel()
@@ -258,10 +258,11 @@ func TestWrittenAgainAndAgain(t *testing.T) {
 	p.wants("Waiting for the first turn")
 	time.Sleep(2500 * time.Millisecond)
 	stop, stopped := make(chan struct{}), make(chan struct{})
-	s.is("b1", "working")
+	// Before the turn, as the snapshot can be over before the first one in there.
+	gittest.Write(t, dir, "zz/kept.go", "package main // version 0\n")
 	go func() {
 		defer close(stopped)
-		for i := 0; ; i++ {
+		for i := 1; ; i++ {
 			select {
 			case <-stop:
 				return
@@ -270,6 +271,7 @@ func TestWrittenAgainAndAgain(t *testing.T) {
 			}
 		}
 	}()
+	s.is("b1", "working")
 	p.logs("the start of a turn is taken", 1)
 	close(stop)
 	<-stopped
