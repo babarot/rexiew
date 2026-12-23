@@ -139,7 +139,7 @@ func (p *Pane) draw(i, from, to int, zones []zone) ([]draw.Line, draw.Places, *d
 		for n := from; n < to; n++ {
 			out = append(out, draw.Join(lead(n, s.line), s.row(n)))
 		}
-		return out, draw.Places{place(0, room, int(it.a), false), place(0, 2+p.gutter()-1, int(it.a), true)}, nil
+		return out, draw.Places{place(0, room, int(it.a), false), place(0, p.codeAt(0)-1, int(it.a), true)}, nil
 	}
 
 	// Where the two sides are two rows, only the one the cursor is on has the
@@ -171,10 +171,9 @@ func (p *Pane) draw(i, from, to int, zones []zone) ([]draw.Line, draw.Places, *d
 	if b < 0 {
 		b = a
 	}
-	x := 2 + old.width + 1
-	numbers := p.gutter() - 1
+	x := p.sideAt(1)
 	return out, draw.Places{place(0, x, a, false), place(x, room-x, b, false),
-		place(0, 2+numbers, a, true), place(x, numbers, b, true)}, nil
+		place(0, p.codeAt(0)-1, a, true), place(x, p.codeAt(1)-1-x, b, true)}, nil
 }
 
 // bold is l with all of its text bold.

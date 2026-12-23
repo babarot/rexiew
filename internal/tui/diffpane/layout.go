@@ -197,6 +197,26 @@ func (p *Pane) gutter() int {
 	return 2*p.digits + 6
 }
 
+// sideAt is the cell of the pane that the old side starts at, 0, or the new one, 1.
+// The first has the two cells before every line.
+func (p *Pane) sideAt(n int) int {
+	if n == 0 {
+		return 0
+	}
+	return p.codeAt(0) + p.code[0] + 1
+}
+
+// codeAt is the cell of the pane that the code of a side starts at.
+func (p *Pane) codeAt(n int) int {
+	switch {
+	case !p.split:
+		return p.gutter()
+	case n == 0:
+		return 2 + p.gutter()
+	}
+	return p.sideAt(1) + p.gutter()
+}
+
 func (p *Pane) placeLines() {
 	d := p.content.Diff
 	p.lineOf = make([]int32, len(d.Rows))
