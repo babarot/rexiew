@@ -176,7 +176,7 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	case tea.KeyPressMsg:
 		return tea.Batch(m.lostRelease(), m.onKey(msg.Key()))
 	case tea.PasteMsg:
-		return m.onPaste(msg.Content)
+		return tea.Batch(m.lostRelease(), m.onPaste(msg.Content))
 	case tea.MouseClickMsg:
 		m.message.drops = false
 		return m.onClick(msg.Mouse())
@@ -186,7 +186,7 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		}
 		return m.onDrag(msg.Mouse())
 	case tea.MouseReleaseMsg:
-		return m.onRelease()
+		return tea.Batch(m.copyPicked(), m.onRelease())
 	case tea.MouseWheelMsg:
 		return m.onWheel(msg.Mouse())
 

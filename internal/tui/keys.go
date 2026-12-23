@@ -544,7 +544,7 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR, keymap.OpenPR, keymap.Search, keymap.Find, keymap.GotoLine:
 		return true
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
-		keymap.ListGrow, keymap.ListShrink, keyhelp.DragBorder:
+		keymap.ListGrow, keymap.ListShrink, keyhelp.DragCopy, keyhelp.DragBorder:
 		return !m.narrow()
 	}
 	return false

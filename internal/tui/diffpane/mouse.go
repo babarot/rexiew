@@ -10,6 +10,7 @@ type (
 	rowTarget struct {
 		row, first int
 		numbers    bool
+		x          int // the cell of the pane it starts at
 	}
 	barTarget struct{}
 	// boxTarget is the box of a comment, or of the one being written.
@@ -83,6 +84,7 @@ func (p *Pane) Press(h draw.Hit, soon bool) Pressed {
 		return OnNothing
 	}
 	was, before := p.asking, p.mouse
+	p.picked = picking{}
 	p.mouse = mouse{offered: before.offered}
 	if _, ok := h.Target.(barTarget); ok {
 		p.scrollTo(p.bar().Press(h))
@@ -100,7 +102,7 @@ func (p *Pane) Press(h draw.Hit, soon bool) Pressed {
 		if t.row >= len(p.itemOf) { // of a file that was shown before
 			break
 		}
-		return p.pressRow(t, h.Y, soon && before.line && before.last == t.row, before.opened)
+		return p.pressRow(t, h.X, h.Y, soon && before.line && before.last == t.row, before.opened)
 	}
 	p.still(p.unoffer)
 	return OnNothing
@@ -216,8 +218,8 @@ func (p *Pane) pressBox(t boxTarget, y int) Pressed {
 	return OnBox
 }
 
-func (p *Pane) pressRow(t rowTarget, y int, again, opened bool) Pressed {
-	fold := p.hidden(t.row)
+func (p *Pane) pressRow(t rowTarget, x, y int, again, opened bool) Pressed {
+	at, fold := t.row, p.hidden(t.row)
 	if fold != nil {
 		t.row = fold.start
 	}
@@ -244,21 +246,25 @@ func (p *Pane) pressRow(t rowTarget, y int, again, opened bool) Pressed {
 		return OnLine
 	}
 	p.mouse.clicked = p.choice.how == ByCursor
-	if t.numbers && !p.narrow {
+	switch {
+	case p.narrow:
+	case t.numbers:
 		p.mouse.holds, p.mouse.held = true, t.row
 		p.mouse.old = p.split && p.content.Diff.Rows[t.row].New == 0
+	default:
+		p.pickFrom(at, t.first+y, t.x+x)
 	}
 	return OnLine
 }
 
-// Drag is for the mouse at row y of the pane with its button down, also above
-// and below it. When it went down on the numbers of a line, the lines from
-// there to the mouse are chosen. Past the edge this scrolls by a row, and more
-// is true for as long as it can: call it again a moment later then, though the
-// mouse did not move.
-func (p *Pane) Drag(y int) (more bool) {
+// Drag is for the mouse at a cell of the pane with its button down, also outside
+// of it. When it went down on the numbers of a line, the lines from there to the
+// mouse are chosen, and when it went down on the text, the characters. Past the
+// edge this scrolls by a row, and more is true for as long as it can: call it
+// again a moment later then, though the mouse did not move.
+func (p *Pane) Drag(x, y int) (more bool) {
 	m := &p.mouse
-	if !m.holds || !p.free() || p.height <= 0 {
+	if !m.holds && !p.picked.Held() || !p.free() || p.height <= 0 {
 		return false
 	}
 	switch {
@@ -268,6 +274,10 @@ func (p *Pane) Drag(y int) (more bool) {
 	case y >= p.height:
 		p.Scroll(1)
 		more = p.top < p.total()-p.height
+	}
+	if p.picked.Held() {
+		p.pickTo(x, y)
+		return more
 	}
 	row := p.lineNear(p.top+min(max(y, 0), p.height-1), m.old)
 	if row == m.held && !m.dragging {
@@ -296,6 +306,7 @@ func (p *Pane) lineNear(at int, old bool) int {
 // Release is for the release of the mouse. Below the line that was pressed, or
 // the lines that were chosen, it puts what can be done with them, in sight.
 func (p *Pane) Release() {
+	p.Unpick()
 	m := p.mouse
 	p.mouse.holds, p.mouse.dragging, p.mouse.clicked = false, false, false
 	if !p.free() || !m.clicked && !m.dragging {

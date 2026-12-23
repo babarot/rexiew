@@ -100,6 +100,23 @@ func Clean(s string) Prose {
 	}, s)}
 }
 
+// CleanAll is Clean for what is handed on, to an agent or as a copy: it takes out
+// too what whoever gets it would read and the user cannot see. Tags are
+// characters that spell out text but show nothing. The flags of a few regions
+// have some too, and become a black flag. The two separators of Unicode are a
+// new line to some readers and not to others, so they become a space.
+func CleanAll(s string) Prose {
+	return Clean(strings.Map(func(r rune) rune {
+		if r >= 0xe0000 && r <= 0xe007f {
+			return -1
+		}
+		if r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, s))
+}
+
 // Lines are the lines of p for the screen, with tabs as four spaces. A
 // newline at the end makes no empty line after it.
 func (p Prose) Lines() []Line {

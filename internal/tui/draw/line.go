@@ -14,6 +14,8 @@ import (
 type Style struct {
 	Ink, Ground  color.Color
 	Bold, Italic bool
+	// Inverted has the text in the color of the ground, and the other way round.
+	Inverted bool
 }
 
 // Run is text in one style.
@@ -133,7 +135,7 @@ func (l Line) String() string {
 }
 
 func (s Style) sgr() string {
-	st := make(ansi.Style, 0, 4)
+	st := make(ansi.Style, 0, 5)
 	if s.Bold {
 		st = st.Bold()
 	}
@@ -145,6 +147,9 @@ func (s Style) sgr() string {
 	}
 	if s.Ground != nil {
 		st = st.BackgroundColor(s.Ground)
+	}
+	if s.Inverted {
+		st = st.Reverse(true)
 	}
 	return st.String()
 }

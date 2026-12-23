@@ -9,6 +9,7 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/mdrow"
+	"github.com/babarot/rexiew/internal/tui/pick"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
@@ -121,7 +122,7 @@ func (p *Pane) draw(i, from, to int, zones []zone) ([]draw.Line, draw.Places, *d
 	cursor := p.at() == i
 	room, height := p.width-1, p.heightOf(i)
 	place := func(x, w, row int, numbers bool) draw.Place {
-		return draw.Place{X: x, W: w, H: to - from, Target: rowTarget{row, from, numbers}}
+		return draw.Place{X: x, W: w, H: to - from, Target: rowTarget{row: row, first: from, numbers: numbers, x: x}}
 	}
 	lead := func(n int, on theme.Surface) draw.Line {
 		return p.lead(cursor && n == 0, on, rangeLine(zones, i, n == 0, n == height-1))
@@ -270,6 +271,8 @@ type side struct {
 	gutter draw.Line
 	shaped
 	paint paint
+	// from and to are the bytes of the text that a drag has chosen.
+	from, to int
 }
 
 // newSide makes the line at row ready to draw, or the empty side of a pair
@@ -316,6 +319,9 @@ func (p *Pane) newSide(row, n int, cursor, inRange bool) side {
 	s.shaped = *sh
 	s.paint = paint{pen: p.pen, text: sh.text, code: sh.code, line: line, word: word, spans: p.spansOf(row, sh),
 		marks: p.marks(row, sh), fill: p.foundFill(cursor), strong: cursor}
+	if from, to, ok := p.pickedOf(row, n == 0); ok {
+		s.from, s.to = from, min(to, sh.code)
+	}
 	return s
 }
 
@@ -353,7 +359,7 @@ func (s *side) row(n int) draw.Line {
 		if n+1 < len(s.starts) {
 			end = s.starts[n+1]
 		}
-		code = s.paint.part(s.starts[n], end)
+		code = s.part(s.starts[n], end)
 	} else {
 		from := s.p.across
 		part := pen.Part(s.text, from, from+s.cells)
@@ -361,7 +367,7 @@ func (s *side) row(n int) draw.Line {
 		if more {
 			part = pen.Part(s.text, from, from+s.cells-1)
 		}
-		code = draw.Join(draw.Blank(part.Lead, ground), s.paint.part(part.Start, part.End))
+		code = draw.Join(draw.Blank(part.Lead, ground), s.part(part.Start, part.End))
 		if more {
 			style := draw.Style{Ink: s.line.Text, Ground: ground}
 			if runs := code.Runs(); len(runs) > 0 {
@@ -371,6 +377,11 @@ func (s *side) row(n int) draw.Line {
 		}
 	}
 	return pen.Fit(draw.Join(gutter, code), s.width, ground)
+}
+
+// part is the bytes from start up to end of the line as they are drawn.
+func (s *side) part(start, end int) draw.Line {
+	return pick.Invert(s.p.pen, s.paint.part(start, end), s.from-start, s.to-start)
 }
 
 // paint is the colors of a line of code.

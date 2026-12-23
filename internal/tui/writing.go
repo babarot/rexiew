@@ -272,8 +272,8 @@ func (m *model) doWriting(a keymap.Action) tea.Cmd {
 	return nil
 }
 
-// pressDiff is a press in the pane of the diff, in row y of the screen.
-func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
+// pressDiff is a press in the pane of the diff.
+func (m *model) pressDiff(h draw.Hit, e tea.Mouse) tea.Cmd {
 	if _, ok := h.Target.(barPlace); ok {
 		m.bar.press(h.X - m.bar.at)
 		return nil
@@ -284,9 +284,9 @@ func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
 	m.asking = question{}
 	switch m.diff.Press(h, soon) {
 	case diffpane.OnBar:
-		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, y)
+		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, e.Y)
 	case diffpane.OnLine:
-		m.drag = &linesDrag{y}
+		m.drag = &chooseDrag{at: e, choose: m.diff.Drag}
 	case diffpane.Waits:
 		return m.ask(question{})
 	case diffpane.Comments:
@@ -302,33 +302,9 @@ func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
 	case diffpane.Cancels:
 		m.endDraft()
 	case diffpane.Leaves:
-		return tea.Batch(m.leaveDraft(), m.pressDiff(h, y))
+		return tea.Batch(m.leaveDraft(), m.pressDiff(h, e))
 	}
 	return nil
-}
-
-// linesDrag chooses lines of the diff. y is the row of the screen the mouse is
-// in.
-type linesDrag struct{ y int }
-
-func (d *linesDrag) to(m *model, e tea.Mouse) tea.Cmd {
-	d.y = e.Y
-	return d.follow(m)
-}
-
-func (d *linesDrag) end(*model) tea.Cmd { return nil }
-
-// follow has the lines chosen follow the mouse. Past the edge of the pane they go
-// on by themselves.
-func (d *linesDrag) follow(m *model) tea.Cmd {
-	if m.over != nil {
-		return nil
-	}
-	l := m.layout()
-	if !m.diff.Drag(d.y-m.inside(l.diff, l.narrow).y) || m.dragOn.runs {
-		return nil
-	}
-	return m.dragOn.after(dragGap, func() tea.Cmd { return d.follow(m) })
 }
 
 // quitDropping deletes all comments and quits, when it is asked for twice.

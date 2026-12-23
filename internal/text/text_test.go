@@ -93,6 +93,13 @@ func TestClean(t *testing.T) {
 	}
 }
 
+// TestCleanAll takes out what spells words that nobody sees.
+func TestCleanAll(t *testing.T) {
+	if got := CleanAll("a\tb\U000e0041\u2028c\u202e\x1b").String(); got != "a\tb c" {
+		t.Errorf("got %q", got)
+	}
+}
+
 func TestProseOnScreen(t *testing.T) {
 	p := Clean("fix\tit\r\n\r\n  now\n")
 	var got []string

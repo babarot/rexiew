@@ -54,7 +54,7 @@ type Agent struct {
 // noName are what the terminal calls a tab that nobody named.
 var noName = regexp.MustCompile(`^Window [0-9a-f]+$`)
 
-func line(s string) text.Line { return clean(s).Line() }
+func line(s string) text.Line { return text.CleanAll(s).Line() }
 
 // Name is what to call the agent: the label of its block when someone gave it
 // one, and else its app. The terminal labels every block "shell" by itself.

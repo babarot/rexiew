@@ -158,6 +158,48 @@ func (m *model) resizeTo(at int) {
 	}
 }
 
+// chooseDrag chooses lines or text in the large pane. choose has it go on to a
+// cell of that pane, and tells whether there is more while the mouse stays past
+// the edge.
+type chooseDrag struct {
+	at     tea.Mouse
+	choose func(x, y int) (more bool)
+}
+
+func (d *chooseDrag) to(m *model, e tea.Mouse) tea.Cmd {
+	d.at = e
+	return d.follow(m)
+}
+
+// end drops text that is still chosen. What a release copies was taken before.
+func (d *chooseDrag) end(m *model) tea.Cmd {
+	m.diff.Unpick()
+	m.pr.pane.Unpick()
+	return nil
+}
+
+// follow has what is chosen go on to the mouse. Past the edge of the pane it goes
+// on by itself.
+func (d *chooseDrag) follow(m *model) tea.Cmd {
+	if m.over != nil {
+		return nil
+	}
+	l := m.layout()
+	in := m.inside(l.diff, l.narrow)
+	if !d.choose(d.at.X-in.x, d.at.Y-in.y) || m.dragOn.runs {
+		return nil
+	}
+	return m.dragOn.after(dragGap, func() tea.Cmd { return d.follow(m) })
+}
+
+// scrolled has what is chosen follow the text that moved under the mouse.
+func (m *model) scrolled() tea.Cmd {
+	if d, ok := m.drag.(*chooseDrag); ok {
+		return d.follow(m)
+	}
+	return nil
+}
+
 func (m *model) onClick(e tea.Mouse) tea.Cmd {
 	// The end of a drag can move things, and the press is on what was seen.
 	hit := m.screen().places.At(e.X, e.Y)
@@ -244,12 +286,12 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 	}
 	switch hit.Target.(type) {
 	case pullTextPlace, pullListPlace, pullPlace:
-		return m.pressPull(hit, e.Y)
+		return m.pressPull(hit, e)
 	}
 	if t, ok := hit.Target.(diffPlace); ok {
 		m.inList = false
 		hit.Target = t.target
-		return m.pressDiff(hit, e.Y)
+		return m.pressDiff(hit, e)
 	}
 	m.unask()
 	switch t := hit.Target.(type) {
@@ -314,10 +356,12 @@ func (m *model) onWheel(e tea.Mouse) tea.Cmd {
 	switch m.screen().places.At(e.X, e.Y).Target.(type) {
 	case diffPlace:
 		m.diff.Scroll(n)
+		return m.scrolled()
 	case listPlace:
 		m.list.Scroll(n)
 	case pullTextPlace:
 		m.pr.pane.Body().Down(n)
+		return m.scrolled()
 	case pullListPlace:
 		m.pr.pane.ScrollList(n)
 	}

@@ -68,7 +68,7 @@ func (r Review) Text(ctx context.Context) (text.Prose, error) {
 		return text.Prose{}, err
 	}
 	var b strings.Builder
-	if p := strings.TrimRightFunc(clean(r.Prefix).String(), unicode.IsSpace); p != "" {
+	if p := strings.TrimRightFunc(text.CleanAll(r.Prefix).String(), unicode.IsSpace); p != "" {
 		b.WriteString(p + "\n\n")
 	}
 	b.WriteString("Worktree: " + text.Name(r.Worktree).String())
@@ -89,7 +89,7 @@ func (r Review) Text(ctx context.Context) (text.Prose, error) {
 			}
 		}
 	}
-	return clean(b.String()), nil
+	return text.CleanAll(b.String()), nil
 }
 
 var marks = map[diff.Kind]string{diff.Same: " ", diff.Deleted: "-", diff.Added: "+"}
@@ -99,7 +99,7 @@ func (r Review) lines(i comment.Item, code []comment.CodeLine) []string {
 	var out []string
 	var there map[string]bool // read only when a line is long
 	for _, l := range code {
-		s := clean(l.Text).String()
+		s := text.CleanAll(l.Text).String()
 		if short, ok := cut(s); ok && l.Kind != diff.Deleted {
 			if there == nil {
 				there = r.there(i)
@@ -192,7 +192,7 @@ func fenced(code []string) []string {
 // nothing is added there.
 func said(c comment.Comment) []string {
 	var lines []string
-	for l := range strings.Lines(clean(c.Text).String()) {
+	for l := range strings.Lines(text.CleanAll(c.Text).String()) {
 		if l = strings.TrimRightFunc(l, unicode.IsSpace); !strings.ContainsFunc(l, visible) {
 			l = ""
 		}
@@ -300,19 +300,3 @@ func place(i comment.Item) text.Line {
 
 // short is a commit as people write it.
 func short(id string) text.Line { return line(id[:min(len(id), 7)]) }
-
-// clean takes out what an agent would read and the user cannot see. Tags are
-// characters that spell out text but show nothing. The flags of a few regions
-// have some too, and become a black flag. The two separators of Unicode are a
-// new line to some readers and not to others, so they become a space.
-func clean(s string) text.Prose {
-	return text.Clean(strings.Map(func(r rune) rune {
-		if r >= 0xe0000 && r <= 0xe007f {
-			return -1
-		}
-		if r == '\u2028' || r == '\u2029' {
-			return ' '
-		}
-		return r
-	}, s))
-}

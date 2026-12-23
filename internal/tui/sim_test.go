@@ -242,6 +242,8 @@ func (s *simulation) step() {
 		s.asksForField()
 	}
 	switch n := s.rnd.IntN(100); {
+	case !s.sending && s.rnd.IntN(12) == 0:
+		what = s.mouseOnText()
 	case s.m.writing() && n < 25:
 		what = fmt.Sprintf("text %d ", s.rnd.IntN(1000))
 		msg = tea.KeyPressMsg{Code: tea.KeyExtended, Text: what}

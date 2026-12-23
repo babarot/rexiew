@@ -68,6 +68,7 @@ type Pane struct {
 	choice choice
 	asking question
 	mouse  mouse
+	picked picking
 	find   finding
 }
 
@@ -172,6 +173,9 @@ func (p *Pane) Place() Place {
 // shown. A comment being written goes along too, and waits while another file
 // or a note is shown.
 func (p *Pane) Show(c Content, at Place) {
+	if p.content.Diff != at.diff || at.diff == nil { // another file
+		p.picked = picking{}
+	}
 	p.content = c
 	p.opened, p.left = slices.Clone(at.opened), at
 	p.cursor, p.within, p.on, p.top, p.across = 0, 0, "", 0, at.across
@@ -203,6 +207,9 @@ func (p *Pane) Show(c Content, at Place) {
 	if d := p.draft; d != nil && d.diff != nil && d.diff == at.diff {
 		d.diff = c.Diff
 		rows = append(rows, &d.From, &d.To)
+	}
+	if p.picked.Held() {
+		rows = append(rows, p.picked.Lines()...)
 	}
 	if at.diff == nil {
 		p.build()

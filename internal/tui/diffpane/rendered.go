@@ -9,6 +9,7 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/mdrow"
+	"github.com/babarot/rexiew/internal/tui/pick"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
@@ -359,6 +360,9 @@ func (p *Pane) drawBlock(i, from, to int, zones []zone) ([]draw.Line, draw.Place
 		var l draw.Line
 		if k := n - gap; k < len(rows) {
 			l = p.markDrawn(paint.Row(&r.Doc.Blocks[at.Block], rows[k], on), cursor)
+			if from, to, ok := p.picked.In(int(it.a), k); ok {
+				l = pick.Markdown(rows[k], 0).Invert(p.pen, l, 0, from, to)
+			}
 		} else {
 			l = run(said[k-len(rows)], saying)
 		}

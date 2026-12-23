@@ -133,8 +133,8 @@ func (m *model) browseChosen() tea.Cmd {
 	return m.browse(i.URL(), text.Const("the comment"))
 }
 
-// pressPull is a press in the PR tab, in row y of the screen.
-func (m *model) pressPull(h draw.Hit, y int) tea.Cmd {
+// pressPull is a press in the PR tab.
+func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
 	m.unask()
 	p := m.pr.pane
 	switch t := h.Target.(type) {
@@ -143,8 +143,11 @@ func (m *model) pressPull(h draw.Hit, y int) tea.Cmd {
 	case pullTextPlace:
 		m.pr.inList = false
 		h.Target = t.target
-		if p.PressBody(h) == prpane.Scrolled {
-			m.hold(func(h draw.Hit) { p.PressBody(h) }, h, y)
+		switch p.PressBody(h) {
+		case prpane.Scrolled:
+			m.hold(func(h draw.Hit) { p.PressBody(h) }, h, e.Y)
+		case prpane.Nothing:
+			m.drag = &chooseDrag{at: e, choose: p.Drag}
 		}
 	case pullListPlace:
 		// As in the list of files, the pane learns of the focus after this.
@@ -155,7 +158,7 @@ func (m *model) pressPull(h draw.Hit, y int) tea.Cmd {
 		m.pressed = now
 		switch p.PressList(h) {
 		case prpane.Scrolled:
-			m.hold(func(h draw.Hit) { p.PressList(h) }, h, y)
+			m.hold(func(h draw.Hit) { p.PressList(h) }, h, e.Y)
 		case prpane.Again:
 			if i, _ := p.Chosen(); soon && i.Kind == prpane.Thread {
 				return m.visitThread(false)

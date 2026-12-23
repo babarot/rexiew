@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -131,12 +132,14 @@ func (s *simulation) asksForField() {
 	s.t.Helper()
 	s.settle() // a key before this one can have asked to quit
 	m := s.m
+	if m.trip.visit != nil { // it is still to go to another tab
+		return
+	}
 	if m.over != nil || m.writing() || m.bar != nil || m.opening || len(m.held) > 0 || m.out.busy() || m.out.copying || m.out.leaving || s.quit {
 		return
 	}
 	did := []string{[]string{"ctrl+f", ":", "/", "B", "c", "c"}[s.rnd.IntN(6)]}
-	// A comment on what was said in the pull request can be in another tab.
-	leaves := m.pr.open && did[0] == "c"
+	pull := m.pr.open
 	s.take(keyPress(did[0]))
 	tab, scope, edited, last := m.tab, m.view.Scope, len(s.desk.files), time.Now()
 	for range 1 + s.rnd.IntN(10) {
@@ -170,6 +173,9 @@ func (s *simulation) asksForField() {
 		if !m.message.shown() && time.Since(last) >= messageTime {
 			break // what was refused is long told
 		}
+		// A comment on what was said in the pull request can be in another tab, also
+		// when another key was refused first.
+		leaves := pull && slices.Contains(did, "c")
 		if m.typesInto() == nil && !m.writing() && !m.trip.typed && len(m.held) == 0 && !m.message.drops || s.quit || m.out.busy() || m.out.copying || m.opening || m.asking != (question{}) ||
 			!leaves && (m.tab != tab || m.view.Scope != scope) || len(s.desk.files) != edited {
 			s.t.Fatalf("after %q nothing is there to write in, or a letter did something: held %v, quit %v, tab %v, scope %v",
@@ -187,7 +193,8 @@ func (s *simulation) lands(n *atomic.Int64) {
 	for range 12 {
 		s.pass(30 * time.Second)
 		for i := 0; s.m.over != nil || s.m.bar != nil || s.m.writing(); i++ {
-			if s.send(keyPress("esc")); i > 9 {
+			s.send(keyPress("esc"))
+			if s.pass(time.Second); i > 9 { // the key can be held until a file is read
 				s.t.Fatalf("it stays open:\n%s", s.text())
 			}
 		}

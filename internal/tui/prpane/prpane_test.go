@@ -81,6 +81,68 @@ func wantNot(t *testing.T, got string, all ...string) {
 	}
 }
 
+// TestDrag copies text over all kinds of rows, and never what is only drawn.
+func TestDrag(t *testing.T) {
+	pr := &forge.PR{Title: text.Const("A title"), Head: text.Const("feat"), Base: text.Const("main"), Body: says("One [link](https://example.com/x).\n\n---\n\nTwo.")}
+	p := pane(t, pr, 60, 20)
+	at := func(s string) (x, y int) {
+		t.Helper()
+		for y, l := range strings.Split(shown(p.BodyView()), "\n") {
+			if before, _, ok := strings.Cut(l, s); ok {
+				return len([]rune(before)), y
+			}
+		}
+		t.Fatalf("no %q in:\n%s", s, shown(p.BodyView()))
+		return 0, 0
+	}
+	drag := func() {
+		t.Helper()
+		x, y := at("A title")
+		p.PressBody(p.BodyView().Places.At(x, y))
+		_, y = at("One")
+		p.Drag(59, y)
+	}
+	drag()
+	inverted := ""
+	for _, l := range p.BodyView().Lines {
+		for _, r := range l.Runs() {
+			if r.Inverted {
+				inverted += r.Text.String()
+			}
+		}
+	}
+	if strings.ContainsAny(inverted, "│─") || !strings.HasPrefix(inverted, "A title") {
+		t.Errorf("%q looks chosen", inverted)
+	}
+	got, lost := p.Picked()
+	if !strings.HasPrefix(got, "A title\n") || !strings.HasSuffix(got, "\nOne link (https://example.com/x).") || strings.Contains(got, "─") || lost {
+		t.Errorf("copied is %q, lost %v", got, lost)
+	}
+
+	// Read again as it was, it stays, and with another text it is lost.
+	drag()
+	p.Set(ready(t, pr, nil))
+	if again, lost := p.Picked(); again != got || lost {
+		t.Errorf("read again, copied is %q, lost %v", again, lost)
+	}
+	drag()
+	other := *pr
+	other.Title = text.Const("Another")
+	p.Set(ready(t, &other, nil))
+	if got, lost := p.Picked(); got != "" || !lost {
+		t.Errorf("with another title, copied is %q, lost %v", got, lost)
+	}
+	p.Set(ready(t, pr, nil))
+	drag()
+	p.Set(nil)
+	if got, _ := p.Picked(); got != "" {
+		t.Errorf("without a pull request, copied is %q", got)
+	}
+	if p.Drag(3, 3) {
+		t.Error("a drag goes on after its end")
+	}
+}
+
 // TestStrangers has all that a stranger can write behind the bar, with nothing
 // that acts on the terminal, in the names as well.
 func TestStrangers(t *testing.T) {

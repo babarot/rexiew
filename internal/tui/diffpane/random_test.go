@@ -133,7 +133,7 @@ func finish(p *Pane, keep bool) {
 
 // comments does something that has to do with comments.
 func comments(t *testing.T, p *Pane, pick panetest.Pick) (moved bool) {
-	switch pick(16) {
+	switch pick(17) {
 	case 0:
 		p.Stretch()
 	case 1, 2:
@@ -154,9 +154,16 @@ func comments(t *testing.T, p *Pane, pick panetest.Pick) (moved bool) {
 	case 8:
 		p.Dismiss()
 	case 9:
-		p.Release()
-	case 10:
-		p.Drag(pick(p.height+6) - 3)
+		looks := inverted(p)
+		s, lost := released(p)
+		if lost && s != "" || s != "" && p.narrow || strings.ContainsAny(s, "\x1b\u202e\r") {
+			t.Fatalf("a release copies %q, lost %v, narrow %v", s, lost, p.narrow)
+		}
+		if strings.TrimSpace(looks) != "" && s == "" {
+			t.Fatalf("%q looked chosen, and nothing is copied", looks)
+		}
+	case 10, 16:
+		p.Drag(pick(p.width+6)-3, pick(p.height+6)-3)
 	case 11:
 		if c, ok := p.Chosen(); ok && p.free() {
 			p.Write(Comment{From: c.From, To: c.To, Where: text.Const("a.go:1")})

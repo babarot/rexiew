@@ -211,7 +211,7 @@ func (p *Pane) Write(c Comment) bool {
 	}
 	p.keepPlace(func() {
 		p.settle()
-		p.choice, p.mouse = choice{}, mouse{}
+		p.choice, p.mouse, p.picked = choice{}, mouse{}, picking{}
 		f := field.New(MaxComment)
 		f.SetText(c.Text)
 		p.draft = &draft{Comment: c, was: f.Text(), field: f, diff: p.content.Diff}

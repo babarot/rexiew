@@ -110,6 +110,9 @@ func (p *Pane) Set(r *Ready) {
 	}
 	if at < len(was.items) {
 		p.chosen = follow(was.items, at, r.items)
+		if was.items[at].ID != r.items[p.chosen].ID {
+			p.Unpick()
+		}
 	}
 	p.layoutList()
 	p.toRow(row)
@@ -143,6 +146,7 @@ func (p *Pane) choose(item int) {
 	if item != p.chosen {
 		p.keepPlace()
 		p.body.lines = nil // or they would tell the place in the next item
+		p.Unpick()
 		p.chosen = item
 	}
 }

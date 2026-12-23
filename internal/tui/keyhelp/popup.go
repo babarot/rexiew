@@ -22,7 +22,7 @@ const Width = 76
 // What only the mouse does, for Keys.Exists, beside the actions that keys do
 // too.
 const (
-	DragCopy   keymap.Action = "drag-copy"   // dragging over code copies it
+	DragCopy   keymap.Action = "drag-copy"   // dragging over text copies it
 	DragBorder keymap.Action = "drag-border" // dragging the border of the list resizes it
 )
 

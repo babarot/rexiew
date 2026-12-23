@@ -393,11 +393,11 @@ func FuzzReview(f *testing.F) {
 			files = append(files, f)
 			rows := diff.Compare("", f.New.Text).Rows
 			s.Save(comment.NewSet(time.Now).Page(uncommitted, f, rows).Start(0, 0, nil), w)
-			told := clean(c).String()
+			told := text.CleanAll(c).String()
 			if short, ok := cut(told); ok {
 				told = short
 			}
-			if a, b := strings.Fields(clean(w).String()), strings.Fields(spoken); !strings.ContainsFunc(w, func(r rune) bool { return r > '~' }) && !slices.Equal(a, b) {
+			if a, b := strings.Fields(text.CleanAll(w).String()), strings.Fields(spoken); !strings.ContainsFunc(w, func(r rune) bool { return r > '~' }) && !slices.Equal(a, b) {
 				t.Errorf("of %q is told %q", w, spoken)
 			}
 			want = append(want, part{fmt.Sprintf("%02d.go:1", n), "+" + told, spoken})

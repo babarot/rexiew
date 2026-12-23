@@ -106,7 +106,7 @@ func TestCommentScreens(t *testing.T) {
 				p.Release()
 				p.Press(p.View().Places.At(x, y+4), false)
 			}
-			p.Drag(y + 3)
+			p.Drag(0, y+3)
 			p.Release()
 		}},
 		{"comments-offer", func(p *Pane) { p.Press(draw.Hit{Target: rowTarget{row: p.cursor + 6}}, false); p.Release() }},
@@ -747,12 +747,12 @@ func TestDrag(t *testing.T) {
 	p := show(t, cart(t), settings(), 122, 30)
 	from := at(t, p, "sum := 0")
 	p.Press(p.View().Places.At(5, from), false)
-	if p.Drag(from) || chosen(p) != "" {
+	if p.Drag(0, from) || chosen(p) != "" {
 		t.Error("the mouse did not leave the line, and it is chosen")
 	}
-	p.Drag(from - 1)
+	p.Drag(0, from-1)
 	wantChosen(t, p, "dragging up", "} to sum := 0, 2")
-	p.Drag(from + 3)
+	p.Drag(0, from+3)
 	wantChosen(t, p, "dragging down", "sum := 0 to sum += it.Price * it.Qty, 4")
 	p.Release()
 	if got := at(t, p, "+ comment on 4 lines    clear"); got != from+4 {
@@ -768,7 +768,7 @@ func TestDrag(t *testing.T) {
 
 	// Past the edge it goes on while it is asked to.
 	p.Press(p.View().Places.At(5, from), false)
-	for n := 0; p.Drag(p.height + 2); n++ {
+	for n := 0; p.Drag(0, p.height+2); n++ {
 		if n > 100 {
 			t.Fatal("it goes on without end")
 		}
@@ -782,7 +782,7 @@ func TestDrag(t *testing.T) {
 	// On the code it chooses nothing.
 	p.Start()
 	p.Press(p.View().Places.At(30, 4), false)
-	p.Drag(8)
+	p.Drag(0, 8)
 	if chosen(p) != "" {
 		t.Error("lines are chosen from the code")
 	}
@@ -792,10 +792,10 @@ func TestDrag(t *testing.T) {
 func TestDragSide(t *testing.T) {
 	p := show(t, file(t, "a", "one\ntwo\nthree\n", "1\n2\n3\n"), splitView(), 168, 20)
 	p.Press(p.View().Places.At(3, 0), false)
-	p.Drag(2)
+	p.Drag(0, 2)
 	wantChosen(t, p, "dragging on the old side", "one to three, 3")
 	p.Press(p.View().Places.At(86, 0), false)
-	p.Drag(1)
+	p.Drag(0, 1)
 	wantChosen(t, p, "dragging on the new side", "1 to 2, 2")
 }
 
@@ -803,7 +803,7 @@ func TestDragSide(t *testing.T) {
 func TestTap(t *testing.T) {
 	p := show(t, cart(t), settings(), 50, 40)
 	pressOn(t, p, "sum := 0", false)
-	p.Drag(at(t, p, "sum := 0") + 3)
+	p.Drag(0, at(t, p, "sum := 0")+3)
 	if chosen(p) != "" {
 		t.Error("a finger that drags chooses")
 	}

@@ -336,7 +336,7 @@ func TestRenderedRange(t *testing.T) {
 	// The marks before a block are what the numbers of a line are.
 	h := p.View().Places.At(2, at(t, p, "• first"))
 	p.Press(h, false)
-	p.Drag(at(t, p, "• third"))
+	p.Drag(0, at(t, p, "• third"))
 	p.Release()
 	want("a drag", "- first", "- third")
 }

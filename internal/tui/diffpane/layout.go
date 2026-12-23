@@ -98,6 +98,7 @@ func digitsOf(d *diff.Diff) int {
 
 // build lays the file out: its items, and how high each is.
 func (p *Pane) build() {
+	defer p.checkPick()
 	p.layout = layout{long: map[longKey]*shaped{}}
 	if !p.hasLines() {
 		return

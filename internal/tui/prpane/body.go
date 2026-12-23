@@ -11,6 +11,7 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/mdrow"
+	"github.com/babarot/rexiew/internal/tui/pick"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
@@ -30,6 +31,8 @@ type body struct {
 	// in the text of each, both by ID.
 	open map[string]bool
 	left map[string]anchor
+
+	picked pick.Choice
 }
 
 // line is a row of the text. The part it is of, such as one comment, and its
@@ -38,7 +41,8 @@ type body struct {
 type line struct {
 	draw.Line
 	anchor
-	target any
+	copied
+	target any // nil for one that is only text
 }
 
 type anchor struct {
@@ -113,6 +117,7 @@ func (p *Pane) laid() *body {
 		}
 	}
 	b.scrollTo(top)
+	p.checkPick()
 	return b
 }
 
@@ -173,7 +178,8 @@ func (p *Pane) Open(open bool) bool {
 
 // PressBody does what a press at a place of the last BodyView asks for.
 func (p *Pane) PressBody(h draw.Hit) Did {
-	switch h.Target.(type) {
+	p.Unpick()
+	switch t := h.Target.(type) {
 	case barTarget:
 		b := p.laid()
 		b.scrollTo(b.bar().Press(h))
@@ -182,6 +188,14 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 		_, open := p.Folds()
 		p.Open(!open)
 		return Toggled
+	case rowTarget:
+		b := p.laid()
+		if b.narrow || t.n >= len(b.lines) {
+			break
+		}
+		if at, ok := b.spot(p.pen, t.n, h.X); ok {
+			b.picked.Start(at)
+		}
 	}
 	return Nothing
 }
@@ -190,7 +204,11 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 func (p *Pane) BodyView() draw.View {
 	b := p.laid()
 	return p.pen.Rows(b.bar(), b.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
-		return b.lines[n].Line, b.lines[n].target
+		target := b.lines[n].target
+		if target == nil {
+			target = rowTarget{n}
+		}
+		return b.drawn(p.pen, n), target
 	})
 }
 
@@ -206,12 +224,24 @@ type writer struct {
 	folds bool
 }
 
+// put adds a row, all of which is text, or none when it is there for something
+// else than to be read.
 func (w *writer) put(l draw.Line, target any) {
+	parts := make([]text.Line, len(l.Runs()))
+	for i, r := range l.Runs() {
+		parts[i] = r.Text
+	}
+	w.add(l, copied{row: pick.Whole(text.Concat(parts...), 0), none: target != nil}, target)
+}
+
+// add adds a row with the text it has, which is where it is in l.
+func (w *writer) add(l draw.Line, c copied, target any) {
+	c.row.X, c.row.Left, c.at = c.row.X+w.indent, c.row.Left+w.indent, c.at+w.indent
 	n := 0
 	if k := len(w.lines); k > 0 && w.lines[k-1].part == w.part {
 		n = w.lines[k-1].n + 1
 	}
-	w.lines = append(w.lines, line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: anchor{w.part, n}, target: target})
+	w.lines = append(w.lines, line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: anchor{w.part, n}, copied: c, target: target})
 }
 
 func (w *writer) run(t text.Line, ink color.Color) draw.Run {
@@ -226,17 +256,20 @@ func (w *writer) blank() { w.put(draw.Line{}, nil) }
 func (w *writer) say(t text.Line, s draw.Style) {
 	s.Ground = w.on.Ground
 	hang := min(2, w.width/4)
-	for n, l := range w.p.pen.WrapWords(t, w.width-hang) {
+	said := w.p.pen.WrapWords(t, w.width-hang)
+	for n, r := range pick.Broken(t, said, 0) {
+		l, at := said[n], 0
 		row := w.p.pen.Line(draw.Run{Text: l, Style: s})
 		if n > 0 {
 			row = draw.Join(draw.Blank(hang, w.on.Ground), row)
+			r.X, r.Left, at = hang, hang, hang
 		}
-		w.put(row, nil)
+		w.add(row, copied{row: r, at: at}, nil)
 	}
 }
 
 func (w *writer) rule() {
-	w.put(w.p.pen.Line(w.run(text.Const("─").Repeat(w.width), w.p.theme.Border)), nil)
+	w.add(w.p.pen.Line(w.run(text.Const("─").Repeat(w.width), w.p.theme.Border)), copied{none: true}, nil)
 }
 
 // flow puts parts one after another, and those that have no room in the next row.
@@ -470,7 +503,7 @@ func (w *writer) code(c forge.Code) {
 	on, _ := w.p.theme.Line(kind, false)
 	l := w.p.pen.Line(draw.Run{Text: mark, Style: draw.Style{Ink: on.Faint, Ground: on.Ground}},
 		draw.Run{Text: c.Text, Style: draw.Style{Ink: on.Text, Ground: on.Ground}})
-	w.put(w.p.pen.Fit(l, w.width, on.Ground), nil)
+	w.add(w.p.pen.Fit(l, w.width, on.Ground), copied{row: pick.Whole(c.Text, 2), at: 2}, nil)
 }
 
 // comment is who said something and when, and what.
@@ -513,8 +546,10 @@ func (w *writer) comment(author text.Line, at time.Time, did text.Line, b forge.
 func (w *writer) message(b forge.Body) bool {
 	bar := w.p.pen.Line(w.run(text.Const("│ "), w.p.theme.Border))
 	inside := max(w.width-bar.Width(), 1)
-	put := func(l draw.Line, target any) {
-		w.put(draw.Join(bar, w.p.pen.Fit(l, min(l.Width(), inside), w.on.Ground)), target)
+	wide := bar.Width()
+	put := func(l draw.Line, r pick.Row, target any) {
+		r.X, r.Left = wide, wide
+		w.add(draw.Join(bar, w.p.pen.Fit(l, min(l.Width(), inside), w.on.Ground)), copied{row: r, at: len(bar.Plain())}, target)
 	}
 	cut, seen := b.Cut, false
 	t := w.p.ready.texts[b.Text]
@@ -522,10 +557,11 @@ func (w *writer) message(b forge.Body) bool {
 		for _, l := range b.Text.Lines() {
 			seen = true
 			if l == (text.Line{}) {
-				put(draw.Line{}, nil)
+				put(draw.Line{}, pick.Row{}, nil)
 			}
-			for _, row := range w.p.pen.WrapWords(l, inside) {
-				put(w.p.pen.Line(w.run(row, w.on.Text)), nil)
+			rows := w.p.pen.WrapWords(l, inside)
+			for n, r := range pick.Broken(l, rows, 0) {
+				put(w.p.pen.Line(w.run(rows[n], w.on.Text)), r, nil)
 			}
 		}
 	} else {
@@ -540,7 +576,7 @@ func (w *writer) message(b forge.Body) bool {
 				continue
 			}
 			if seen && block.Gap {
-				put(draw.Line{}, nil)
+				put(draw.Line{}, pick.Row{}, nil)
 			}
 			seen = true
 			paint := mdrow.Painter{Pen: w.p.pen, Theme: w.p.theme, Code: func(i int) highlight.Lines {
@@ -554,7 +590,7 @@ func (w *writer) message(b forge.Body) bool {
 				if folds && slices.ContainsFunc(r.Runs, func(r markdown.Run) bool { return r.Kind == markdown.Summary }) {
 					target = openTarget{}
 				}
-				put(paint.Row(block, r, w.on), target)
+				put(paint.Row(block, r, w.on), pick.Markdown(r, 0), target)
 			}
 		}
 	}
