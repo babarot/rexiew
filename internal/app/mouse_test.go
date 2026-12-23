@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/base64"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -13,13 +14,20 @@ import (
 // colors.
 var inverse = regexp.MustCompile(`\x1b\[([0-9]+;)?7[;m]`)
 
+// wheel is a step of the wheel, by the number a terminal has for it.
+func (p *program) wheel(button, x, y int) {
+	p.t.Helper()
+	p.types(fmt.Sprintf("\x1b[<%d;%d;%dM", button, x+1, y+1))
+}
+
 // wantsCopied waits until s was put on the clipboard.
 func (p *program) wantsCopied(s string) {
 	p.t.Helper()
 	p.wantsWritten("\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte(s)))
 }
 
-// TestProgramMouse chooses text with the mouse, as a terminal sends it.
+// TestProgramMouse chooses text and scrolls sideways, all with the mouse, as
+// a terminal sends it.
 func TestProgramMouse(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -39,6 +47,12 @@ func TestProgramMouse(t *testing.T) {
 	p.release(x+9, y+1)
 	p.wants("copied 21 chars")
 	p.wantsCopied("func main() {\n\trun(1)")
+
+	p.wants("// 0123")
+	p.wheel(67, x, y) // to the right
+	p.wants(" 56789")
+	p.wheel(65+4, x, y) // down, with shift
+	p.wants(" 34567")
 
 	p.types("f")
 	p.wants("b.md  +")

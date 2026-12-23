@@ -135,7 +135,8 @@
 │   drag            line numbers: select lines;  │
 │                   text: copy; the border of a  │
 │                   pane: resize                 │
-│   wheel           scroll                       │
+│   wheel           scroll; with shift:          │
+│                   sideways                     │
 │   scrollbar       ↑ ↓: a line; the track:      │
 │                   jump, drag                   │
 │   click outside   a popup: close               │

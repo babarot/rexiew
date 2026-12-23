@@ -234,3 +234,13 @@ func (p *Pane) Unpick() {
 	}
 	p.picked = picking{}
 }
+
+// Sideways scrolls to the side by steps, as the wheel does, and reports whether
+// lines can be longer than the pane at all.
+func (p *Pane) Sideways(steps int) bool {
+	if !p.hasLines() || p.blocks != nil || p.settings.Wrap {
+		return false
+	}
+	p.across = min(max(p.across+steps*sideways, 0), p.maxAcross())
+	return true
+}

@@ -140,3 +140,49 @@ func TestDragCopiesText(t *testing.T) {
 		}
 	})
 }
+
+func TestWheelSideways(t *testing.T) {
+	long := strings.Repeat("0123456789", 40) + "\n"
+	in(t, 170, 20, func(o *Options) { o.Settings.Diff.Wrap = false }, func(w *world) {
+		w.files(changed("a.txt", "", long+numbered("new", 100)))
+		x, y := w.at("0123")
+		wheel := func(b tea.MouseButton, mod tea.KeyMod) {
+			w.send(tea.MouseWheelMsg{X: x, Y: y, Button: b, Mod: mod})
+		}
+		starts := func(want string) {
+			t.Helper()
+			if row := []rune(strings.Split(w.text(), "\n")[y]); string(row[x:x+4]) != want {
+				t.Fatalf("the line starts with %q, want %q", string(row[x:x+4]), want)
+			}
+		}
+		wheel(tea.MouseWheelDown, tea.ModShift)
+		starts("8901")
+		wheel(tea.MouseWheelRight, 0)
+		starts("6789")
+		wheel(tea.MouseWheelLeft, 0)
+		wheel(tea.MouseWheelUp, tea.ModShift)
+		wheel(tea.MouseWheelUp, tea.ModShift)
+		starts("0123")
+		wheel(tea.MouseWheelDown, 0)
+		w.wantNot("0123")
+
+		// Behind a popup nothing moves.
+		w.keys("g", "?")
+		before := w.text()
+		if wheel(tea.MouseWheelRight, 0); w.text() != before {
+			t.Error("the lines move behind a popup")
+		}
+		w.keys("esc")
+
+		// Lines that wrap have nothing at the side.
+		w.keys("w", "g")
+		w.send(tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelUp}, tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelUp})
+		before = w.text()
+		if wheel(tea.MouseWheelRight, 0); w.text() != before {
+			t.Error("the wheel to the side moves lines that wrap")
+		}
+		if wheel(tea.MouseWheelDown, tea.ModShift); w.text() == before {
+			t.Error("the wheel with shift does nothing")
+		}
+	})
+}

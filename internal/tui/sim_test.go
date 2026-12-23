@@ -305,8 +305,12 @@ func (s *simulation) step() {
 		what, msg = "release", tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}
 		s.down = false
 	case n < 72:
-		b := []tea.MouseButton{tea.MouseWheelDown, tea.MouseWheelUp, tea.MouseWheelLeft}[s.rnd.IntN(3)]
-		what, msg = fmt.Sprintf("wheel %v at %d,%d", b, x, y), tea.MouseWheelMsg{X: x, Y: y, Button: b}
+		b := []tea.MouseButton{tea.MouseWheelDown, tea.MouseWheelUp, tea.MouseWheelLeft, tea.MouseWheelRight}[s.rnd.IntN(4)]
+		e := tea.MouseWheelMsg{X: x, Y: y, Button: b}
+		if s.rnd.IntN(3) == 0 {
+			e.Mod = tea.ModShift
+		}
+		what, msg = fmt.Sprintf("wheel %v at %d,%d", tea.Mouse(e), x, y), e
 	case n < 77:
 		w := []int{1, 5, 30, 50, 79, 80, 100, 140, 200}[s.rnd.IntN(9)]
 		h := []int{1, 2, 3, 6, 10, 20, 40}[s.rnd.IntN(7)]

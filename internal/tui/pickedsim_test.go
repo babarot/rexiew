@@ -39,7 +39,7 @@ func (s *simulation) mouseOnText() string {
 			s.pass(time.Duration(s.rnd.IntN(300)) * time.Millisecond)
 		case 3:
 			what += " with the wheel"
-			s.take(tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown})
+			s.take(tea.MouseWheelMsg{X: x, Y: y, Button: []tea.MouseButton{tea.MouseWheelDown, tea.MouseWheelRight}[s.rnd.IntN(2)]})
 		}
 	}
 	busy = busy || m.out.copying

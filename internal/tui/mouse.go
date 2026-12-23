@@ -338,22 +338,36 @@ func (m *model) onWheel(e tea.Mouse) tea.Cmd {
 	if m.asking.what == askQuit {
 		m.unask()
 	}
-	n := wheelRows
+	n, across := wheelRows, 0
 	switch e.Button {
 	case tea.MouseWheelUp:
 		n = -n
 	case tea.MouseWheelDown:
+	case tea.MouseWheelLeft:
+		n, across = 0, -1
+	case tea.MouseWheelRight:
+		n, across = 0, 1
 	default:
 		return nil
 	}
+	if e.Mod.Contains(tea.ModShift) && n != 0 {
+		across = n / wheelRows
+	}
+	at := m.screen().places.At(e.X, e.Y)
+	if _, ok := at.Target.(diffPlace); ok && across != 0 && m.over == nil && m.diff.Sideways(across) {
+		return m.scrolled()
+	}
+	if n == 0 {
+		return nil
+	}
 	if p, ok := m.over.(*searchPopup); ok {
-		return p.wheel(m.screen().places.At(e.X, e.Y), n)
+		return p.wheel(at, n)
 	}
 	if m.over != nil {
 		m.over.scroll(n)
 		return nil
 	}
-	switch m.screen().places.At(e.X, e.Y).Target.(type) {
+	switch at.Target.(type) {
 	case diffPlace:
 		m.diff.Scroll(n)
 		return m.scrolled()

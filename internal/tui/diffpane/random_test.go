@@ -133,7 +133,7 @@ func finish(p *Pane, keep bool) {
 
 // comments does something that has to do with comments.
 func comments(t *testing.T, p *Pane, pick panetest.Pick) (moved bool) {
-	switch pick(17) {
+	switch pick(18) {
 	case 0:
 		p.Stretch()
 	case 1, 2:
@@ -164,6 +164,8 @@ func comments(t *testing.T, p *Pane, pick panetest.Pick) (moved bool) {
 		}
 	case 10, 16:
 		p.Drag(pick(p.width+6)-3, pick(p.height+6)-3)
+	case 17:
+		p.Sideways(pick(5) - 2)
 	case 11:
 		if c, ok := p.Chosen(); ok && p.free() {
 			p.Write(Comment{From: c.From, To: c.To, Where: text.Const("a.go:1")})

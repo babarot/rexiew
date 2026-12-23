@@ -100,7 +100,7 @@ func (k Keys) sections() []section {
 			k.fixed([]string{"click a comment"}, part{"the cursor on it", keymap.Comment}, part{"again: edit it", keymap.Comment}),
 			k.fixed([]string{"drag"}, part{"line numbers: select lines", keymap.Select}, part{"text: copy", DragCopy},
 				part{"the border of a pane: resize", DragBorder}),
-			k.fixed([]string{"wheel"}, part{"scroll", ""}),
+			k.fixed([]string{"wheel"}, part{"scroll", ""}, part{"with shift: sideways", ""}),
 			k.fixed([]string{"scrollbar"}, part{"↑ ↓: a line", ""}, part{"the track: jump, drag", ""}),
 			k.fixed([]string{"click outside"}, part{"a popup: close", ""}))},
 	}

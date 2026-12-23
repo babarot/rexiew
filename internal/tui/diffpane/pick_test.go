@@ -146,7 +146,11 @@ func TestPickWrapped(t *testing.T) {
 	s := settings()
 	s.Wrap = false
 	p = show(t, c, s, 80, 20)
-	p.across = 16
+	for range 2 {
+		if !p.Sideways(1) {
+			t.Fatal("it does not scroll sideways")
+		}
+	}
 	x = p.codeAt(0)
 	_, y = cellOf(t, p, "…", 0)
 	p.Press(p.View().Places.At(x, y), false)
@@ -155,6 +159,17 @@ func TestPickWrapped(t *testing.T) {
 		t.Errorf("%q looks chosen, want %q", got, want)
 	}
 	wantCopy(t, p, "scrolled sideways", strings.TrimRight(long[16:21], " "))
+	p.Sideways(-100)
+	if p.across != 0 {
+		t.Errorf("%d cells are past the left", p.across)
+	}
+	p.Sideways(1000)
+	if p.across != p.maxAcross() {
+		t.Errorf("%d cells are past the left, of %d", p.across, p.maxAcross())
+	}
+	if p = show(t, c, settings(), 80, 20); p.Sideways(1) {
+		t.Error("lines that wrap scroll sideways")
+	}
 }
 
 // TestPickHidden copies nothing that cannot be seen, as a copy of the comments
