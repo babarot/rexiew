@@ -37,18 +37,22 @@ var more = flag.Uint64("more", 1, "run the simulations with so many times the se
 // show the changes as they are.
 func TestSimulation(t *testing.T) {
 	t.Parallel()
-	var quoted, news, noted atomic.Int64
-	t.Run("seeds", func(t *testing.T) { simulate(t, &quoted, &news, &noted) })
-	t.Logf("%d comments quote the pull request, %d words of a release, %d times the release notes", quoted.Load(), news.Load(), noted.Load())
+	var quoted, news, noted, saved, rebound atomic.Int64
+	t.Run("seeds", func(t *testing.T) { simulate(t, &quoted, &news, &noted, &saved, &rebound) })
+	t.Logf("%d comments quote the pull request, %d words of a release, %d times the release notes, the settings were saved %d times, and the keys changed %d times",
+		quoted.Load(), news.Load(), noted.Load(), saved.Load(), rebound.Load())
 	if news.Load() < 60 || noted.Load() < 60 {
 		t.Error("this tests little of the releases")
+	}
+	if saved.Load() < 30 || rebound.Load() < 60 {
+		t.Error("this tests little of the settings")
 	}
 	if n := quoted.Load(); n < 15 {
 		t.Errorf("only %d comments quote the pull request: this tests little", n)
 	}
 }
 
-func simulate(t *testing.T, quoted, news, noted *atomic.Int64) {
+func simulate(t *testing.T, quoted, news, noted, saved, rebound *atomic.Int64) {
 	for seed := range 60 * *more {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
@@ -76,6 +80,8 @@ func simulate(t *testing.T, quoted, news, noted *atomic.Int64) {
 				quoted.Add(int64(len(s.quotes)))
 				news.Add(int64(len(s.words)))
 				noted.Add(int64(s.noted))
+				saved.Add(int64(s.conf.saves))
+				rebound.Add(int64(s.rebound))
 			})
 		})
 	}
@@ -214,9 +220,10 @@ type simulation struct {
 	shows  map[*changes.State]changes.Scope // the scope each state is of
 	// newest is the last release there was, words what was told of any, and noted
 	// how often the release notes were opened.
-	newest int
-	words  map[string]bool
-	noted  int
+	newest  int
+	words   map[string]bool
+	noted   int
+	rebound int // how often the keys changed
 }
 
 // simNotes are the files of a simulation that is about Markdown.
@@ -259,6 +266,8 @@ func (s *simulation) step() {
 		s.opensNotes()
 	}
 	switch n := s.rnd.IntN(100); {
+	case s.rnd.IntN(16) == 0 && (!s.sending || s.rnd.IntN(2) == 0):
+		what = s.setting()
 	case !s.sending && s.rnd.IntN(12) == 0:
 		what = s.mouseOnText()
 	case s.m.writing() && n < 25:
@@ -437,6 +446,9 @@ func (s *simulation) newsInPlace(was message) {
 	m := s.m
 	if !m.message.news {
 		return
+	}
+	if n := len(m.settings.unsaved()); n > 0 {
+		s.t.Fatalf("%q hides that %d settings are not saved", m.message.text, n)
 	}
 	if !m.free() {
 		s.t.Fatalf("%q hides what is asked: %+v, the popup %T", m.message.text, m.asking, m.over)
@@ -855,6 +867,7 @@ func (s *simulation) quiet() {
 		}
 	}
 	m := s.m
+	s.quietSettings()
 	s.releasesRight()
 	s.quietPull()
 	if m.tab == filesTab {
@@ -1093,7 +1106,7 @@ func (s *simulation) saves() string {
 // having asked for it.
 func (s *simulation) nothingLost(msg tea.Msg) func() {
 	m := s.m
-	held := slices.Clone(m.held)
+	held, keysHeld := slices.Clone(m.held), s.keysHeld()
 	draft, wrote := m.diff.Writing()
 	began := m.draft
 	was := ""
@@ -1116,6 +1129,7 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 	return func() {
 		s.t.Helper()
 		s.newsInPlace(said)
+		keysHeld()
 		k, isKey := msg.(tea.KeyPressMsg)
 		dropped := isKey && k.Code == tea.KeyEscape || onEscape || isClick && s.cancels()
 		if wrote && !m.writing() && !dropped {
@@ -1136,7 +1150,7 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 		}
 		// A key that was held can have deleted it, and the next one ended the
 		// message.
-		pressed := slices.ContainsFunc(held[:len(held)-min(len(m.held), len(held))], func(k heldKey) bool { return k.name == "d" })
+		pressed := slices.ContainsFunc(held[:len(held)-min(len(m.held), len(held))], func(k heldKey) bool { return k.name == "d" || k.name == "v" })
 		if gone > 1 || gone == 1 && m.message.text.String() != "comment deleted" && !pressed {
 			s.t.Fatalf("%d comments are gone after %T %v", gone, msg, msg)
 		}
