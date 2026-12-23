@@ -27,9 +27,16 @@ var (
 	ErrNothing = errors.New("no comments left to send")
 )
 
+// Store is the file with the comments, as a *comment.Store has it.
+type Store interface {
+	LockSend() (unlock func(), err error)
+	Load(ctx context.Context) (comment.Result, error)
+	Save(ctx context.Context, c comment.Changes) (comment.Result, error)
+}
+
 // Job is one send.
 type Job struct {
-	Store *comment.Store
+	Store Store
 	// Comments is a Copy of the Set on the screen. Run changes it. Make it only
 	// once the Done of the send before is taken in: until then the Set has the
 	// comments that were sent, and with a file that cannot be written nothing

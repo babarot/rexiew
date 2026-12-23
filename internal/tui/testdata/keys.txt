@@ -1,4 +1,4 @@
- 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                                                 rexiew 
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
 ╭ cart/cart.go  +14 -2 ─╭ keys ────────────────────────────────────────────────────────────────────╮hanges (4) ────────────╮
 │    …   …  ⋯ 20 unmodif│                                                           rexiew v0.1.0  │ cart/                 │
 │   21  21   // line 21 │                                                                          │ M cart.go      +14 -2 │
@@ -16,9 +16,9 @@
 │       31 +         sum│   l right         scroll right; open a fold                              │                       │
 │   32  32       }      │   enter           comment on the lines chosen, or the line; open a fold  │                       │
 │   33  33       return │ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
-│   34  34   }          │ ▸ anywhere (22) ───────────────────────────────────────────────────────  │                       │
+│   34  34   }          │ ▸ anywhere (25) ───────────────────────────────────────────────────────  │                       │
 │       35 +            │ ▸ writing a comment (3) · only while writing ──────────────────────────  │                       │
-│       36 + // Remove t│ ▸ a popup (3) · only in a popup ───────────────────────────────────────  │                       │
+│       36 + // Remove t│ ▸ a popup (4) · only in a popup ───────────────────────────────────────  │                       │
 │       37 + // the cart│ ▸ this list (7) ───────────────────────────────────────────────────────  │                       │
 │       38 + func (c *Ca│ ▸ mouse (8) ───────────────────────────────────────────────────────────  │                       │
 │       39 +     for i, │                                                                          │                       │

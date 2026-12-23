@@ -1,4 +1,4 @@
- 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                                                                                               rexiew 
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                                                                 rexiew // send → claude · cart-total 
 ╭ cart/cart_test.go  +14 -0 ───────────────────────────────────────────────────────────────────────────────────────────────────────╮ ╭ Changes (4) ──────────────────────╮
 │        1 + test 1                                                                                                                │ │ ▾ cart/                           │
 │        2 + test 2                                                                                                                │ │   M cart.go             ●2 +14 -2 │
@@ -37,4 +37,4 @@
 │                                                                                                                                  │ │                                   │
 │                                                                                                                                  │ │                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
- enter jump  e edit  d delete  esc close                                                                                                                                  
+ enter jump  e edit  d delete  s send 3  y copy  esc close                                                                                                                

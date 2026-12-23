@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/git"
+	"github.com/babarot/rexiew/internal/send"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 )
 
@@ -37,7 +39,7 @@ func TestSimulation(t *testing.T) {
 				o.Problems = mistakes(rnd.IntN(3))
 			}, func(w *world) {
 				w.rnd = rand.New(rand.NewPCG(seed, 2))
-				s := simulation{world: w, rnd: rnd, files: map[string]string{}, other: comment.NewSet(time.Now), deleted: map[string]bool{}}
+				s := simulation{world: w, rnd: rnd, files: map[string]string{}, other: comment.NewSet(time.Now), deleted: map[string]bool{}, sent: map[string]bool{}}
 				for _, p := range simPaths {
 					w.tree.files[p] = simOld
 				}
@@ -51,7 +53,43 @@ func TestSimulation(t *testing.T) {
 	}
 }
 
+// TestSendSimulation is TestSimulation with little else than comments, agents
+// and sends, so that a send meets all that can happen during one. No comment
+// may be lost, and none sent twice.
+func TestSendSimulation(t *testing.T) {
+	t.Parallel()
+	var sent atomic.Int64
+	t.Run("seeds", func(t *testing.T) {
+		for seed := range uint64(40) {
+			t.Run(fmt.Sprint(seed), func(t *testing.T) {
+				t.Parallel()
+				in(t, widths[seed%3], 40, nil, func(w *world) {
+					w.rnd = rand.New(rand.NewPCG(seed, 4))
+					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 3)), files: map[string]string{}, other: comment.NewSet(time.Now),
+						deleted: map[string]bool{}, sent: map[string]bool{}, sending: true}
+					for _, p := range simPaths {
+						w.tree.files[p] = simOld
+						s.files[p] = "new\n" + simOld
+					}
+					w.guard = s.nothingLost
+					s.change()
+					w.settle()
+					for range 200 {
+						s.step()
+					}
+					s.quiet()
+					sent.Add(int64(len(s.sent)))
+				})
+			})
+		}
+	})
+	if n := sent.Load(); n < 100 {
+		t.Errorf("only %d comments were sent: this tests little", n)
+	}
+}
+
 type simulation struct {
+	sending bool            // little else than sends
 	deleted map[string]bool // the comments that the other rexiew deleted
 	*world
 	rnd   *rand.Rand
@@ -62,6 +100,9 @@ type simulation struct {
 	down  bool         // the button of the mouse
 	other *comment.Set // of another rexiew
 	asked bool         // a step since all was taken in can have asked to quit
+	// sent are the comments that an agent got, by ID and when they were last
+	// written.
+	sent map[string]bool
 }
 
 var simPaths = []string{"a.go", "b/b.go", "b/c.md", "b/日本語の長い名前のファイル.txt", "deep/er/x\ty.go", "z\x1b[31m.go", "README.md"}
@@ -71,7 +112,7 @@ const simEnd = "old\n"
 var simOld = numbered("same", 30) + simEnd
 
 func simKeys() []string {
-	keys := []string{"enter", "enter", "esc", "tab", "?", "z", "space", "c", "c", "d", "d", "shift+enter", "backspace", "ctrl+w"}
+	keys := []string{"s", "s", "s", "S", "S", "1", "2", "C", "y", "enter", "enter", "esc", "tab", "?", "z", "space", "c", "c", "d", "d", "shift+enter", "backspace", "ctrl+w"}
 	for _, d := range keymap.Defs() {
 		if d.Action != keymap.QuitDiscard {
 			keys = append(keys, d.Keys...)
@@ -92,10 +133,27 @@ func (s *simulation) step() {
 		if n < 8 {
 			msg = tea.PasteMsg{Content: what + "\n長い行"}
 		}
+	case s.sending && n < 20:
+		what = fmt.Sprintf("comment %d", s.rnd.IntN(1000))
+		for range s.rnd.IntN(8) {
+			s.take(keyPress("j"))
+		}
+		s.take(keyPress("c"))
+		s.take(tea.KeyPressMsg{Code: tea.KeyExtended, Text: what})
+		msg = keyPress("enter")
 	case n < 40:
 		keys := simKeys()
+		if s.sending {
+			keys = []string{"c", "enter", "s", "s", "s", "s", "s", "S", "1", "2", "j", "k", "f", "n", "C", "y", "esc", "esc"}
+		}
 		k := keys[s.rnd.IntN(len(keys))]
 		what, msg = "key "+k, keyPress(k)
+	case s.sending && n < 60:
+		d := time.Duration(s.rnd.IntN(6000)) * time.Millisecond
+		what = "wait " + d.String()
+		defer s.pass(d)
+	case s.sending && n < 72:
+		what = s.session()
 	case n < 55:
 		what, msg = fmt.Sprintf("click %d,%d", x, y), tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft}
 		s.down = true
@@ -115,8 +173,10 @@ func (s *simulation) step() {
 		what, msg = "dark", uv.DarkColorSchemeEvent{}
 	case n < 81:
 		what, msg = "light", uv.LightColorSchemeEvent{}
-	case n < 92:
+	case n < 89:
 		what = s.change()
+	case n < 92:
+		what = s.session()
 	case n < 95:
 		what = s.saves()
 	default:
@@ -143,7 +203,8 @@ func (s *simulation) step() {
 		s.t.Fatalf("the program quit at: %s", what)
 	}
 	if settled {
-		s.quit, s.asked = false, false // here the program goes on
+		// Here the program goes on. A quit can still wait for a send.
+		s.quit, s.asked = false, s.m.out.leaving
 	}
 }
 
@@ -191,6 +252,64 @@ func (s *simulation) change() string {
 	return fmt.Sprintf("%d files", len(state.Files))
 }
 
+// session has other agents, or has rex fail or be slow.
+func (s *simulation) session() string {
+	r := s.rex
+	switch s.rnd.IntN(6) {
+	case 0:
+		r.set(func() {
+			r.slow, r.pasting = time.Duration(s.rnd.IntN(3000))*time.Millisecond, time.Duration(s.rnd.IntN(3000))*time.Millisecond
+		})
+		return "rex is slow"
+	case 1:
+		err := []error{ErrAgentGone, ErrAtPrompt, &PartlyError{1, 2, ErrAtPrompt}, errors.New("no luck")}[s.rnd.IntN(4)]
+		r.set(func() { r.fails = err })
+		return "pastes fail: " + err.Error()
+	case 2:
+		r.set(func() { r.slow, r.pasting, r.fails = 0, 0, nil })
+		return "rex works"
+	}
+	if s.rnd.IntN(2) == 0 {
+		r.tell(nil, claude)
+		return "one agent"
+	}
+	var there []send.Agent
+	for _, a := range []send.Agent{claude, codex, elsewhere, hidden} {
+		switch s.rnd.IntN(5) {
+		case 0, 1:
+			there = append(there, a)
+		case 2:
+			there = append(there, atPrompt(a))
+		}
+	}
+	var err error
+	if s.rnd.IntN(5) == 0 {
+		err = errors.New("no luck")
+	}
+	r.tell(err, there...)
+	return fmt.Sprintf("%d agents, %v", len(there), err)
+}
+
+// noneTwice takes in what an agent got, and fails when it had it before.
+func (s *simulation) noneTwice() (now map[string]bool) {
+	s.t.Helper()
+	o := <-s.m.out.over
+	s.m.out.over <- o
+	now = map[string]bool{}
+	for _, c := range o.done.Comments {
+		key := c.ID + c.Updated.String()
+		if s.sent[key] {
+			s.t.Fatalf("%q was sent twice", c.Text)
+		}
+		s.sent[key], now[c.ID] = true, true
+		got := s.rex.got()
+		if len(got) == 0 || !strings.Contains(got[len(got)-1].text, strings.TrimSpace(strings.Split(strings.TrimSpace(c.Text), "\n")[0])) {
+			s.t.Fatalf("%q counts as sent and was not", c.Text)
+		}
+	}
+	return now
+}
+
 // quiet waits until nothing more comes, and checks what is on the screen.
 func (s *simulation) quiet() {
 	s.t.Helper()
@@ -203,6 +322,7 @@ func (s *simulation) quiet() {
 	s.notes.mu.Lock()
 	s.notes.err, s.notes.wait = nil, 0
 	s.notes.mu.Unlock()
+	s.rex.set(func() { s.rex.slow, s.rex.pasting, s.rex.fails = 0, 0, nil })
 	s.pass(3 * time.Second) // for a slow one that is still to fail
 	s.pass(saveRetry)
 	// In small steps, since what an answer starts takes time as well.
@@ -218,6 +338,9 @@ func (s *simulation) quiet() {
 	}
 	if m.message.shown() {
 		s.t.Error("a message stays")
+	}
+	if m.out.busy() || m.out.copying || m.out.leaving {
+		s.t.Errorf("not over: asking %v, running %v, copying %v, leaving %v", m.out.asking, m.out.running, m.out.copying, m.out.leaving)
 	}
 	if len(m.held) > 0 && !m.loading() {
 		s.t.Errorf("the keys %v are still held", m.held)
@@ -254,17 +377,22 @@ func (s *simulation) quiet() {
 // saves has the file of the comments fail or be slow, or another rexiew write to
 // it.
 func (s *simulation) saves() string {
-	s.notes.mu.Lock()
-	defer s.notes.mu.Unlock()
+	// The other rexiew below can wait for a save, which needs this lock.
+	set := func(err error, wait time.Duration) {
+		s.notes.mu.Lock()
+		defer s.notes.mu.Unlock()
+		s.notes.err, s.notes.wait = err, wait
+	}
 	switch s.rnd.IntN(6) {
 	case 0:
-		s.notes.err = errors.New("no room")
+		set(errors.New("no room"), 0)
 		return "saves fail"
 	case 1:
-		s.notes.err, s.notes.wait = nil, time.Duration(s.rnd.IntN(3000))*time.Millisecond
-		return "saves take " + s.notes.wait.String()
+		wait := time.Duration(s.rnd.IntN(3000)) * time.Millisecond
+		set(nil, wait)
+		return "saves take " + wait.String()
 	case 2:
-		s.notes.err, s.notes.wait = nil, 0
+		set(nil, 0)
 		return "saves work"
 	}
 	ctx := context.Background()
@@ -305,6 +433,10 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 	m := s.m
 	draft, wrote := m.diff.Writing()
 	wrote = wrote && m.diff.Changed() && strings.TrimSpace(draft.Text) != ""
+	var sent map[string]bool
+	if _, ok := msg.(sentMsg); ok {
+		sent = s.noneTwice()
+	}
 	before := map[string]string{}
 	for _, i := range m.set.List(nil) {
 		before[i.ID] = i.Text
@@ -325,7 +457,7 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 		}
 		gone := 0
 		for id := range before {
-			if _, ok := m.set.Get(id); !ok && !s.deleted[id] {
+			if _, ok := m.set.Get(id); !ok && !s.deleted[id] && !sent[id] {
 				gone++
 			}
 		}
@@ -356,7 +488,7 @@ func (s *simulation) sameInFile() {
 	if next.Len() != s.m.set.Len() {
 		s.t.Errorf("%d comments are kept of %d", next.Len(), s.m.set.Len())
 	}
-	if s.notes.most > 1 {
+	if s.notes.most > 2 { // one of a send, and one of the screen
 		s.t.Errorf("%d saves went on at one time", s.notes.most)
 	}
 }

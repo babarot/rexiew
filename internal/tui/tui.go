@@ -29,6 +29,9 @@ import (
 type Reader interface {
 	Next(ctx context.Context) (changes.Update, error)
 	Refresh()
+	// Once reads the changes as they are now, for a send. It can run beside
+	// Next and takes nothing from it.
+	Once(ctx context.Context) ([]git.File, error)
 }
 
 // Preparer makes a file ready to draw. Ready does not block, and gives nil
@@ -52,6 +55,8 @@ type Comments interface {
 	Save(ctx context.Context, c comment.Changes) (comment.Result, error)
 	Next(ctx context.Context) (comment.Result, error)
 	Clean(ctx context.Context, now time.Time) error
+	// LockSend is for whoever sends the comments, one at a time.
+	LockSend() (unlock func(), err error)
 }
 
 // Worktree reads a file that did not change, for the comments on it.
@@ -75,6 +80,15 @@ type Options struct {
 
 	Comments Comments
 	Worktree Worktree
+	// Root is the path of the worktree's top folder.
+	Root string
+
+	// Agents are who the comments can be sent to. When it is nil, NoAgents
+	// tells why, in a few words for the user.
+	Agents   Agents
+	NoAgents error
+	// Beside is the ID of the agent rexiew was opened beside, or empty.
+	Beside string
 
 	Log *slog.Logger
 	// Out is the terminal, and Env the environment, which tells what the
@@ -86,7 +100,8 @@ type Options struct {
 // Run shows the screen until the user quits or ctx ends, neither of which is
 // an error. When it returns, the terminal is as it was before, nothing it
 // started is still running, and the comments are saved, the one being written
-// included. That they could not be saved is an error.
+// included. That they could not be saved is an error. A paste that goes on at
+// the end is let finish for a while, and one that was cut off is an error too.
 func Run(ctx context.Context, o Options) error {
 	m, err := newModel(ctx, o)
 	if err != nil {
@@ -98,7 +113,7 @@ func Run(ctx context.Context, o Options) error {
 		tea.WithOutput(o.Out), tea.WithoutSignalHandler()).Run()
 	_, _ = io.WriteString(o.Out, stopListening)
 	outside()
-	kerr := m.finish(ctx)
+	kerr, cut := m.finish(ctx, o.Out)
 	if kerr != nil {
 		o.Log.Error("cannot save the comments", logging.KeyError, kerr)
 		kerr = fmt.Errorf("the last comments could not be saved: %w", kerr)
@@ -109,5 +124,5 @@ func Run(ctx context.Context, o Options) error {
 	case ctx.Err() != nil:
 		err = nil
 	}
-	return errors.Join(err, kerr)
+	return errors.Join(err, kerr, cut)
 }

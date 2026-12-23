@@ -152,6 +152,7 @@ type reader struct {
 
 	mu    sync.Mutex
 	asked int
+	now   func(context.Context) ([]git.File, error)
 }
 
 func (r *reader) Next(ctx context.Context) (changes.Update, error) {
@@ -161,6 +162,17 @@ func (r *reader) Next(ctx context.Context) (changes.Update, error) {
 	case <-ctx.Done():
 		return changes.Update{}, context.Cause(ctx)
 	}
+}
+
+// Once gives what now says, or what was read last.
+func (r *reader) Once(ctx context.Context) ([]git.File, error) {
+	r.mu.Lock()
+	now := r.now
+	r.mu.Unlock()
+	if now == nil {
+		return nil, nil
+	}
+	return now(ctx)
 }
 
 func (r *reader) Refresh() {
@@ -279,9 +291,12 @@ type world struct {
 	store *store
 	notes *notes
 	tree  *tree
+	rex   *session
 	quit  bool
-	wait  time.Duration // of the preparer
-	rnd   *rand.Rand    // when set, the waits are random
+	// copied is what went to the clipboard.
+	copied []string
+	wait   time.Duration // of the preparer
+	rnd    *rand.Rand    // when set, the waits are random
 	// guard is called before each message, and what it gives after it.
 	guard func(tea.Msg) func()
 }
@@ -301,8 +316,8 @@ func in(t *testing.T, w, h int, change func(*Options), f func(w *world)) {
 func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	dir := t.TempDir()
 	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100)}, store: &store{},
-		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}}
-	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Comments: x.notes, Worktree: x.tree, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
+		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, rex: newSession(claude)}
+	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Comments: x.notes, Worktree: x.tree, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
 		Files: preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration {
 			if x.rnd != nil {
 				x.read.mu.Lock()
@@ -370,6 +385,10 @@ func (w *world) take(msg tea.Msg) {
 		w.quit = true
 		return
 	}
+	if fmt.Sprintf("%T", msg) == "tea.setClipboardMsg" {
+		w.copied = append(w.copied, fmt.Sprint(msg))
+		return
+	}
 	after := func() {}
 	if w.guard != nil {
 		after = w.guard(msg)
@@ -413,8 +432,22 @@ func (w *world) check() {
 // files has the reader tell of these files.
 func (w *world) files(files ...changes.File) {
 	w.t.Helper()
+	w.now(files...)
 	w.read.answers <- changes.Update{State: &changes.State{Files: files}, Changed: true}
 	w.settle()
+}
+
+// now has these files be what a send reads, whatever is on the screen.
+func (w *world) now(files ...changes.File) {
+	w.read.mu.Lock()
+	defer w.read.mu.Unlock()
+	w.read.now = func(context.Context) ([]git.File, error) {
+		out := make([]git.File, len(files))
+		for i, f := range files {
+			out[i] = f.File
+		}
+		return out, nil
+	}
 }
 
 // keys presses keys by the names they have in the config file.

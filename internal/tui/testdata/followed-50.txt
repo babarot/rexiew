@@ -33,8 +33,8 @@
 ╰─ edit · delete ───────────────────────────────╯█
    43 +       c.items = append(c.items[:i],      █
         c.items[i+1:]...)                        █
-   44 +       return true                        █
-   45 +     }                                    █
-   46 +   }                                      │
-   47 +   return false                           ↓
- c edit comment · z files · ? keys · q quit       
+   44 +       return true                        │
+   45 +     }                                    │
+   46 +   }                                      ↓
+ c edit comment · s send · z files · ? keys       
+ q quit                                           

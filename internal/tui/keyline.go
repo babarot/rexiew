@@ -74,10 +74,12 @@ func (m *model) hints() []hint {
 		if m.state == nil && m.err != nil {
 			add(keymap.Refresh, text.Const("try again"))
 		}
+		out = append(out, m.sendHint(in))
 	case m.narrow():
 		if _, ok := m.diff.Chosen(); ok {
 			add(keymap.Comment, m.commentWords())
 		}
+		out = append(out, m.sendHint(in))
 		add(keymap.ListHide, text.Const("files"))
 	default:
 		switch {
@@ -92,6 +94,7 @@ func (m *model) hints() []hint {
 		if _, ok := m.diff.Chosen(); ok && in == keymap.InDiff {
 			add(keymap.Comment, m.commentWords())
 		}
+		out = append(out, m.sendHint(in))
 		// These give way to the mark of a diff that is not up to date.
 		if !m.behind() {
 			arrows(keymap.Up, keymap.Down, text.Const("move"))
@@ -109,6 +112,32 @@ func (m *model) hints() []hint {
 	}
 	add(keymap.Quit, text.Const("quit"))
 	return out
+}
+
+// tapWords is what a press on a hint that sends does. The first one asks for
+// another, as a finger can land there by mistake.
+func (m *model) tapWords(does, again text.Line) text.Line {
+	if m.asking == askSend {
+		return again
+	}
+	return does
+}
+
+// sendHint is the way to get the comments to an agent, or out of here at least,
+// when there are any.
+func (m *model) sendHint(in keymap.Place) hint {
+	n := m.set.Len()
+	if !m.loaded || n == 0 {
+		return hint{}
+	}
+	does, instead := text.Const("send to agent"), text.Concat(text.Const("copy "), m.count(n))
+	if m.narrow() {
+		does, instead = text.Const("send"), text.Const("copy")
+	}
+	if m.noAgent() {
+		return m.hint(keymap.Copy, in, instead)
+	}
+	return m.hint(keymap.Send, in, m.tapWords(does, text.Concat(text.Const("tap again to send "), text.Int(n))))
 }
 
 // commentWords tell what the key for a comment does on the cursor's line.

@@ -25,6 +25,7 @@ const (
 	askListed           // the one in the list of comments
 	askDrop             // what is written
 	askQuit             // all comments, and quit
+	askSend             // a press on what sends
 )
 
 // answeredBy reports whether a is what q waits for.
@@ -241,6 +242,9 @@ func (m *model) insert(s string) tea.Cmd {
 func (m *model) onPaste(s string) tea.Cmd {
 	if !m.writing() {
 		m.unask()
+		if p, ok := m.over.(*agentsPopup); ok {
+			p.typing = true
+		}
 		return nil
 	}
 	if s == "" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -850,7 +851,7 @@ func TestEndFromOutside(t *testing.T) {
 		synctest.Wait()
 		wait() // as Run does, whenever the event loop gives up
 		w.wantKept("not saved")
-		if err := w.m.finish(ctx); err != nil {
+		if err, _ := w.m.finish(ctx, io.Discard); err != nil {
 			t.Error(err)
 		}
 		w.wantKept("not saved")
@@ -885,7 +886,7 @@ func TestEndWithSlowJob(t *testing.T) {
 		synctest.Wait()
 		go func() {
 			defer close(over)
-			_ = w.m.finish(context.Background())
+			_, _ = w.m.finish(context.Background(), io.Discard)
 		}()
 		time.Sleep(time.Second)
 		w.wantKept("not saved")

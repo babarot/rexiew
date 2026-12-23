@@ -1,4 +1,4 @@
- 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                         rexiew 
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits rexiew // send → claude · car… 
  Changes (4)                                                                                        
  ▾ cart/                                                                                            
    M cart.go                                                                                 +14 -2 

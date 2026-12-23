@@ -83,6 +83,13 @@ func startProgram(t *testing.T, dir string, prepare func(home string), args ...s
 // startAt is startProgram with a home that another run had, or has.
 func startAt(t *testing.T, dir, home string, args ...string) *program {
 	t.Helper()
+	return startWith(t, nil, dir, home, args...)
+}
+
+// startWith is startAt with more in the environment. What the tests themselves
+// have of a terminal never gets there: it can be a real one, with real agents.
+func startWith(t *testing.T, env []string, dir, home string, args ...string) *program {
+	t.Helper()
 	p := &program{t: t, home: home, tmp: t.TempDir(), emu: vt.NewEmulator(120, 30)}
 	master, slave, err := pty.Open()
 	if err != nil {
@@ -99,6 +106,7 @@ func startAt(t *testing.T, dir, home string, args ...string) *program {
 	p.cmd.Dir = dir
 	p.cmd.Env = []string{"PATH=" + gittest.Env(t).Get("PATH"), "HOME=" + p.home, "TMPDIR=" + p.tmp,
 		"TERM=xterm-256color", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1"}
+	p.cmd.Env = append(p.cmd.Env, env...) // the last of two counts
 	p.cmd.Stdin, p.cmd.Stdout, p.cmd.Stderr = slave, slave, slave
 	p.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 	if err := p.cmd.Start(); err != nil {
@@ -158,6 +166,17 @@ func (p *program) wants(texts ...string) {
 				p.t.Fatalf("no %q on the screen:\n%s\nthe log:\n%s", s, p.screen(), p.log())
 			}
 			time.Sleep(5 * time.Millisecond)
+		}
+	}
+}
+
+// wantsWritten waits until s was written, which can take a moment to arrive
+// also after the program has ended.
+func (p *program) wantsWritten(s string) {
+	p.t.Helper()
+	for until := time.Now().Add(patience); !strings.Contains(p.written(), s); time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(until) {
+			p.t.Fatalf("%q was not written", s)
 		}
 	}
 }

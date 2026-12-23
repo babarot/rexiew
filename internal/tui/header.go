@@ -39,8 +39,9 @@ func (m *model) header() (draw.Line, draw.Places) {
 		m.label(text.Const(" commits"), ink.Faint, false, keymap.CommitPick),
 	}
 	left, places := m.pen.Labels(labels...)
-	right, _ := m.pen.Labels(m.label(text.Const("rexiew "), ink.Heading, true, ""))
-	return draw.Join(m.pen.Fit(left, m.width-right.Width(), ink.Ground), right), places
+	right, more := m.sendTarget(m.width - left.Width() - 1)
+	at := m.width - right.Width()
+	return draw.Join(m.pen.Fit(left, at, ink.Ground), right), append(places, more.Move(at, 0)...)
 }
 
 // narrowHeader is two rows: where one is, and the file on the screen.

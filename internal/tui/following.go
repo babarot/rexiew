@@ -76,20 +76,26 @@ func (m *model) bringIn() tea.Cmd {
 				return nil // the program has ended
 			}
 		}
-		if out.places, err = comment.Follow(ctx, items, now(s, items, m.tree)); err != nil {
+		if out.places, err = comment.Follow(ctx, items, now(commentedAll(s.Files), items, m.tree)); err != nil {
 			return nil
 		}
 		return out
 	})
 }
 
+// commentedAll are files for the comments.
+func commentedAll(files []changes.File) []comment.File {
+	out := make([]comment.File, len(files))
+	for i, f := range files {
+		out[i] = commented(f)
+	}
+	return out
+}
+
 // now is the files that comments are followed to: those that changed, and
 // those of the working tree with a comment.
-func now(s *changes.State, items []comment.Item, tree Worktree) comment.Now {
-	n := comment.Now{View: view, Files: make([]comment.File, 0, len(s.Files))}
-	for _, f := range s.Files {
-		n.Files = append(n.Files, commented(f))
-	}
+func now(changed []comment.File, items []comment.Item, tree Worktree) comment.Now {
+	n := comment.Now{View: view, Files: changed}
 	for _, p := range n.Missing(items) {
 		c, skip, err := tree.ReadFile(p)
 		v := comment.Version{There: true, Unread: true}

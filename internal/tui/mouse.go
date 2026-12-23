@@ -21,6 +21,7 @@ type (
 	popupPlace   struct{ target any }
 	gapPlace     struct{}
 	messagePlace struct{}
+	pickPlace    struct{} // what sends to the agent chosen in the list
 	configPlace  struct{} // the count of mistakes in the config file
 )
 
@@ -76,8 +77,27 @@ func (m *model) onClick(e tea.Mouse) tea.Cmd {
 
 // press does what is for a place of the screen.
 func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
-	if a, ok := hit.Target.(keymap.Action); ok {
-		return m.do(a)
+	again := m.asking == askSend
+	if again {
+		m.asking = noQuestion
+	}
+	switch t := hit.Target.(type) {
+	case keymap.Action:
+		if t == keymap.Send && !again && m.set.Len() > 0 {
+			m.unask()
+			return m.ask(askSend)
+		}
+		return m.do(t)
+	case pickPlace:
+		p, ok := m.over.(*agentsPopup)
+		if !ok {
+			return nil
+		}
+		p.tapped = -1
+		if again {
+			return p.pick(p.at)
+		}
+		return m.ask(askSend)
 	}
 	if m.over != nil {
 		p, ok := hit.Target.(popupPlace)

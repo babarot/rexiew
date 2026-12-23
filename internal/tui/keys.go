@@ -50,7 +50,7 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	var cmds []tea.Cmd
 	for _, name := range keyNames(k) {
 		if len(m.held) > 0 || m.waiting() {
-			if a, ok := m.lookup(name); !ok || !worksWhileWaiting(a) {
+			if a, ok := m.lookup(name); (!ok || !worksWhileWaiting(a)) && !m.goesOut(a) {
 				m.held = append(m.held, heldKey{name, m.presses})
 				continue
 			}
@@ -72,6 +72,35 @@ func worksWhileWaiting(a keymap.Action) bool {
 	return false
 }
 
+// goesOut reports whether a key is about sending, so that it is done at once or
+// not at all: the comments and the agents it is about are those on the screen
+// at that moment. A key that comes after held ones waits with them, as it can
+// be a part of a text.
+func (m *model) goesOut(a keymap.Action) bool {
+	_, picking := m.over.(*agentsPopup)
+	return len(m.held) == 0 && (picking || sends(a))
+}
+
+func sends(a keymap.Action) bool {
+	return a == keymap.Send || a == keymap.SendTo || a == keymap.Copy
+}
+
+// coming reports that the lines of the file are not on the screen yet. A key
+// for a comment does nothing then, and what is typed after it is meant for that
+// comment: it must not send the others.
+func (m *model) coming() bool {
+	return !m.loading() && (m.waiting() || m.shown.Path != "" && m.lines == nil)
+}
+
+// pressHeld is pressKey for a key that was held. One that sends does not: it
+// was pressed before what it would send was on the screen.
+func (m *model) pressHeld(k heldKey) tea.Cmd {
+	if a, ok := m.lookup(k.name); ok && sends(a) && !m.writing() {
+		return m.say(text.Concat(text.Clean(k.name).Line(), text.Const(" came too early: press it again")))
+	}
+	return m.pressKey(k)
+}
+
 // lookup is the action of a key where the keys go now: to the popup, else to
 // the pane with the focus.
 func (m *model) lookup(name string) (keymap.Action, bool) {
@@ -91,12 +120,28 @@ func (m *model) pressKey(k heldKey) tea.Cmd {
 		m.hush()
 		return m.typeName(k.name)
 	}
+	if m.asking == askSend { // that is for the mouse
+		m.asking = noQuestion
+	}
+	if p, ok := m.over.(*agentsPopup); ok {
+		if n, ok := number(k.name); ok {
+			m.hush()
+			p.tapped = -1
+			return p.pick(n - 1)
+		}
+	}
 	a, ok := m.lookup(k.name)
 	if ok && m.askedBy == k.press && m.asking.answeredBy(a) {
 		return nil // one press does not ask and answer
 	}
 	m.hush()
+	if ok && sends(a) && m.over == nil && m.coming() {
+		return m.say(text.Const("the file is still loading: press it again after that"))
+	}
 	if !ok {
+		if p, picking := m.over.(*agentsPopup); picking {
+			p.typing = true
+		}
 		m.unask()
 		return nil
 	}
@@ -131,7 +176,11 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 	}
 	switch a {
 	case keymap.Quit:
-		return tea.Quit
+		return m.quit()
+	case keymap.Send, keymap.SendTo:
+		return m.startSend(a == keymap.SendTo)
+	case keymap.Copy:
+		return m.copyComments()
 	case keymap.Comments:
 		return m.openComments()
 	case keymap.Focus:
@@ -335,7 +384,8 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.Enter, keymap.Escape, keymap.KeyList, keymap.Quit, keymap.Interrupt,
 		keymap.FoldSection, keymap.ScrollPage,
 		keymap.Comment, keymap.Edit, keymap.Delete, keymap.NextComment, keymap.PrevComment,
-		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine:
+		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine,
+		keymap.Send, keymap.SendTo, keymap.Copy:
 		return true
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
 		keymap.ListGrow, keymap.ListShrink, keyhelp.DragBorder:

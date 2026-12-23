@@ -176,9 +176,7 @@ func TestNewerComments(t *testing.T) {
 	if err := p.wait(); err == nil {
 		t.Error("the comment was lost, and rexiew says nothing")
 	}
-	if !strings.Contains(p.written(), "comments could not be saved") {
-		t.Errorf("it does not say why at the end")
-	}
+	p.wantsWritten("comments could not be saved")
 	if b, err := os.ReadFile(path); err != nil || string(b) != newer {
 		t.Errorf("the file is %q, %v", b, err)
 	}

@@ -61,7 +61,7 @@ func start(environ []string, flags startFlags, out io.Writer) (err error) {
 	// stops by it: a closed pane sends a hangup.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
-	err = show(ctx, environ, log, out, stateDir, filepath.Join(configDir, config.FileName))
+	err = show(ctx, environ, flags.agent, log, out, stateDir, filepath.Join(configDir, config.FileName))
 	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
 		return nil
 	}
@@ -70,7 +70,7 @@ func start(environ []string, flags startFlags, out io.Writer) (err error) {
 
 // show finds the repository of the current directory and runs the screen. What
 // can fail does so before the screen opens, so that it can be read.
-func show(ctx context.Context, environ []string, log *slog.Logger, out io.Writer, stateDir, configPath string) (err error) {
+func show(ctx context.Context, environ []string, beside string, log *slog.Logger, out io.Writer, stateDir, configPath string) (err error) {
 	if f, ok := out.(*os.File); !ok || !term.IsTerminal(f.Fd()) {
 		return errors.New("the output is not a terminal, and rexiew has nowhere to draw")
 	}
@@ -90,7 +90,7 @@ func show(ctx context.Context, environ []string, log *slog.Logger, out io.Writer
 	if err != nil {
 		log.Warn("cannot read how the screen was left", logging.KeyError, err)
 	}
-	return tui.Run(ctx, tui.Options{
+	o := tui.Options{
 		Settings: settings.Settings,
 		Problems: settings.Problems,
 		Version:  "v" + version.Version,
@@ -100,8 +100,18 @@ func show(ctx context.Context, environ []string, log *slog.Logger, out io.Writer
 		Files:    changes.NewPreparer(highlight.New(), log),
 		Comments: comment.Open(stateDir, repo.Root()),
 		Worktree: repo,
+		Root:     repo.Root(),
+		Beside:   beside,
 		Log:      log,
 		Out:      out,
 		Env:      environ,
-	})
+	}
+	agents, err := openAgents(ctx, environ, log)
+	if err != nil {
+		o.NoAgents = err
+	} else {
+		defer agents.Close()
+		o.Agents = agents
+	}
+	return tui.Run(ctx, o)
 }

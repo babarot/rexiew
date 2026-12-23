@@ -1,0 +1,34 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
+╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────╮ ╭ Changes (4) ────────────╮
+│    …   …  ⋯ 20 unmodified lines  @@ -21,14 +21,26 @@                                        ↑│ │ ▾ cart/                 │
+│   21  21   // line 21                                                                       █│ │   M cart.go   ●1 +14 -2 │
+│   22  22   // line 22                                                                       █│ │   A cart_test.go +14 -0 │
+│   23  23   // line 23                                                                       █│ │ M go.mod          +1 -1 │
+│   24     - // Total ad╭ Comments (1) · sent 2 ───────────────────────────────────────────────────╮ README.md     +60 -45 │
+│       24 + // Total ad│ cart/cart.go  1                                                          │                       │
+│   25  25   func (c *Ca│ ▎ 29             fourth                                                  │                       │
+│   26  26       if len(│                                                                          │                       │
+│   27  27           ret│ sent  until rexiew quits                                                 │                       │
+│   28  28       }      │   01:00  → claude · cart-total  1 comment                                │                       │
+│▎  29  29       sum := │    cart.go:25         third                                              │                       │
+│    ╭─ comment · cart.g│   00:00  → claude · cart-total  2 comments                               │                       │
+│    │ fourth           │    cart.go:25         second                                             │                       │
+│    ╰──────────────────│    cart.go:38         first                                              │                       │
+│   30  30       for _, ╰──────────────────────────────────────────────────────────────────────────╯                       │
+│   31     -         sum += it.Price                                                          █│⋮│                         │
+│       31 +         sum += it.Price * it.Qty                                                 █│ │                         │
+│   32  32       }                                                                            █│ │                         │
+│   33  33       return sum, nil                                                              █│ │                         │
+│   34  34   }                                                                                █│ │                         │
+│       35 +                                                                                  █│ │                         │
+│       36 + // Remove takes the item with the SKU out of the cart. It reports whether        █│ │                         │
+│       37 + // the cart had the item.                                                        █│ │                         │
+│       38 + func (c *Cart) Remove(sku string) bool {                                         █│ │                         │
+│       39 +     for i, it := range c.items {                                                 █│ │                         │
+│       40 +         if it.SKU == sku {                                                       █│ │                         │
+│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                      █│ │                         │
+│       42 +             return true                                                          ││ │                         │
+│       43 +         }                                                                        ││ │                         │
+│       44 +     }                                                                            ↓│ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ enter jump  e edit  d delete  s send 1  y copy  esc close                                                                  

@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"time"
 
@@ -226,15 +227,21 @@ func (m *model) keepWhenDone(ctx context.Context) (wait func()) {
 }
 
 // finish is for the end, when the event loop is over. The comments do not wait
-// for what still runs: none of it has the set of them.
-func (m *model) finish(ctx context.Context) error {
+// for what still runs: none of it has the set of them. A send that is past its
+// paste is taken in after it, and cut tells of one that did not get that far
+// with all of its text. out is the terminal, given back.
+func (m *model) finish(ctx context.Context, out io.Writer) (err, cut error) {
 	m.jobs.cancel()
-	err := m.keepAll(ctx)
-	m.jobs.stop()
+	err = m.keepAll(ctx)
+	m.waitLast(out)
+	took, cut := m.takeLast()
+	if took {
+		err = m.keepAll(ctx)
+	}
 	if serr := m.size.flush(); serr != nil {
 		m.log.Warn("cannot keep the size of the list", logging.KeyError, serr)
 	}
-	return err
+	return err, cut
 }
 
 // keepAll saves what is not saved yet, what is being written included. The

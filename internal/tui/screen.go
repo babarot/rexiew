@@ -225,6 +225,10 @@ func (m *model) light(pane []draw.Line, stacked, before bool) {
 // rexiew by its name.
 func (m *model) status() *tea.ProgramStatus {
 	s := &tea.ProgramStatus{State: tea.ProgramStateIdle, App: "rexiew", Title: "rexiew"}
+	if c := m.set.Len(); m.loaded && c > 0 {
+		s.Message = plural(c, text.Const(" unsent comment"), text.Const(" unsent comments")).String()
+		return s
+	}
 	if m.state == nil {
 		return s
 	}

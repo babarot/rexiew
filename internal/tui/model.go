@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -45,6 +46,7 @@ type model struct {
 	review
 	comments
 	following
+	out     outgoing
 	message message
 	drag    drag
 	drags   int       // the number of the last press that can drag
@@ -55,6 +57,9 @@ type model struct {
 	// askedBy is the key press that asked it, which cannot answer it too.
 	askedBy int
 	presses int // the number of the last key press
+	// touched counts the keys, pastes and presses of the mouse, to know whether
+	// the user went on while an answer was on its way.
+	touched int
 	pressNo int // of the one that is being done
 
 	// position is where the list is, and hidden that it is not shown.
@@ -83,8 +88,12 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		review:    review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
 		comments:  comments{store: o.Comments, set: comment.NewSet(time.Now), lost: map[string]bool{}},
 		following: following{tree: o.Worktree},
+		out:       outgoing{agents: o.Agents, why: o.NoAgents, beside: o.Beside, root: o.Root, over: make(chan sent, 1)},
 		size: listSize{store: o.Store, columns: o.Kept.ListWidth, rows: o.Kept.ListHeight,
 			set: o.Settings.FileList.Width},
+	}
+	if m.out.agents == nil && m.out.why == nil {
+		m.out.why = errors.New("no agents here")
 	}
 	t, err := m.chooseTheme()
 	if err != nil {
@@ -98,7 +107,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.nextUpdate(), m.load(), waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.nextUpdate(), m.load(), m.nextAgents(), waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
@@ -114,13 +123,17 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	for len(m.held) > 0 && !m.waiting() {
 		key := m.held[0]
 		m.held = m.held[1:]
-		cmd = tea.Batch(cmd, m.pressKey(key), m.bringIn())
+		cmd = tea.Batch(cmd, m.pressHeld(key), m.bringIn())
 	}
 	m.arrange()
 	return m, cmd
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
+	switch msg.(type) {
+	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseClickMsg:
+		m.touched++
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -154,6 +167,20 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		return m.saveComments()
 	case cleanMsg:
 		return m.clean()
+	case agentsMsg:
+		return m.onAgents(msg)
+	case askedMsg:
+		return m.onAsked(msg)
+	case slowSendMsg:
+		return m.onSlowSend(msg)
+	case sentMsg:
+		return m.onSent()
+	case focusedMsg:
+		return m.onFocused(msg)
+	case copiedMsg:
+		return m.onCopied(msg)
+	case agentTapOverMsg:
+		m.onAgentTapOver(msg)
 	case commentTapOverMsg:
 		m.onCommentTapOver(msg)
 	case askOverMsg:

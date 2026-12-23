@@ -1,4 +1,4 @@
- 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                                                 rexiew 
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
 ╭ cart/cart.go  +16 -2 ────────────────────────────────────────────────────────────────────────╮ ╭ Changes (4) ────────────╮
 │    3   5   // line 3                                                                        ↑│ │ ▾ cart/                 │
 │    …   …  ⋯ 17 unmodified lines  @@ -21,14 +23,26 @@                                        ││ │   M cart.go   ●2 +16 -2 │
@@ -37,4 +37,4 @@
 │       47 +     return false                                                                 █│ │                         │
 │       48 + }                                                                                ↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- ● 2 unsent comments  tab list pane  c edit comment  ↑↓ move  ? all keys  q quit                                            
+ ● 2 unsent comments  tab list pane  c edit comment  s send to agent  ↑↓ move  ? all keys  q quit                           
