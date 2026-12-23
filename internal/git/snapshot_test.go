@@ -457,7 +457,7 @@ func TestCloseStopsASnapshot(t *testing.T) {
 	if err := <-running; !errors.Is(err, errClosed) {
 		t.Errorf("the snapshot ends with %v, want errClosed", err)
 	}
-	if d := time.Since(start); d > 5*time.Second {
+	if d := time.Since(start); d > 15*time.Second { // by itself it ends after 20
 		t.Errorf("Close took %v", d)
 	}
 }

@@ -119,13 +119,6 @@ func TestNeverWaits(t *testing.T) {
 			if took := time.Since(start); took > 20*time.Second {
 				t.Errorf("it took %s", took)
 			}
-			env := xdg.Env(strings.Split(f.file("env"), "\n"))
-			for _, kv := range set {
-				k, v, _ := strings.Cut(kv, "=")
-				if env.Get(k) != v {
-					t.Errorf("%s is %q", k, env.Get(k))
-				}
-			}
 		})
 	}
 	t.Run("many runs together", func(t *testing.T) {
@@ -245,8 +238,13 @@ func TestEnvironmentOfThePrograms(t *testing.T) {
 					t.Errorf("%s=%s was passed on", k, v)
 				}
 			}
+			// Told here once more, so that one that goes missing in the program is
+			// noticed.
 			for k, v := range map[string]string{
-				"GH_PROMPT_DISABLED": "1", "GLAB_NO_PROMPT": "1", "GLAB_COLOR": "never", "AZURE_EXTENSION_USE_DYNAMIC_INSTALL": "no",
+				"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "GH_NO_EXTENSION_UPDATE_NOTIFIER": "1", "GH_SPINNER_DISABLED": "1",
+				"GLAB_NO_PROMPT": "1", "GLAB_CHECK_UPDATE": "false", "GLAB_COLOR": "never",
+				"AZURE_EXTENSION_USE_DYNAMIC_INSTALL": "no", "AZURE_CORE_NO_COLOR": "1",
+				"GIT_TERMINAL_PROMPT": "0", "NO_COLOR": "1",
 			} {
 				if env.Get(k) != v {
 					t.Errorf("%s is %q", k, env.Get(k))

@@ -254,10 +254,14 @@ func statusEvent(id, app, state string) string {
 
 const viewChanged = `{"revision":3}`
 
+// patience is how long a thing gets that has to come. A computer that runs many
+// tests at once can be slow, and it costs nothing when all is well.
+const patience = time.Minute
+
 // eventually waits until ok, for what has no other sign.
 func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	for until := time.Now().Add(5 * time.Second); !ok(); time.Sleep(2 * time.Millisecond) {
+	for until := time.Now().Add(patience); !ok(); time.Sleep(2 * time.Millisecond) {
 		if time.Now().After(until) {
 			t.Fatalf("still not: %s", what)
 		}

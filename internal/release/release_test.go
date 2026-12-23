@@ -265,7 +265,7 @@ func TestLookFails(t *testing.T) {
 			h := newHub(t, answer)
 			p := open(dir, h, "0.5.0")
 			if name == "slow" {
-				p.lookTime = 50 * time.Millisecond
+				p.lookTime = time.Second // less can be over before the request is there
 			}
 			s, err := p.Look(t.Context(), true)
 			if err == nil || s.Newer != v(6) {

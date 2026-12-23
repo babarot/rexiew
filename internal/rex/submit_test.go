@@ -89,6 +89,7 @@ func TestSubmit(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := submits(t)
+			f.limits.take = patience
 			if tt.set != nil {
 				tt.set(f)
 			}

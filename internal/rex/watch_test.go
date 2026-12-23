@@ -30,7 +30,7 @@ func (f *fake) watch() watching {
 // next is the next Update, which has to come.
 func (w watching) next() Update {
 	w.t.Helper()
-	ctx, cancel := context.WithTimeout(w.t.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(w.t.Context(), patience)
 	defer cancel()
 	u, err := w.w.Next(ctx)
 	if err != nil {
@@ -121,16 +121,18 @@ func TestWatchTellsWhen(t *testing.T) {
 	f.agent("b1", "pi", "idle", "/shop")
 	w := f.watch()
 	w.wants("b1 x t idle /shop /shop")
+	heard := func() bool {
+		w.w.m.mu.Lock()
+		defer w.w.m.mu.Unlock()
+		return !w.w.m.heard.IsZero()
+	}
 	ev.send(statusEvent("b1", "pi", "idle")) // nothing new
+	eventually(t, "that is read", heard)
 	w.quiet()
 
 	before := time.Now()
 	ev.send(statusEvent("b1", "pi", "working"))
-	eventually(t, "the event is there", func() bool {
-		w.w.m.mu.Lock()
-		defer w.w.m.mu.Unlock()
-		return !w.w.m.heard.IsZero()
-	})
+	eventually(t, "the event is there", heard)
 	after := time.Now()
 	time.Sleep(50 * time.Millisecond)
 	if u := w.next(); show(u.Agents) != "b1 x t working /shop /shop" || u.At.Before(before) || u.At.After(after) {
@@ -324,7 +326,9 @@ func TestWatchSilent(t *testing.T) {
 	if err := syscall.Mkfifo(filepath.Join(f.dir, "events.1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	f.events(2)
+	for n := range 5 { // more than one, for when it still is too busy
+		f.events(n + 2)
+	}
 	f.view(tab("w1", "t"))
 	w := f.watch()
 	if u := w.next(); !errors.Is(u.Err, errSilent) {
@@ -529,25 +533,28 @@ func TestPaneFails(t *testing.T) {
 func TestHungPane(t *testing.T) {
 	t.Parallel()
 	f := newFake(t)
+	f.limits.call = 2 * patience
 	ev := f.events(1)
 	f.view(tab("w1", "t", "b1:x", "b2:y"))
 	f.agent("b1", "pi", "idle", "/shop")
 	f.agent("b2", "pi", "idle", "/shop")
-	f.write("fail.program_status.b1", `[ -e "$D/hang" ] || exit 1; trap '' TERM; echo $$ > "$D/pid"; exec sleep 20`)
+	f.write("fail.program_status.b1", `[ -e "$D/hang" ] || exit 1; trap '' TERM; echo $$ > "$D/pid"; exec sleep 300`)
 	w := f.watch()
 	if u := w.next(); show(u.Agents) != "b2 y t idle /shop /shop" || u.Err == nil {
 		t.Fatalf("got %s, %v", show(u.Agents), u.Err)
 	}
 	f.write("hang", "")
-	start := time.Now()
 	eventually(t, "it is asked again, and hangs", func() bool { w.quiet(); return f.read("pid") != "" })
-	ev.send(statusEvent("b2", "pi", "done"))
-	if u := w.next(); show(u.Agents) != "b2 y t done /shop /shop" || time.Since(start) > 5*time.Second {
-		t.Errorf("got %s after %v", show(u.Agents), time.Since(start))
-	}
 	pid, err := strconv.Atoi(strings.TrimSpace(f.read("pid")))
 	if err != nil {
 		t.Fatal(err)
+	}
+	ev.send(statusEvent("b2", "pi", "done"))
+	if u := w.next(); show(u.Agents) != "b2 y t done /shop /shop" {
+		t.Errorf("got %s", show(u.Agents))
+	}
+	if err := syscall.Kill(pid, 0); err != nil {
+		t.Errorf("the other was told of only once this one was given up: %v", err)
 	}
 	w.w.Close() // it does not stop when it is told to, and is killed
 	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {

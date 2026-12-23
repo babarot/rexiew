@@ -411,7 +411,7 @@ func child(what, dir, arg string) error {
 	case "hold": // a send that lasts until the file go is there
 		p.atPaste = func() {
 			_ = os.WriteFile(filepath.Join(dir, "pasting"), nil, 0o600)
-			for range 1000 {
+			for range 6000 { // a minute, which is longer than the test waits for anything
 				if _, err := os.Stat(filepath.Join(dir, "go")); err == nil {
 					return
 				}
@@ -460,17 +460,19 @@ func TestTwoAtOnce(t *testing.T) {
 	p.add(t, "says one")
 	must(t, p.save(ctx))
 	c := start(t, "hold", dir, "")
-	for range 1000 {
+	for until := time.Now().Add(time.Minute); ; time.Sleep(10 * time.Millisecond) {
 		if _, err := os.Stat(filepath.Join(dir, "pasting")); err == nil {
 			break
 		}
-		time.Sleep(10 * time.Millisecond)
+		if time.Now().After(until) {
+			t.Fatal("the other does not send")
+		}
 	}
 	from := time.Now()
 	if _, err := p.send(ctx); !errors.Is(err, comment.ErrSending) {
 		t.Errorf("while the other sends: %v", err)
 	}
-	if took := time.Since(from); took > time.Second {
+	if took := time.Since(from); took > 10*time.Second { // the other would not end by itself for a minute
 		t.Errorf("it waited for %v", took)
 	}
 	p.add(t, "says two") // writing goes on

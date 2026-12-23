@@ -250,10 +250,10 @@ func TestShellsShareOneLook(t *testing.T) {
 	}
 	begun := f.calls("ps")
 	start := time.Now()
-	for f.calls("ps") < begun+3 && time.Since(start) < 5*time.Second {
-		w.quiet()
-	}
-	if n, most := f.calls("ps")-begun, int(time.Since(start)/f.limits.shells)+1; n < 3 || n > most {
+	// Were each asked about alone, there would be three times as many. One that
+	// began before the count can be in it.
+	eventually(t, "ps runs again and again", func() bool { w.quiet(); return f.calls("ps") >= begun+6 })
+	if n, most := f.calls("ps")-begun, int(time.Since(start)/f.limits.shells)+2; n > most {
 		t.Errorf("ps ran %d times for three shells, want at most %d", n, most)
 	}
 	if !strings.Contains(f.read("ps.args"), "-t tty20,tty21,tty22 ") {

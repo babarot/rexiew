@@ -179,7 +179,7 @@ func TestCallGivesUp(t *testing.T) {
 	if _, err := f.Agents(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("got %v", err)
 	}
-	if d := time.Since(start); d > 5*time.Second {
+	if d := time.Since(start); d > 15*time.Second { // by itself it ends after 20
 		t.Errorf("it took %v", d)
 	}
 	ctx, cancel := context.WithCancelCause(t.Context())

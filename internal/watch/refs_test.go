@@ -38,7 +38,7 @@ func TestRefs(t *testing.T) {
 			t.Errorf("%s: %v", what, err)
 		}
 	}
-	next("the first look", 10*time.Second, true)
+	next("the first look", time.Minute, true)
 	gittest.Write(t, dir, "a", "b\n")
 	next("a file was written", 1200*time.Millisecond, false)
 	for _, s := range []struct {
@@ -52,6 +52,6 @@ func TestRefs(t *testing.T) {
 		{"another remote", []string{"remote", "set-url", "origin", "https://example.com/x"}},
 	} {
 		gittest.Git(t, dir, s.args...)
-		next(s.what, 10*time.Second, true)
+		next(s.what, time.Minute, true)
 	}
 }

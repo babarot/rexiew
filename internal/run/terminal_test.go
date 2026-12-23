@@ -77,11 +77,10 @@ func TestStart(t *testing.T) {
 	if d := time.Since(begun); d > 250*time.Millisecond {
 		t.Logf("it was waited for %s", d) // the machine can be busy
 	}
-	for range 500 {
+	for until := time.Now().Add(patience); time.Now().Before(until); time.Sleep(10 * time.Millisecond) {
 		if _, err := os.Stat(filepath.Join(dir, "done")); err == nil {
 			return
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
 	t.Error("it did not go on")
 }

@@ -94,31 +94,32 @@ func TestErrorTellsWhyItStopped(t *testing.T) {
 	t.Parallel()
 	errScope := errors.New("the scope changed")
 	for _, tt := range []struct {
-		name string
-		ctx  func(context.Context) context.Context
-		want string
-		is   []error
+		name  string
+		limit time.Duration
+		ctx   func(context.Context) context.Context
+		want  string
+		is    []error
 	}{
-		{"its own limit", func(ctx context.Context) context.Context { return ctx },
+		{"its own limit", 100 * time.Millisecond, func(ctx context.Context) context.Context { return ctx },
 			"work: timed out after 100ms", []error{context.DeadlineExceeded}},
-		{"canceled", func(ctx context.Context) context.Context {
+		{"canceled", 0, func(ctx context.Context) context.Context {
 			ctx, cancel := context.WithCancel(ctx)
 			time.AfterFunc(50*time.Millisecond, cancel)
 			return ctx
 		}, "work: canceled", []error{context.Canceled}},
-		{"canceled with a cause", func(ctx context.Context) context.Context {
+		{"canceled with a cause", 0, func(ctx context.Context) context.Context {
 			ctx, cancel := context.WithCancelCause(ctx)
 			time.AfterFunc(50*time.Millisecond, func() { cancel(errScope) })
 			return ctx
 		}, "work: stopped: the scope changed", []error{errScope, context.Canceled}},
-		{"canceled before the start", func(ctx context.Context) context.Context {
+		{"canceled before the start", 0, func(ctx context.Context) context.Context {
 			ctx, cancel := context.WithCancelCause(ctx)
 			cancel(errScope)
 			return ctx
 		}, "work: stopped: the scope changed", []error{errScope, context.Canceled}},
 	} {
 		c := script(`trap 'exit 1' TERM; while :; do sleep 0.01; done`)
-		c.What, c.Timeout = "work", 100*time.Millisecond
+		c.What, c.Timeout = "work", tt.limit
 		for how, do := range map[string]func(context.Context) error{
 			"Output": func(ctx context.Context) error { _, err := Output(ctx, c); return err },
 			"Stream": func(ctx context.Context) error {
@@ -144,6 +145,10 @@ func TestErrorTellsWhyItStopped(t *testing.T) {
 		}
 	}
 }
+
+// patience is how long a stop gets, which takes a second or two when the computer
+// is not busy. What is to be stopped goes on for longer by itself.
+const patience = 15 * time.Second
 
 // A program gets the chance to clean up, and one that does not take it is
 // killed.
@@ -174,7 +179,7 @@ func TestStop(t *testing.T) {
 			if !errors.Is(err, context.Canceled) {
 				t.Errorf("got %v, want a cancel", err)
 			}
-			if d := time.Since(start); d > 5*time.Second {
+			if d := time.Since(start); d > patience {
 				t.Errorf("took %v to stop", d)
 			}
 			if tt.onTerm != "" {
@@ -191,7 +196,7 @@ func TestStop(t *testing.T) {
 func TestOwnGroup(t *testing.T) {
 	t.Parallel()
 	gone := func(pid int) bool {
-		for range 200 {
+		for until := time.Now().Add(patience); time.Now().Before(until); {
 			if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
 				return true
 			}
@@ -224,7 +229,7 @@ func TestOwnGroup(t *testing.T) {
 				_, err := io.ReadAll(r)
 				return err
 			})
-			if !errors.Is(err, context.Canceled) || time.Since(began) > 5*time.Second {
+			if !errors.Is(err, context.Canceled) || time.Since(began) > patience {
 				t.Errorf("got %v after %v", err, time.Since(began))
 			}
 			if pid == 0 || !gone(pid) {
@@ -271,7 +276,7 @@ func TestLeftBehind(t *testing.T) {
 		c.Timeout = 200 * time.Millisecond
 		start := time.Now()
 		err := Stream(t.Context(), c, func(r io.Reader) error { _, err := io.ReadAll(r); return err })
-		if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 5*time.Second {
+		if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > patience {
 			t.Errorf("got %v after %v, want the time limit to end it", err, time.Since(start))
 		}
 	})

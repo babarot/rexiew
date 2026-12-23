@@ -169,7 +169,9 @@ func TestPasteFails(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			f := newFake(t)
-			f.limits.call = 2 * time.Second
+			if errors.Is(tt.want, context.DeadlineExceeded) {
+				f.limits.call = 3 * time.Second // for each call, also of those before that answer
+			}
 			f.agent("b1", "pi", "idle", "/shop")
 			f.write("fail.paste.3", tt.fail)
 			err := f.Paste(t.Context(), pi, text.Clean(strings.Repeat("secret", 30_000)))
