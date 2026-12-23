@@ -54,6 +54,9 @@ type Cmd struct {
 	// process is killed, nothing stops the program any more, and it goes on to
 	// its own end.
 	OwnGroup bool
+	// Stderr gets the end of what it wrote there from Stream, also when it
+	// ended well: git tells there of what it had to leave out.
+	Stderr *string
 }
 
 // Output runs c and returns what it wrote to stdout. Every error is an
@@ -102,6 +105,9 @@ func Stream(ctx context.Context, c Cmd, read func(stdout io.Reader) error) error
 	}
 	werr := finished(ctx, cmd.Wait())
 	c.killRest(ctx, cmd)
+	if c.Stderr != nil {
+		*c.Stderr = stderr.String()
+	}
 	if rerr == nil {
 		if werr == nil {
 			return nil
@@ -141,7 +147,7 @@ func (c Cmd) command(ctx context.Context) (*exec.Cmd, *tail, error) {
 	// Never nil, which would mean the environment of this process.
 	cmd.Env = append([]string{}, c.Env...)
 	if path := c.Env.Get("PATH"); path != "" {
-		cmd.Env = append(cmd.Env, "PATH="+absolutePath(path))
+		cmd.Env = append(cmd.Env, "PATH="+AbsolutePath(path))
 	}
 	if c.Dir != "" {
 		cmd.Env = append(cmd.Env, "PWD="+c.Dir)
@@ -181,9 +187,9 @@ func finished(ctx context.Context, err error) error {
 	return err
 }
 
-// absolutePath is a PATH without its relative entries, for the programs that
+// AbsolutePath is a PATH without its relative entries, for the programs that
 // the program runs in turn, as git runs filters.
-func absolutePath(path string) string {
+func AbsolutePath(path string) string {
 	dirs := slices.DeleteFunc(filepath.SplitList(path), func(dir string) bool { return !filepath.IsAbs(dir) })
 	if len(dirs) == 0 {
 		return os.DevNull // an empty PATH means the current directory

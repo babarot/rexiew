@@ -263,7 +263,7 @@ func All() []Setting {
 			field: func(s *Settings) any { return &s.Agent.FocusAfterSend }},
 
 		{Name: "open.editor", Kind: Text, check: checkEditor,
-			Does:  "The command that opens a file at a line, such as code -g {file}:{line}. Empty, it is $VISUAL, $EDITOR or Git's core.editor.",
+			Does:  "The command that opens a file at a line, such as code -g {file}:{line}. In quotes with other words, as in sh -c '…', they are \"$REXIEW_FILE\" and \"$REXIEW_LINE\". Empty, it is $VISUAL, $EDITOR or Git's core.editor.",
 			field: func(s *Settings) any { return &s.Open.Editor }},
 		{Name: "open.url", Kind: Text, check: checkURLOpener,
 			Does:  "The command that opens a URL, in place of {url}. Empty, rexiew chooses one.",

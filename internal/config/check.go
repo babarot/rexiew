@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/babarot/rexiew/internal/editor"
 	"github.com/babarot/rexiew/internal/near"
 )
 
@@ -117,7 +118,13 @@ func checkEditor(command string) (reason, didYouMean string) {
 	if strings.TrimSpace(command) == "" {
 		return "names no program", ""
 	}
-	return checkPlaceholders(command, "{file}", "{line}")
+	if reason, didYouMean = checkPlaceholders(command, "{file}", "{line}"); reason != "" {
+		return reason, didYouMean
+	}
+	if err := editor.Check(command); err != nil {
+		return err.Error(), ""
+	}
+	return "", ""
 }
 
 func checkURLOpener(command string) (reason, didYouMean string) {

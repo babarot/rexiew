@@ -252,6 +252,8 @@ func TestProblems(t *testing.T) {
 		{"a placeholder", "[open]\neditor = \"code {fil}\"", []string{`2:10:12 open.editor: {fil} is not filled in, only {file} and {line}; did you mean {file}?`}},
 		{"no program", "[open]\neditor = \" \"\nurl = \"{url}\"", []string{`2:10:3 open.editor: names no program`, `3:7:7 open.url: names no program before the URL`}},
 		{"a placeholder right after another", "[open]\neditor = \"vi {file}{lnie} ${X}\"", []string{`2:10:22 open.editor: {lnie} is not filled in, only {file} and {line}; did you mean {line}?`}},
+		{"a file read as code", "[open]\neditor = 'sh -c \"vi {file}\"'", []string{`2:10:19 open.editor: {file} works alone or as "{file}:{line}" only, as the name of a file can run as code elsewhere: inside of '…' use "$REXIEW_FILE" and "$REXIEW_LINE"`}},
+		{"a program that runs files", "[open]\neditor = \"xdg-open\"", []string{`2:10:10 open.editor: xdg-open is no editor, and can run the file: name the editor itself`}},
 		{"after a byte order mark", "\ufeffdiff.wrap = 1", []string{`1:13:1 diff.wrap: must be true or false, not 1`}},
 		{"the file in the URL command", "[open]\nurl = \"open {file}\"", []string{`2:7:13 open.url: {file} is not filled in, only {url}`}},
 		{"an address for a host", "[forge]\ngithub = \"https://ghe.example.com/\"", []string{`2:10:26 forge.github: must be a host name alone, not "https://ghe.example.com/"; did you mean "ghe.example.com"?`}},

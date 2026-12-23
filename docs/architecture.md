@@ -10,6 +10,8 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/diff` | What changed between two texts, as rows: lines, words, hunks and the pairs of the split view | - | `znkr.io/diff` |
 | 0 | `internal/highlight` | What the parts of source code are: keywords, comments and so on, whatever their colors | - | `github.com/alecthomas/chroma/v3` |
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
+| 0 | `internal/editor` | The command that opens a file at a line in the editor of the user, whatever the file is called | - | - |
+| 0 | `internal/match` | Where the words one searches for are in a text, by one rule for every search | - | - |
 | 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
 | 0 | `internal/state` | How the screen was left, kept for the next time | - | - |
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
@@ -22,15 +24,15 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 1 | `internal/tui/draw` | What every pane draws with: lines of styled text cut by cells, frames, the scrollbar and the places to press | `internal/text`, `internal/tui/theme` | `github.com/charmbracelet/x/ansi` |
 | 1 | `internal/tui/keymap` | The actions, their keys, and which action a key press is in each pane | `internal/near` | - |
 | 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | - |
-| 2 | `internal/config` | The settings: their table, and the config file with its mistakes | `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
+| 2 | `internal/config` | The settings: their table, and the config file with its mistakes | `internal/editor`, `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
 | 2 | `internal/tui/listpane` | The list of the files, those that changed or all of them: its folders, the cursor and the file shown, also when the files change, and its rows, drawn | `internal/text`, `internal/tui/draw`, `internal/tui/theme` | - |
 | 2 | `internal/tui/field` | A place to write text in, of several lines or of one: its cursor, the keys that move and delete, and its rows, drawn | `internal/text`, `internal/tui/draw` | - |
 | 2 | `internal/forge` | Reading the pull request of a branch through gh, glab or az, and when to read it again | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
-| 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs | `internal/logging`, `internal/run`, `internal/xdg` | - |
+| 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs, and searching its files | `internal/logging`, `internal/match`, `internal/run`, `internal/xdg` | - |
 | 2 | `internal/gittest` | For tests: repositories, and git with none of the user's settings | `internal/run`, `internal/xdg` | - |
 | 2 | `internal/install` | Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is | `internal/text`, `internal/xdg` | - |
 | 2 | `internal/send` | Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent | `internal/comment`, `internal/diff`, `internal/text` | - |
-| 2 | `internal/rex` | The Rex terminal, through its rex command: the agents of the session, when they change, and pasting into one | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
+| 2 | `internal/rex` | The Rex terminal, through its rex command: the agents of the session, when they change, pasting into one, and a pane beside this one | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/tui/mdrow` | The rows of rendered Markdown in the colors of the theme, for a file and for a message | `internal/highlight`, `internal/markdown`, `internal/text`, `internal/tui/draw`, `internal/tui/theme` | - |
 | 3 | `internal/tui/keyhelp` | The popup with every key, in sections by where the keys work, with the mistakes of the config file about them | `internal/config`, `internal/text`, `internal/tui/draw`, `internal/tui/keymap`, `internal/tui/theme` | - |
 | 3 | `internal/tui/diffpane` | The pane with the diff of one file, as lines or as rendered Markdown: where the cursor is, what is in sight and folded, the comments between the lines and the one being written, and its rows, drawn | `internal/config`, `internal/diff`, `internal/highlight`, `internal/markdown`, `internal/text`, `internal/tui/draw`, `internal/tui/field`, `internal/tui/mdrow`, `internal/tui/theme` | - |
