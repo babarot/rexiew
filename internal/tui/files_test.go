@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -523,10 +524,22 @@ func TestPlacesOfFiles(t *testing.T) {
 	})
 }
 
+// used is how much of the processors the tests have taken so far.
+func used(t *testing.T) time.Duration {
+	t.Helper()
+	var u syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
+		t.Fatal(err)
+	}
+	return time.Duration(u.Utime.Nano() + u.Stime.Nano())
+}
+
 // TestManyFiles lists 100,000 files, moves among them and folds them. The time is
-// not tight: it is for what would take seconds at every key.
+// not tight: it is for what would take seconds at every key. It is that of the
+// processors, as the time on the clock depends on what else the computer does,
+// and no test runs beside this one, whose time would count too.
 func TestManyFiles(t *testing.T) {
-	start := time.Now() // the clock in the bubble stands still while this computes
+	start := used(t)
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
 		all := make(map[string]string, 100_000)
@@ -548,7 +561,7 @@ func TestManyFiles(t *testing.T) {
 		w.settle()
 		w.want("Files (100,001)")
 	})
-	if took := time.Since(start); took > 30*time.Second {
+	if took := used(t) - start; took > 30*time.Second {
 		t.Errorf("it took %v", took)
 	}
 }
