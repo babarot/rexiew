@@ -121,13 +121,13 @@ func TestMessage(t *testing.T) {
 		w.files(shop()...)
 		say := func() {
 			t.Helper()
-			w.keys(",")
-			w.want("not in this version yet: settings")
+			w.keys("y")
+			w.want("no comments yet")
 			w.wantNot("q quit")
 		}
 		say()
 		w.pass(messageTime - time.Millisecond)
-		w.want("not in this version yet")
+		w.want("no comments yet")
 		w.pass(time.Millisecond)
 		w.want("q quit")
 
@@ -136,7 +136,7 @@ func TestMessage(t *testing.T) {
 		w.pass(3 * time.Second)
 		say()
 		w.pass(3 * time.Second)
-		w.want("not in this version yet")
+		w.want("no comments yet")
 		w.keys("j")
 		w.want("q quit")
 
@@ -148,7 +148,7 @@ func TestMessage(t *testing.T) {
 	in(t, 50, 50, nil, func(w *world) {
 		w.files(shop()...)
 		_, before := w.at("return false")
-		w.keys(",")
+		w.keys("|")
 		if _, y := w.at("return false"); y != before {
 			t.Errorf("the message moved the diff from row %d to %d", before, y)
 		}
@@ -163,8 +163,8 @@ func TestConfigMistakes(t *testing.T) {
 			w.files(shop()...)
 			w.want("● config: 2 errors")
 			w.clickOn("config: 2")
-			w.want("rexiew config check")
-			w.pass(messageTime)
+			w.want("config.toml has 2 errors; these are not used:", "• diff.view: ", "• diff.wrap: ", "theme.mode")
+			w.keys("esc")
 			w.want("● config: 2 errors")
 		})
 	}
@@ -205,6 +205,7 @@ func TestSizes(t *testing.T) {
 							w.keys("|", "tab", "j", "?")
 							w.keys("j", "esc", "z", "j")
 							w.keys("esc", "z")
+							w.keys(",", "j", "l", "pgdown", "l", "s", "h", "esc")
 						}
 					}
 				})

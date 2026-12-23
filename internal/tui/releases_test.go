@@ -335,12 +335,13 @@ func TestReleaseWaits(t *testing.T) {
 		asks  string // what is to stay in sight
 		end   func(w *world)
 	}{
-		"writing": {func(w *world) { w.keys("c"); w.types("words") }, "words", func(w *world) { w.keys("esc") }},
-		"popup":   {func(w *world) { w.keys("?") }, "esc close", func(w *world) { w.keys("esc") }},
-		"notes":   {func(w *world) { w.keys("?", "w") }, "esc back", func(w *world) { w.keys("q") }},
-		"find":    {func(w *world) { w.keys("ctrl+f") }, "esc close", func(w *world) { w.keys("esc") }},
-		"message": {func(w *world) { w.keys("N") }, "no comment above", func(w *world) { w.pass(messageTime) }},
-		"sending": {func(w *world) { w.comment("one"); w.clickOn("send to agent") }, "tap again to send 1", func(w *world) { w.pass(askTime) }},
+		"writing":  {func(w *world) { w.keys("c"); w.types("words") }, "words", func(w *world) { w.keys("esc") }},
+		"popup":    {func(w *world) { w.keys("?") }, "esc close", func(w *world) { w.keys("esc") }},
+		"notes":    {func(w *world) { w.keys("?", "w") }, "esc back", func(w *world) { w.keys("q") }},
+		"find":     {func(w *world) { w.keys("ctrl+f") }, "esc close", func(w *world) { w.keys("esc") }},
+		"settings": {func(w *world) { w.keys(",") }, "esc close", func(w *world) { w.keys("esc") }},
+		"message":  {func(w *world) { w.keys("N") }, "no comment above", func(w *world) { w.pass(messageTime) }},
+		"sending":  {func(w *world) { w.comment("one"); w.clickOn("send to agent") }, "tap again to send 1", func(w *world) { w.pass(askTime) }},
 		"dropping": {func(w *world) { w.comment("one"); w.keys("Q") }, "drop 1 comment and quit",
 			func(w *world) { w.keys("esc") }},
 		"deleting": {func(w *world) { w.comment("one"); w.keys("n", "d") }, "d delete", func(w *world) { w.keys("esc") }},
@@ -502,7 +503,7 @@ func TestLooks(t *testing.T) {
 			t.Errorf("%d looks in four hours", w.shelf.looks)
 		}
 		// The setting can change while rexiew runs.
-		w.run(w.m.checkReleases(false))
+		w.config("[release]\ncheck = false\n")
 		w.settle()
 		w.wantNot("v0.2.0")
 		for range 2 {
@@ -511,7 +512,7 @@ func TestLooks(t *testing.T) {
 		if w.shelf.looks != 5 {
 			t.Errorf("%d looks, though the setting is off", w.shelf.looks)
 		}
-		w.run(w.m.checkReleases(true))
+		w.config("")
 		w.settle()
 		w.want("rexiew v0.2.0 is available")
 		if w.shelf.looks != 6 {
@@ -597,4 +598,73 @@ func TestReleaseLeavesTheRest(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestReleaseAfterSettings has a setting that is not saved be told of in the row
+// of keys, and a release beside it or after it is saved.
+func TestReleaseAfterSettings(t *testing.T) {
+	const mark = "● 1 setting not saved"
+	for width := 50; width < 200; width += 7 {
+		in(t, width, 40, nil, func(w *world) {
+			w.files(shop()...)
+			w.keys(",", "l", "esc")
+			w.newer("0.2.0")
+			w.pass(time.Minute)
+			w.want(mark)
+			w.wantNot("v0.2.0 is out")
+			if w.shelf.told != 0 {
+				t.Error("it counts as told")
+			}
+			if width > 180 {
+				w.want("rexiew v0.2.0 is available")
+			}
+			w.keys(",", "s")
+			w.pass(messageTime)
+			w.want("rexiew v0.2.0 is out")
+			w.keys(",", "l", "esc") // it gives way
+			w.want(mark)
+			w.wantNot("v0.2.0 is out")
+		})
+	}
+}
+
+// TestReleaseCheck turns the look for releases on and off in the popup.
+func TestReleaseCheck(t *testing.T) {
+	in(t, 170, 40, func(o *Options) { o.Settings.Release.Check = false }, func(w *world) {
+		w.files(shop()...)
+		w.shelf.set(func() { w.shelf.latest = "0.2.0" })
+		looks := w.shelf.looks
+		last := append(strings.Split(","+strings.Repeat("j", 12), ""), "l")
+		w.keys(last...)
+		w.want("● release.check")
+		w.settle()
+		if w.shelf.looks != looks+1 {
+			t.Errorf("%d looks once it is on", w.shelf.looks-looks)
+		}
+		w.wantNot("v0.2.0")
+		w.keys("s")
+		w.pass(messageTime)
+		w.want(isOut)
+		w.keys(append(last, "s")...)
+		w.pass(messageTime + release.Every)
+		w.wantNot("v0.2.0")
+		if w.shelf.looks != looks+1 {
+			t.Errorf("%d looks, though it is off", w.shelf.looks-looks)
+		}
+	})
+}
+
+// TestSettingsKeyInLists has the key of the settings do nothing in the list of
+// keys and in the release notes, as every key that is for the screen behind.
+func TestSettingsKeyInLists(t *testing.T) {
+	forSizes(t, nil, func(w *world) {
+		w.keys("?", ",")
+		w.want("this list")
+		w.wantNot("theme.mode")
+		w.keys("w", ",")
+		w.want("What's new")
+		w.wantNot("theme.mode")
+		w.keys("esc", "esc", ",")
+		w.want("theme.mode")
+	})
 }

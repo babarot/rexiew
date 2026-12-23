@@ -74,6 +74,9 @@ const (
 	// These two are read only in the list of keys.
 	FoldSection Action = "fold-section"
 	ScrollPage  Action = "scroll-page"
+	// These two are read only in the settings.
+	SaveSettings   Action = "save-settings"
+	RevertSettings Action = "revert-settings"
 )
 
 // Table is the table of the config file an action's keys are written in.
@@ -112,6 +115,9 @@ const (
 	// is not here either, but for the arrows and the page keys, which move in
 	// the list whatever the config file says: letters are text there.
 	InFilter
+	// InSettings is the popup with the settings. It also reads the keys that
+	// scroll to the side in the diff, which change a value there.
+	InSettings
 )
 
 // Def is an action the config file can bind.
@@ -206,6 +212,13 @@ func Fixed() []FixedKey {
 		{"z", FoldSection, true, "folds a section of the list of keys"},
 		{"space", ScrollPage, true, "scrolls the list of keys"},
 	}
+}
+
+// settingsKeys are the keys that are fixed in the settings. The letters that
+// scroll to the side in the diff change a value there as well.
+var settingsKeys = []FixedKey{
+	{Key: "s", Action: SaveSettings}, {Key: "r", Action: RevertSettings},
+	{Key: "left", Action: ScrollLeft}, {Key: "right", Action: ScrollRight},
 }
 
 // filterMoves are the keys that move in a list below a line to write in.

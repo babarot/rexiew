@@ -391,7 +391,9 @@ func (s *simulation) releases() string {
 		return fmt.Sprintf("the notes fail: %v", fails)
 	case 1:
 		on := s.rnd.IntN(3) > 0
-		s.run(s.m.checkReleases(on))
+		if d, ok := config.Find("release.check"); ok {
+			s.run(s.m.try(d, on))
+		}
 		return fmt.Sprintf("release.check is %v", on)
 	case 2:
 		s.newest++

@@ -151,7 +151,7 @@ func (m *model) blocks(md *changes.Markdown) (*diffpane.Rendered, tea.Cmd) {
 	}
 	code, all := m.files.ReadyCode(md)
 	r := &diffpane.Rendered{Doc: md.Doc, Items: md.Items, Code: code.Lines,
-		Source: text.Clean(m.settings.Keys.Hint(keymap.Rendered, keymap.InDiff)).Line()}
+		Source: m.sourceKey()}
 	if all {
 		return r, nil
 	}
@@ -222,7 +222,7 @@ func (m *model) inSource() tea.Cmd {
 	if !m.diff.Rendered() {
 		return nil
 	}
-	k := text.Clean(m.settings.Keys.Hint(keymap.Rendered, keymap.InDiff)).Line()
+	k := m.sourceKey()
 	if k.String() == "" {
 		return m.say(text.Const("this is for the source"))
 	}

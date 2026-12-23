@@ -38,6 +38,8 @@ type news struct {
 
 	status release.Status
 	reads  int // the number of the last read of status
+	// started tells that it is kept which version runs. Nobody looks before.
+	started bool
 	// updated is what this start was the first to know of an update.
 	updated release.Updated
 
@@ -91,15 +93,14 @@ func settingNames() []string {
 }
 
 func (m *model) onStarted(msg startedMsg) tea.Cmd {
-	m.news.updated = msg.updated
+	m.news.started, m.news.updated = true, msg.updated
 	m.showNews()
-	return tea.Batch(m.checkReleases(m.settings.Release.Check), m.nextLook())
+	return tea.Batch(m.checkReleases(), m.nextLook())
 }
 
-// checkReleases has release.check be on or off from now on: at the start, and
-// whenever the setting changes while rexiew runs.
-func (m *model) checkReleases(on bool) tea.Cmd {
-	m.settings.Release.Check = on
+// checkReleases goes by release.check as it is now: at the start, and whenever
+// the setting changes while rexiew runs.
+func (m *model) checkReleases() tea.Cmd {
 	return tea.Batch(m.readReleases(), m.lookForRelease())
 }
 
@@ -162,10 +163,11 @@ func (m *model) free() bool {
 
 // tellNews tells of a release when there is room, each thing once: first that
 // rexiew was updated, then that opening the pane again is enough to use a newer
-// version, then that one is out.
+// version, then that one is out. A setting that is not saved is told of in the
+// same row, and comes first.
 func (m *model) tellNews() tea.Cmd {
 	n := &m.news
-	free := m.free() && !m.out.busy() && !m.out.copying && !m.out.leaving
+	free := m.free() && !m.out.busy() && !m.out.copying && !m.out.leaving && len(m.settings.unsaved()) == 0
 	if m.message.news && !free {
 		m.hush()
 	}

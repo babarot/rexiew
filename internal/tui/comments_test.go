@@ -617,7 +617,6 @@ func TestRereadWaits(t *testing.T) {
 		w.wait = 300 * time.Millisecond
 		files[1] = changed("cart/cart.go", oldCart, "// new\n"+newCart)
 		w.files(files...)
-		w.keys(",") // not in this version yet
 		w.toLine("SKU ==")
 		w.keys("c")
 		w.types("why")

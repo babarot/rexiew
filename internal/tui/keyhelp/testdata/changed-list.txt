@@ -112,6 +112,10 @@
 │   ctrl+space      commits: a range of them     │
 │   ctrl+shift+v                                 │
 │   alt+v                                        │
+│   left right      settings: change the value   │
+│   s               settings: save               │
+│   r               settings: drop what is not   │
+│                   saved                        │
 │   type            base branch: filter, or a    │
 │                   revision                     │
 │   esc             close                        │

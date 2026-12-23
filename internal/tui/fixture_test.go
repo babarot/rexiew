@@ -386,6 +386,7 @@ type world struct {
 	desk  *desktop
 	hub   *hub
 	shelf *shelf
+	conf  *conf
 	quit  bool
 	// copied is what went to the clipboard.
 	copied []string
@@ -422,6 +423,8 @@ func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	if change != nil {
 		change(&o)
 	}
+	x.conf = newConf(t, o.Settings, func() time.Duration { return x.waits() })
+	o.Config, o.ConfigPath = x.conf, "~/config.toml"
 	m, err := newModel(t.Context(), o)
 	if err != nil {
 		t.Fatal(err)

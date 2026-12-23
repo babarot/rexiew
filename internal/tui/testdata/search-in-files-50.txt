@@ -34,7 +34,7 @@
    55  term 55                                   █
    56  term 56                                   █
    57  term 57                                   █
-   58  term 58                                   █
-   59  term 59                                   █
-   60  term 60                                   ↓
+   58  term 58                                   │
+   59  term 59                                   ↓
  opened in Files: it has no changes               
+                                                  

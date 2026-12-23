@@ -19,9 +19,9 @@ type pulls struct {
 	refs *watch.Refs
 }
 
-func newPulls(environ []string, repo *git.Repo, hosts config.Forge, log *slog.Logger) *pulls {
+func newPulls(environ []string, repo *git.Repo, hosts func() config.Forge, log *slog.Logger) *pulls {
 	return &pulls{
-		Client: forge.New(environ, log, repo.Root(), forge.Hosts(hosts)),
+		Client: forge.New(environ, log, repo.Root(), func() forge.Hosts { return forge.Hosts(hosts()) }),
 		Repo:   repo,
 		refs:   watch.NewRefs(func() []string { return append(repo.RefFiles(), repo.PushFiles()...) }),
 	}

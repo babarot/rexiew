@@ -102,7 +102,7 @@ func newFake(t *testing.T, origin string, programs ...string) *fake {
 			t.Fatal(err)
 		}
 	}
-	f.Client = New(env, slog.New(slog.NewTextHandler(f.log, nil)), f.repo, Hosts{})
+	f.Client = New(env, slog.New(slog.NewTextHandler(f.log, nil)), f.repo, func() Hosts { return Hosts{} })
 	return f
 }
 

@@ -192,6 +192,7 @@ func (m *model) pullHints() []hint {
 	add := func(a keymap.Action, what text.Line) { out = append(out, m.pullHint(a, what)) }
 	last := func() []hint {
 		out = append(out, m.sendHint(in))
+		add(keymap.Settings, text.Const("settings"))
 		if m.narrow() {
 			add(keymap.KeyList, text.Const("keys"))
 		} else {

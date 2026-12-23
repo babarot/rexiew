@@ -9,6 +9,7 @@ package keymap
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -64,8 +65,11 @@ func fixedIn(in Place) []FixedKey {
 	out := slices.DeleteFunc(Fixed(), func(f FixedKey) bool {
 		return f.InKeyList && in != InKeyList || in.writes() && !f.inText()
 	})
-	if in == InFilter {
+	switch in {
+	case InFilter:
 		out = append(out, filterMoves...)
+	case InSettings:
+		out = append(out, settingsKeys...)
 	}
 	return out
 }
@@ -83,6 +87,8 @@ func (d Def) own(in Place) bool {
 		return d.Action == Edit || d.Action == Delete
 	case InCommits:
 		return d.Action == Select
+	case InSettings:
+		return d.Action == ScrollLeft || d.Action == ScrollRight
 	}
 	return false
 }
@@ -129,6 +135,9 @@ func (m Map) Hint(a Action, in Place) string {
 	}
 	return ""
 }
+
+// Equal reports whether both have the same keys for every action.
+func (m Map) Equal(n Map) bool { return maps.EqualFunc(m.keys, n.keys, slices.Equal) }
 
 // Changed reports whether an action has other keys than its default ones.
 func (m Map) Changed(a Action) bool {

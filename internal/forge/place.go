@@ -60,7 +60,7 @@ func (c *Client) Place(ctx context.Context) (Place, error) {
 	}
 	r, _ := parseRemote(base)
 	var ok bool
-	if p.Forge, p.base, ok = c.hosts.on(r); !ok {
+	if p.Forge, p.base, ok = c.hosts().on(r); !ok {
 		return Place{}, ErrNoForge
 	}
 
@@ -124,7 +124,7 @@ func (c *Client) repoOf(ctx context.Context, p Place, remote string) (at repo, o
 		return repo{}, false, err
 	}
 	r, _ := parseRemote(out)
-	forge, at, ok := c.hosts.on(r)
+	forge, at, ok := c.hosts().on(r)
 	if !ok || forge != p.Forge {
 		return repo{}, false, nil
 	}

@@ -104,13 +104,13 @@ func (m *model) goesOut(a keymap.Action) bool {
 // that are held.
 func (m *model) goesOn(a keymap.Action) bool {
 	switch m.over.(type) {
-	case *commitsPopup, *basesPopup:
+	case *commitsPopup, *basesPopup, *settingsPopup:
 		return len(m.held) == 0
 	case nil:
 		if m.pr.open || m.trip.visit != nil {
 			return false
 		}
-		return len(m.held) == 0 && m.loading() && (a == keymap.ScopeNext || a == keymap.BasePick || a == keymap.CommitPick)
+		return len(m.held) == 0 && m.loading() && (a == keymap.ScopeNext || a == keymap.BasePick || a == keymap.CommitPick || a == keymap.Settings)
 	}
 	return false
 }
@@ -129,13 +129,14 @@ func (m *model) jumpsAhead(a keymap.Action) bool {
 	return !m.heldOpener()
 }
 
-// heldOpener reports whether a key is held that can open something to write in.
+// heldOpener reports whether a key is held that can open something to write in,
+// or the settings, where the keys after it do other things.
 func (m *model) heldOpener() bool {
 	return slices.ContainsFunc(m.held, func(k heldKey) bool {
 		opens, _ := m.lookup(k.name)
 		switch opens {
 		case keymap.Comment, keymap.Edit, keymap.Enter, keymap.BasePick, keymap.Comments,
-			keymap.Search, keymap.Find, keymap.GotoLine:
+			keymap.Search, keymap.Find, keymap.GotoLine, keymap.Settings:
 			return true
 		}
 		return false
@@ -290,6 +291,8 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		m.inList = m.hasList() && !m.inList
 	case keymap.KeyList:
 		return m.openKeys()
+	case keymap.Settings:
+		m.openSettings()
 	case keymap.NextFile:
 		m.list.NextFile()
 		return m.follow()
@@ -312,8 +315,9 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		m.inList = false
 		return m.comment()
 	case keymap.Wrap:
-		m.settings.Diff.Wrap = !m.settings.Diff.Wrap
-		m.diff.SetSettings(m.settings.Diff)
+		s := m.diff.Settings()
+		s.Wrap = !s.Wrap
+		m.diff.SetSettings(s)
 		return m.inSource()
 	case keymap.Rendered:
 		return m.toggleRendered()
@@ -329,9 +333,6 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.openPull()
 	case keymap.OpenPR:
 		return m.browsePull()
-	case keymap.Enter, keymap.Escape, keymap.NewLine: // there is nothing to leave
-	default:
-		return m.notYet(a)
 	}
 	return nil
 }
@@ -472,13 +473,13 @@ func move(p mover, a keymap.Action) bool {
 }
 
 func (m *model) toggleSplit() tea.Cmd {
-	d := &m.settings.Diff
+	d := m.diff.Settings()
 	if d.View == config.ViewSplit {
 		d.View = config.ViewUnified
 	} else {
 		d.View = config.ViewSplit
 	}
-	m.diff.SetSettings(*d)
+	m.diff.SetSettings(d)
 	switch {
 	case m.tab == filesTab: // its source is in one column too
 		return m.say(text.Const("side by side is for Changes: Files has one version"))
@@ -539,7 +540,7 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.FoldSection, keymap.ScrollPage, keymap.WhatsNew,
 		keymap.Comment, keymap.Edit, keymap.Delete, keymap.NextComment, keymap.PrevComment,
 		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine,
-		keymap.Send, keymap.SendTo, keymap.Copy,
+		keymap.Send, keymap.SendTo, keymap.Copy, keymap.Settings,
 		keymap.ScopeNext, keymap.BasePick, keymap.CommitPick,
 		keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR, keymap.OpenPR, keymap.Search, keymap.Find, keymap.GotoLine:
 		return true
@@ -548,16 +549,4 @@ func (m *model) exists(a keymap.Action) bool {
 		return !m.narrow()
 	}
 	return false
-}
-
-// notYet tells that a key is known and does nothing in this version, so that
-// one does not look for the mistake in the config file.
-func (m *model) notYet(a keymap.Action) tea.Cmd {
-	var does text.Line
-	for _, d := range keymap.Defs() {
-		if d.Action == a {
-			does = text.Clean(d.Does).Line()
-		}
-	}
-	return m.say(text.Concat(text.Const("not in this version yet: "), does))
 }

@@ -52,5 +52,5 @@
                                                   
                                                   
                                                   
-                                                  
- l unfold · o browser · z list · ? keys · q quit  
+ l unfold · o browser · z list · , settings       
+ ? keys · q quit                                  

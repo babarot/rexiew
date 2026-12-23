@@ -13,7 +13,6 @@ import (
 // of it, and a wide one all again.
 type listSize struct {
 	store         Store
-	set           int // the width in the settings, or 0
 	columns, rows int // 0 when it was not changed
 
 	// newColumns and newRows tell what is not written yet, and writing that
@@ -24,11 +23,12 @@ type listSize struct {
 // savedMsg tells that a write is over.
 type savedMsg struct{ err error }
 
-// width is the columns of the list on a screen of w.
-func (s *listSize) width(w int) int {
+// width is the columns of the list on a screen of w. set is the width in the
+// settings, or 0.
+func (s *listSize) width(w, set int) int {
 	n := s.columns
 	if n == 0 {
-		n = s.set
+		n = set
 	}
 	if n == 0 {
 		n = min(w*autoPercent/100, autoMost)
@@ -99,7 +99,7 @@ func (m *model) resize(n int) {
 		return
 	}
 	m.size.columns = n
-	m.size.columns, m.size.newColumns = m.size.width(m.width), true
+	m.size.columns, m.size.newColumns = m.size.width(m.width, m.settings.FileList.Width), true
 }
 
 // grow makes the list larger by a step, or smaller when by is -1.

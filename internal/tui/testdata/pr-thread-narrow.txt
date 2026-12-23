@@ -37,4 +37,4 @@
                                                   
                                                   
  enter jump · c quote · o browser · z list        
- ? keys · q quit                                  
+ , settings · ? keys · q quit                     

@@ -37,4 +37,4 @@
 │                                                                                                                                  │ │                                   │
 │                                                                                                                                  │ │                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
- ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  m rendered  ↑↓ move  ? all keys  q quit                                                                       
+ ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  m rendered  ↑↓ move  , settings  ? all keys  q quit                                                           

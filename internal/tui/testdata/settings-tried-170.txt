@@ -1,0 +1,40 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                                                                 rexiew // send → claude · cart-total 
+╭ cart/cart.go  +14 -2 ──────────────────────────────────────────────────────────────────────────────────────────╭ settings ────────────────────────────────────────────╮╮
+│    …   …  ⋯ 20 unmodified lines  @@ -21,14 +21,26 @@                                                           │ config.toml has 2 errors; these are not used:        ││
+│   21  21   // line 21                                                                                          │ • theme.dark: must be a dark theme, one of mocha,    ││
+│   22  22   // line 22                                                                                          │   github-dark, tokyonight, gruvbox-dark, terminal,   ││
+│   23  23   // line 23                                                                                          │   nord, not "mocca"; did you mean "mocha"?           ││
+│▎  24     - // Total adds up the prices of the items.                                                           │ • diff.signs: must be true or false, not 1           ││
+│       24 + // Total adds up the price times the quantity of each item.                                         │                                                      ││
+│   25  25   func (c *Cart) Total() (int, error) {                                                               │    theme.mode                               ‹ auto › ││
+│   26  26       if len(c.items) == 0 {                                                                          │    theme.dark                              ‹ mocha › ││
+│   27  27           return 0, ErrEmpty                                                                          │    theme.light                             ‹ latte › ││
+│   28  28       }                                                                                               │  ● diff.view                               ‹ split › ││
+│   29  29       sum := 0                                                                                        │  ● diff.wrap                                 ‹ off › ││
+│   30  30       for _, it := range c.items {                                                                    │ ▎  diff.signs                                 ‹ on › ││
+│   31     -         sum += it.Price                                                                             │    panes.frame                           ‹ rounded › ││
+│       31 +         sum += it.Price * it.Qty                                                                    │    file_list.position                      ‹ right › ││
+│   32  32       }                                                                                               │    start.scope                       ‹ uncommitted › ││
+│   33  33       return sum, nil                                                                                 │    start.markdown                         ‹ source › ││
+│   34  34   }                                                                                                   │    agent.focus_after_send                     ‹ on › ││
+│       35 +                                                                                                     │    agent.submit_after_send                   ‹ off › ││
+│       36 + // Remove takes the item with the SKU out of the cart. It reports whether                           │    release.check                              ‹ on › ││
+│       37 + // the cart had the item.                                                                           │                                                      ││
+│       38 + func (c *Cart) Remove(sku string) bool {                                                            │ 2 settings not saved.                                ││
+│       39 +     for i, it := range c.items {                                                                    │                                                      ││
+│       40 +         if it.SKU == sku {                                                                          │  save   revert                                close  ││
+│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                                         ╰──────────────────────────────────────────────────────╯│
+│       42 +             return true                                                                                               │ │                                   │
+│       43 +         }                                                                                                             │ │                                   │
+│       44 +     }                                                                                                                 │ │                                   │
+│       45 +     return false                                                                                                      │ │                                   │
+│       46 + }                                                                                                                     │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
+ ↑↓ move  ←→ change  s save  r revert  esc close                                                                                                                          

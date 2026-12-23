@@ -87,7 +87,7 @@ type Client struct {
 	dir    string
 	env    xdg.Env
 	log    *slog.Logger
-	hosts  Hosts
+	hosts  func() Hosts
 	limits limits
 }
 
@@ -106,7 +106,7 @@ var defaultLimits = limits{read: time.Minute, call: 30 * time.Second, reply: 32 
 
 // New makes a Client for the repository whose working tree has the top folder
 // dir. env is the whole environment of the programs. It runs nothing.
-func New(env []string, log *slog.Logger, dir string, hosts Hosts) *Client {
+func New(env []string, log *slog.Logger, dir string, hosts func() Hosts) *Client {
 	return &Client{dir: dir, env: env, log: log, hosts: hosts, limits: defaultLimits}
 }
 

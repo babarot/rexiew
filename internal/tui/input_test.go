@@ -271,27 +271,8 @@ func TestDiffKeys(t *testing.T) {
 	})
 }
 
-// TestNotYet has everything there is no screen for say so, by key and by
-// mouse, and nothing of it in the list of keys.
-func TestNotYet(t *testing.T) {
-	keys := config.Default().Keys
-	for _, width := range []int{170, 50} {
-		in(t, width, 30, nil, func(w *world) {
-			w.files(shop()...)
-			for _, d := range keymap.Defs() {
-				silent := d.Action == keymap.QuitDiscard || d.InKeyList || d.Table == keymap.KeysList
-				if silent || w.m.exists(d.Action) {
-					continue
-				}
-				w.keys(keys.Bound(d.Action)[0])
-				if s := w.text(); !strings.Contains(s, "not in this version yet: ") && !strings.Contains(s, "narrow screen") && !strings.Contains(s, "split needs") {
-					t.Errorf("%s does not exist, and its key says nothing", d.Name())
-				}
-				w.keys("esc")
-				w.wantNot("not in this version yet")
-			}
-		})
-	}
+// TestPressNothing presses what is there already, and then the hint to quit.
+func TestPressNothing(t *testing.T) {
 	in(t, 170, 30, nil, func(w *world) {
 		w.files(shop()...)
 		for _, s := range []string{"1 Changes", " uncommitted", "rexiew"} {

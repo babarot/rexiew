@@ -195,6 +195,51 @@ func TestProgramReleaseOff(t *testing.T) {
 	}
 }
 
+// TestProgramReleaseTurned turns the look for releases on and off in the popup.
+func TestProgramReleaseTurned(t *testing.T) {
+	last := "," + strings.Repeat("j", 12) + "l" // changes the setting in the last row
+	home := t.TempDir()
+	at := filepath.Join(home, ".config", "rexiew")
+	if err := os.MkdirAll(at, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(at, "config.toml"), []byte("[release]\ncheck = false\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir, hub := repository(t), newSite(t, "v0.5.0")
+	p := hub.runs(t, "0.4.0", dir, home)
+	p.wants("greeting.go")
+	p.types(last)
+	p.wants("● release.check")
+	p.until("it looks", func() bool { return len(hub.requests()) == 1 })
+	p.types("s")
+	p.wants("saved 1 setting")
+	p.wants("v0.5.0 is out")
+	p.configIs("check = true")
+	p.types(last + "s")
+	p.wants("saved 1 setting")
+	p.configIs("check = false")
+	p.types("?")
+	p.wants("rexiew v0.4.0")
+	p.gone("v0.5.0")
+	p.types("qq")
+	p.ends()
+
+	// Nor does the next one, which knows of no look before.
+	if err := os.RemoveAll(filepath.Join(home, ".local", "state")); err != nil {
+		t.Fatal(err)
+	}
+	p = hub.runs(t, "0.4.0", dir, home)
+	p.wants("greeting.go")
+	p.types("?")
+	p.wants("rexiew v0.4.0")
+	p.types("qq")
+	p.ends()
+	if got := strings.Join(hub.requests(), ", "); got != "HEAD /babarot/rexiew/releases/latest" {
+		t.Errorf("asked were %s", got)
+	}
+}
+
 // TestProgramReleaseSlow has GitHub not answer. Nothing waits for it.
 func TestProgramReleaseSlow(t *testing.T) {
 	hub := newSite(t, "v0.5.0")

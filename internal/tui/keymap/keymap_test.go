@@ -38,6 +38,16 @@ func TestDefaultKeys(t *testing.T) {
 	}
 }
 
+func TestEqual(t *testing.T) {
+	m, _ := Bind([]Binding{{Keys, "wrap", []string{"w"}}})
+	if !m.Equal(Default()) {
+		t.Error("the default keys, written out, are not equal to themselves")
+	}
+	if m, _ = Bind([]Binding{{Keys, "wrap", nil}}); m.Equal(Default()) {
+		t.Error("a map is equal to one that has a key more")
+	}
+}
+
 // The default keys, bound as if the file had them all, are no mistake, and
 // none hides another.
 func TestDefaultKeysAreRight(t *testing.T) {
@@ -87,6 +97,9 @@ func TestLookup(t *testing.T) {
 		{"v", InCommits, Select}, {"v", InPopup, ""}, {"j", InCommits, Down}, {"c", InCommits, ""},
 		{"j", InFilter, ""}, {"down", InFilter, Down}, {"pgup", InFilter, PageUp}, {"down", InText, ""},
 		{"q", InFilter, ""}, {"tab", InFilter, ""}, {"esc", InFilter, Escape}, {"ctrl+u", InFilter, ""},
+		// The settings change a value to the side, and have two letters of their own.
+		{"l", InSettings, ScrollRight}, {"left", InSettings, ScrollLeft}, {"j", InSettings, Down}, {",", InSettings, Settings},
+		{"s", InSettings, SaveSettings}, {"r", InSettings, RevertSettings}, {"y", InSettings, Copy}, {"c", InSettings, ""},
 		{"x", InDiff, ""}, {"", InDiff, ""},
 	} {
 		got, ok := m.Lookup(tt.key, tt.in)

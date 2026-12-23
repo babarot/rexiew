@@ -36,5 +36,5 @@
                                                   
                                                   
                                                   
-                                                  
- c comment · m source · z files · ? keys · q quit 
+ c comment · m source · z files · , settings      
+ ? keys · q quit                                  

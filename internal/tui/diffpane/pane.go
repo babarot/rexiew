@@ -100,6 +100,9 @@ func (p *Pane) SetSettings(s config.Diff) {
 	}
 }
 
+// Settings are how the diff is shown now.
+func (p *Pane) Settings() config.Diff { return p.settings }
+
 // SetSize gives the pane its size, inside of its frame. Narrow is the form for
 // a screen, not a pane, that has little room: one line number, tabs of two
 // cells, never side by side.

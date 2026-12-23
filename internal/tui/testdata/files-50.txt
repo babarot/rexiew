@@ -35,6 +35,6 @@
   120  line 120                                  │
   121  line 121                                  │
   122  line 122                                  │
-  123  line 123                                  │
-  124  line 124                                  ↓
- c comment · z files · ? keys · q quit            
+  123  line 123                                  ↓
+ c comment · z files · , settings · ? keys        
+ q quit                                           

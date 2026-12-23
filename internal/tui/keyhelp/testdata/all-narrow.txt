@@ -72,6 +72,10 @@
 │   enter           choose                       │
 │   1-9             choose by number             │
 │   v               commits: a range of them     │
+│   left right      settings: change the value   │
+│   s               settings: save               │
+│   r               settings: drop what is not   │
+│                   saved                        │
 │   type            base branch: filter, or a    │
 │                   revision                     │
 │   esc             close                        │

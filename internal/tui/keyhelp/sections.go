@@ -82,6 +82,9 @@ func (k Keys) sections() []section {
 			k.fixed([]string{"enter"}, part{"choose", ""}),
 			k.fixed([]string{"1-9"}, part{"choose by number", keymap.SendTo}),
 			k.fixed(k.Map.Bound(keymap.Select), part{"commits: a range of them", keymap.CommitPick}),
+			k.fixed(k.first(keymap.InSettings, keymap.ScrollLeft, keymap.ScrollRight), part{"settings: change the value", keymap.Settings}),
+			k.fixed([]string{"s"}, part{"settings: save", keymap.Settings}),
+			k.fixed([]string{"r"}, part{"settings: drop what is not saved", keymap.Settings}),
 			k.fixed([]string{"type"}, part{"base branch: filter, or a revision", keymap.BasePick}),
 			k.fixed([]string{"esc"}, part{"close", ""}))},
 		{id: thisList, title: "this list", rows: slices.Concat(

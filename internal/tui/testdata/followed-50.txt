@@ -36,5 +36,5 @@
    44 +       return true                        │
    45 +     }                                    │
    46 +   }                                      ↓
- c edit comment · s send · z files · ? keys       
- q quit                                           
+ c edit comment · s send · z files · , settings   
+ ? keys · q quit                                  

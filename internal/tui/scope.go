@@ -8,7 +8,6 @@ import (
 
 	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/comment"
-	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/text"
@@ -86,12 +85,12 @@ func (m *model) viewAt(s comment.Scope) (v comment.View, ok bool) {
 // start is what to show first.
 func (m *model) start() tea.Cmd {
 	cmds := []tea.Cmd{m.askBase()}
-	switch m.settings.Start.Scope {
-	case config.ScopeBranch:
+	switch startScope(m.settings.Start) {
+	case comment.Branch:
 		// Nothing is read before the base is known: it would not be shown.
 		m.view, m.toBranch = comment.View{Scope: comment.Branch}, true
 		return tea.Batch(cmds...)
-	case config.ScopeLastTurn:
+	case comment.LastTurn:
 		// It is read once it is known what it began with.
 		m.view = comment.View{Scope: comment.LastTurn}
 		m.noteTurn()

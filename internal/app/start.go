@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/charmbracelet/x/term"
 
@@ -84,38 +85,41 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 		}
 	}()
 
-	settings := config.Load(configPath)
+	// It tells of the settings that only the file has as they are now.
+	file, begun := config.Follow(configPath)
 	store := state.Open(stateDir)
 	kept, err := store.Load()
 	if err != nil {
 		log.Warn("cannot read how the screen was left", logging.KeyError, err)
 	}
-	editors := &editors{repo: repo, env: environ, setting: settings.Settings.Open.Editor, lent: lent, ctx: ctx}
+	editors := &editors{repo: repo, env: environ, settings: file.Settings, lent: lent, ctx: ctx}
 	colors := highlight.New()
-	web := newBrowser(environ, settings.Settings.Open.URL)
+	web := newBrowser(environ, func() string { return file.Settings().Open.URL })
 	o := tui.Options{
-		Settings: settings.Settings,
-		Problems: settings.Problems,
-		Version:  b.name(),
-		Kept:     kept,
-		Store:    store,
-		Changes:  changes.NewReader(repo, changes.Uncommitted{}, log),
-		Files:    changes.NewPreparer(colors, log),
-		AllFiles: changes.NewAll(repo, log),
-		Refs:     repo,
-		PRs:      newPulls(environ, repo, settings.Settings.Forge, log),
-		Browser:  web,
-		Colorer:  colorer(colors),
-		Comments: comment.Open(stateDir, repo.Root()),
-		Worktree: repo,
-		Search:   repo,
-		Editor:   editors,
-		Releases: release.New(release.Options{Dir: stateDir, Running: b.version, Released: b.released, Env: environ, Site: b.site, Files: b.files}),
-		Root:     repo.Root(),
-		Beside:   beside,
-		Log:      log,
-		Out:      out,
-		Env:      environ,
+		Settings:   begun.Settings,
+		Problems:   begun.Problems,
+		Config:     file,
+		ConfigPath: tilde(xdg.Env(environ), configPath),
+		Version:    b.name(),
+		Kept:       kept,
+		Store:      store,
+		Changes:    changes.NewReader(repo, changes.Uncommitted{}, log),
+		Files:      changes.NewPreparer(colors, log),
+		AllFiles:   changes.NewAll(repo, log),
+		Refs:       repo,
+		PRs:        newPulls(environ, repo, func() config.Forge { return file.Settings().Forge }, log),
+		Browser:    web,
+		Colorer:    colorer(colors),
+		Comments:   comment.Open(stateDir, repo.Root()),
+		Worktree:   repo,
+		Search:     repo,
+		Editor:     editors,
+		Releases:   release.New(release.Options{Dir: stateDir, Running: b.version, Released: b.released, Env: environ, Site: b.site, Files: b.files}),
+		Root:       repo.Root(),
+		Beside:     beside,
+		Log:        log,
+		Out:        out,
+		Env:        environ,
 	}
 	// Asked for now, as an update can take the program away while it runs.
 	exe, _ := os.Executable() // without it the hint is the page of the releases
@@ -129,4 +133,13 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 		editors.rex = agents.client
 	}
 	return tui.Run(ctx, o)
+}
+
+// tilde is path as people write it, with ~ for the home directory.
+func tilde(env xdg.Env, path string) string {
+	home := env.Get("HOME")
+	if rest, ok := strings.CutPrefix(path, home+string(filepath.Separator)); ok && home != "" {
+		return filepath.Join("~", rest)
+	}
+	return path
 }

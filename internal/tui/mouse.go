@@ -7,7 +7,6 @@ import (
 
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
-	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 	"github.com/babarot/rexiew/internal/tui/listpane"
@@ -23,7 +22,7 @@ type (
 	gapPlace     struct{}
 	messagePlace struct{}
 	pickPlace    struct{} // what sends to the agent chosen in the list
-	configPlace  struct{} // the count of mistakes in the config file
+	configPlace  struct{} // the marks about the config file
 	scopePlace   struct{ scope comment.Scope }
 	newsPlace    struct{} // the way to the release notes in the row of keys
 )
@@ -316,7 +315,7 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 	case newsPlace:
 		return m.openWhatsNew()
 	case configPlace:
-		return m.say(text.Const("rexiew config check tells what is wrong in config.toml"))
+		m.openSettings()
 	}
 	return nil
 }

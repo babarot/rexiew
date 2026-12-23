@@ -36,5 +36,5 @@
                                                   
                                                   
                                                   
- c comment · m rendered · z files · ? keys        
- q quit                                           
+ c comment · m rendered · z files · , settings    
+ ? keys · q quit                                  

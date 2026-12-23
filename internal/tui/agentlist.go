@@ -116,6 +116,7 @@ func (m *model) sendTo(a send.Agent) tea.Cmd {
 	case m.set.Len() == 0:
 		return m.say(text.Const("no comments yet"))
 	}
+	m.out.by = m.settings.Agent
 	return m.deliver(a)
 }
 

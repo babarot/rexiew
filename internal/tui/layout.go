@@ -56,7 +56,7 @@ func (m *model) layout() layout {
 	if !m.hasList() {
 		return l
 	}
-	w, h := m.size.width(m.width), m.size.height(m.height)
+	w, h := m.size.width(m.width, m.settings.FileList.Width), m.size.height(m.height)
 	switch m.position {
 	case config.PositionTop, config.PositionBottom:
 		l.stacked = true

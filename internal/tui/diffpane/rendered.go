@@ -84,6 +84,15 @@ func (p *Pane) SetRendered(r *Rendered) {
 // SetAsSource changes Content.AsSource. Nothing moves.
 func (p *Pane) SetAsSource(why text.Line) { p.content.AsSource = why }
 
+// SetSourceKey changes Rendered.Source, which the blocks tell.
+func (p *Pane) SetSourceKey(key text.Line) {
+	if r := p.content.Rendered; r != nil && r.Source != key {
+		with := *r
+		with.Source = key
+		p.relayout(func() { p.content.Rendered = &with })
+	}
+}
+
 // SetCode gives the parts of the code in the blocks, as SetColors does for the
 // lines.
 func (p *Pane) SetCode(code func(markdown.Code) highlight.Lines) {

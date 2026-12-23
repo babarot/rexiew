@@ -51,7 +51,7 @@ func TestWhatTheUserHasToDo(t *testing.T) {
 	t.Run("on a host of the user", func(t *testing.T) {
 		t.Parallel()
 		f := newFake(t, "https://ghe.example.com/shop/cart")
-		f.hosts.GitHub = "ghe.example.com"
+		f.hosts = func() Hosts { return Hosts{GitHub: "ghe.example.com"} }
 		f.answer("find.sh", "exit 4")
 		_, err := f.pr()
 		if e, ok := errors.AsType[*ProgramError](err); !ok || e.Fix.String() != "gh auth login --hostname ghe.example.com" {

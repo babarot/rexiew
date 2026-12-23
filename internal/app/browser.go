@@ -21,13 +21,13 @@ import (
 // with all that the user has open in it.
 type browser struct {
 	env     xdg.Env
-	command string
+	command func() string // it can change while rexiew runs
 	// patience is how long the command has to fail before it counts as done. A
 	// browser can stay in the foreground until it is closed.
 	patience time.Duration
 }
 
-func newBrowser(environ []string, command string) *browser {
+func newBrowser(environ []string, command func() string) *browser {
 	return &browser{env: xdg.Env(environ), command: command, patience: 3 * time.Second}
 }
 
@@ -44,12 +44,12 @@ func (b *browser) Open(ctx context.Context, url forge.Link) error {
 
 // words is the command to run, with its arguments.
 func (b *browser) words(system, url string) []string {
-	if b.command != "" {
-		words := splitWords(b.command)
+	if command := b.command(); command != "" {
+		words := splitWords(command)
 		for i := range words {
 			words[i] = strings.ReplaceAll(words[i], "{url}", url)
 		}
-		if !strings.Contains(b.command, "{url}") {
+		if !strings.Contains(command, "{url}") {
 			words = append(words, url)
 		}
 		return words

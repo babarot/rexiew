@@ -27,4 +27,4 @@
 │   A cart_test.go                                                                          +14 -0█│
 │ M go.mod                                                                                   +1 -1↓│
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
- ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  ↑↓ move  ? all keys  q quit             
+ ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  ↑↓ move  , settings  ? all keys  q quit 

@@ -92,19 +92,23 @@ func (m *model) framedPopup() area { return m.over.place(m.popupRows()) }
 
 // lay puts the popup over the screen, down to the keys: those are the keys of
 // the popup, and can be pressed. The rest is drawn faint, so that only the
-// popup has colors, and nothing in it can be pressed.
+// popup has colors, but for that of the settings, which are tried to see what they
+// do. Nothing in it can be pressed.
 func (m *model) lay(under picture) picture {
 	rows := min(m.popupRows(), len(under.lines))
 	at := m.framedPopup()
 	ink := m.theme.Plain
+	_, clear := m.over.(*settingsPopup)
 	title, inside, places := m.over.view()
 	box, _ := m.pen.Frame(draw.Frame{Shape: m.shape(), Edge: draw.Style{Ink: ink.Frame, Ground: ink.Ground}, Title: title}, at.w, at.h, inside)
 	for i, l := range under.lines[:rows] {
-		runs := slices.Clone(l.Runs())
-		for j := range runs {
-			runs[j].Style = draw.Style{Ink: ink.Faint, Ground: ink.Ground, Italic: runs[j].Italic}
+		if !clear {
+			runs := slices.Clone(l.Runs())
+			for j := range runs {
+				runs[j].Style = draw.Style{Ink: ink.Faint, Ground: ink.Ground, Italic: runs[j].Italic}
+			}
+			l = m.pen.Line(runs...)
 		}
-		l = m.pen.Line(runs...)
 		if y := i - at.y; y >= 0 && y < len(box) {
 			l = m.pen.Fit(draw.Join(m.clip(l, 0, at.x), box[y], m.clip(l, at.x+at.w, m.width)), m.width, ink.Ground)
 		}
@@ -217,7 +221,7 @@ func (p *keysPopup) refresh() {
 
 // told is what the list of keys is made from.
 func (p *keysPopup) told() keyhelp.Keys {
-	k := keyhelp.Keys{Map: p.m.settings.Keys, Exists: p.m.exists, Problems: p.m.problems,
+	k := keyhelp.Keys{Map: p.m.settings.Keys, Exists: p.m.exists, Problems: p.m.settings.problems,
 		From: p.from, Narrow: p.m.narrow(), Version: p.m.version}
 	k.News, k.How = p.m.newerWords()
 	return k

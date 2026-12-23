@@ -37,4 +37,4 @@
                                                   
                                                   
                                                   
- z files · ? keys · q quit                        
+ z files · , settings · ? keys · q quit           

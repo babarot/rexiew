@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
@@ -41,10 +42,15 @@ type (
 	}
 )
 
-func newPreview(m *model) *preview {
-	s := m.settings.Diff
+// previewed is how a preview shows a file.
+func (m *model) previewed() config.Diff {
+	s := m.diff.Settings()
 	s.Wrap, s.ScrollOff = false, 0
-	v := &preview{m: m, pane: diffpane.New(m.theme, s)}
+	return s
+}
+
+func newPreview(m *model) *preview {
+	v := &preview{m: m, pane: diffpane.New(m.theme, m.previewed())}
 	v.pane.SetPen(m.pen)
 	return v
 }

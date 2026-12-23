@@ -24,7 +24,7 @@ type hint struct {
 func (m *model) marks() []hint {
 	var out []hint
 	dot := text.Const("●")
-	if n := m.problems.Errors(); n > 0 {
+	if n := m.settings.problems.Errors(); n > 0 {
 		errs := text.Const(" errors")
 		if n == 1 {
 			errs = text.Const(" error")
@@ -36,6 +36,9 @@ func (m *model) marks() []hint {
 	}
 	if m.newTurn() && !m.pr.open {
 		out = append(out, hint{dot, text.Const("new turn"), keymap.Refresh, m.theme.Plain.Modified})
+	}
+	if n := len(m.settings.unsaved()); n > 0 {
+		out = append(out, hint{dot, text.Concat(settingsOf(n), text.Const(" not saved")), configPlace{}, m.theme.Plain.Modified})
 	}
 	if m.loaded && !m.narrow() { // a narrow screen tells it for its file
 		out = append(out, hint{dot, plural(m.set.Len(), text.Const(" unsent comment"), text.Const(" unsent comments")),
@@ -129,6 +132,7 @@ func (m *model) hints() []hint {
 			add(keymap.Enter, text.Const("diff"))
 		}
 	}
+	add(keymap.Settings, text.Const("settings"))
 	if m.narrow() {
 		add(keymap.KeyList, text.Const("keys"))
 	} else {
@@ -289,12 +293,14 @@ func (m *model) keyLine() (draw.Line, draw.Places) {
 	}
 	var labels []draw.Label
 	for _, h := range m.row() {
+		if len(labels) > 0 {
+			labels = append(labels, m.label(text.Const("  "), nil, false, ""))
+		}
 		labels = append(labels, m.labels(h)...)
-		labels = append(labels, m.label(text.Const("  "), nil, false, ""))
 	}
 	l, places := m.pen.Labels(labels...)
 	l, places = draw.Join(first, l), places.Move(1, 0)
-	if news, at := m.pen.Labels(m.newsLabels()...); news.Width() > 0 && l.Width()+news.Width()+2 <= m.width {
+	if news, at := m.pen.Labels(m.newsLabels()...); news.Width() > 0 && l.Width()+news.Width()+4 <= m.width {
 		x := m.width - news.Width()
 		l = draw.Join(l, draw.Blank(x-l.Width(), ground), news)
 		places = append(places, at.Move(x, 0)...)

@@ -178,7 +178,7 @@ func TestBrowserWords(t *testing.T) {
 		{"firefox", "darwin", []string{"REX_BLOCK=self"}, []string{"firefox", url}},
 		{`"/My Apps/x" --to='{url}' ''  -n`, "darwin", nil, []string{"/My Apps/x", "--to=" + url, "", "-n"}},
 	} {
-		b := newBrowser(append([]string{"PATH=" + dir}, tt.env...), tt.command)
+		b := newBrowser(append([]string{"PATH=" + dir}, tt.env...), func() string { return tt.command })
 		if got := b.words(tt.system, url); !slices.Equal(got, tt.want) {
 			t.Errorf("%q on %s: got %q, want %q", tt.command, tt.system, got, tt.want)
 		}
@@ -190,7 +190,7 @@ func TestBrowserWords(t *testing.T) {
 func TestBrowserOpen(t *testing.T) {
 	dir := programs(t, map[string]string{"bad": "echo no display >&2; exit 1\n", "stays": "echo $$ >\"$0.pid\"; exec sleep 300\n"})
 	open := func(command string, wait time.Duration) error {
-		b := newBrowser([]string{"PATH=" + dir, "TMPDIR=" + t.TempDir()}, command)
+		b := newBrowser([]string{"PATH=" + dir, "TMPDIR=" + t.TempDir()}, func() string { return command })
 		b.patience = wait
 		return b.Open(t.Context(), forge.ParseLink("https://x.test/"))
 	}

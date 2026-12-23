@@ -12,6 +12,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/editor"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/rex"
@@ -29,10 +30,10 @@ const settle = 500 * time.Millisecond
 // of rexiew. The settings and the environment say which one, never the
 // repository.
 type editors struct {
-	repo    *git.Repo
-	env     xdg.Env
-	setting string
-	rex     *rex.Client // nil outside of Rex
+	repo     *git.Repo
+	env      xdg.Env
+	settings func() config.Settings // as they are now
+	rex      *rex.Client            // nil outside of Rex
 	// lent covers the time in which an editor has the terminal.
 	lent *lease
 	// ctx is that of the program: an editor goes on after the call that opened
@@ -70,7 +71,7 @@ func (e *editors) Open(ctx context.Context, path string, line int) (tui.Handover
 }
 
 func (e *editors) command(ctx context.Context, file string, line int) (editor.Command, error) {
-	s := editor.Sources{Setting: e.setting, Visual: e.env.Get("VISUAL"), Editor: e.env.Get("EDITOR")}
+	s := editor.Sources{Setting: e.settings().Open.Editor, Visual: e.env.Get("VISUAL"), Editor: e.env.Get("EDITOR")}
 	if strings.TrimSpace(s.Setting+s.Visual+s.Editor) == "" {
 		var err error
 		if s.Git, err = e.repo.UserEditor(ctx); err != nil {

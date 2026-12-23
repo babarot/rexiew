@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/comment"
+	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/send"
 	"github.com/babarot/rexiew/internal/text"
@@ -37,6 +38,9 @@ type outgoing struct {
 	asked  int
 	// since is what model.touched was when the send was asked for.
 	since int
+	// by are the settings of when the send was asked for, by which it goes to
+	// its end.
+	by config.Agent
 	// running tells that the comments are on their way.
 	running bool
 	to      send.Agent // who they are on their way to
@@ -111,7 +115,7 @@ func (m *model) startSend(pick bool) tea.Cmd {
 		m.openAgents()
 		return m.askAgents()
 	}
-	m.out.asking, m.out.since = true, m.touched
+	m.out.asking, m.out.since, m.out.by = true, m.touched, m.settings.Agent
 	return tea.Batch(m.askAgents(), m.tellWhenSlow())
 }
 
@@ -207,7 +211,7 @@ func promptWords(a send.Agent) text.Line {
 }
 
 // deliver begins a send. The copy of the comments is made here, once the one
-// before is taken in.
+// before is taken in. m.out.by is set by then.
 func (m *model) deliver(to send.Agent) tea.Cmd {
 	m.out.running, m.out.to = true, to
 	unread := 0
@@ -215,7 +219,7 @@ func (m *model) deliver(to send.Agent) tea.Cmd {
 	m.out.noEnter = noEnter
 	j := send.Job{
 		Store: m.store, Comments: m.set.Copy(), To: to, Clock: time.Now,
-		Prefix: m.settings.Agent.ReviewPrefix, Worktree: m.out.root,
+		Prefix: m.out.by.ReviewPrefix, Worktree: m.out.root,
 		Now: func(ctx context.Context, items []comment.Item) ([]comment.Now, error) {
 			nows, err := m.readNow(ctx, items)
 			unread = len(comment.Untold(items, nows...))
@@ -225,7 +229,7 @@ func (m *model) deliver(to send.Agent) tea.Cmd {
 			return m.paste(ctx, func(ctx context.Context) error { return m.out.agents.Paste(ctx, to, t) })
 		},
 	}
-	if m.settings.Agent.SubmitAfterSend {
+	if m.out.by.SubmitAfterSend {
 		var submit func(context.Context) send.Submitted
 		j.Paste = func(ctx context.Context, t text.Prose) error {
 			return m.paste(ctx, func(ctx context.Context) (err error) {
@@ -294,7 +298,7 @@ func (m *model) onSent() tea.Cmd {
 		return tea.Batch(cmds...)
 	}
 	switch {
-	case m.settings.Agent.FocusAfterSend:
+	case m.out.by.FocusAfterSend:
 		m.out.leaving = leaving
 		cmds = append(cmds, m.focus(s.to))
 	case leaving:

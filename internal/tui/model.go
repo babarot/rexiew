@@ -13,6 +13,7 @@ import (
 
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/listpane"
@@ -30,9 +31,15 @@ type model struct {
 
 	log      *slog.Logger
 	jobs     *jobs
-	settings config.Settings
-	problems config.Problems
-	version  string
+	settings settings
+	config   ConfigFile
+	// configPath is where that is, as the user is told it.
+	configPath text.Line
+	// keyed is when a key was pressed last, and keysOn for the keys to become
+	// those of the config file.
+	keyed   time.Time
+	keysOn  timer
+	version string
 
 	width, height int
 	pen           draw.Pen
@@ -96,8 +103,8 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 	m := &model{
 		log:      o.Log,
 		jobs:     newJobs(ctx, o.Log),
-		settings: o.Settings,
-		problems: o.Problems,
+		settings: settings{Settings: o.Settings, file: o.Settings, problems: o.Problems},
+		config:   o.Config, configPath: text.Name(o.ConfigPath),
 		version:  o.Version,
 		position: o.Settings.FileList.Position,
 		review:   review{reader: o.Changes, files: o.Files},
@@ -113,8 +120,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		editing:   editing{editor: o.Editor},
 		news:      news{from: o.Releases, how: o.HowToUpdate},
 		out:       outgoing{agents: o.Agents, why: o.NoAgents, beside: o.Beside, root: o.Root, over: make(chan sent, 1)},
-		size: listSize{store: o.Store, columns: o.Kept.ListWidth, rows: o.Kept.ListHeight,
-			set: o.Settings.FileList.Width},
+		size:      listSize{store: o.Store, columns: o.Kept.ListWidth, rows: o.Kept.ListHeight},
 	}
 	if m.out.agents == nil && m.out.why == nil {
 		m.out.why = errors.New("no agents here")
@@ -133,7 +139,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.nextRefs(), m.startReleases(), m.waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.nextRefs(), m.nextConfig(), m.startReleases(), m.waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
@@ -160,13 +166,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // goOn does what can be done now that a message was taken in.
 func (m *model) goOn() tea.Cmd {
-	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere(), m.tellNews())
+	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere(), m.takeKeys(), m.tellNews())
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
 	switch msg.(type) {
 	case tea.KeyPressMsg, tea.PasteMsg:
 		m.touched++
+		m.keyed = time.Now()
 		if m.asking.what == askOpen { // that is for the mouse
 			m.asking = question{}
 		}
@@ -278,6 +285,10 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onMarkdown(msg)
 	case codeMsg:
 		m.onCode(msg)
+	case configMsg:
+		return m.onConfig(msg)
+	case savedConfigMsg:
+		return m.onSavedConfig(msg)
 	case savedMsg:
 		return m.onSaved(msg)
 	case startedMsg:

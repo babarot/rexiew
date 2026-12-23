@@ -92,8 +92,11 @@ type Worktree interface {
 // Options are what the program is made of.
 type Options struct {
 	Settings config.Settings
-	// Problems are what is wrong with the config file.
-	Problems config.Problems
+	// Problems are what is wrong with the config file, which Config follows and
+	// writes to. ConfigPath is where it is, as the user is told it.
+	Problems   config.Problems
+	Config     ConfigFile
+	ConfigPath string
 	// Version is that of rexiew, as v1.2.3, with more after it for a build that
 	// is no release.
 	Version string
