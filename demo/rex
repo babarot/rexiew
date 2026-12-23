@@ -1,0 +1,72 @@
+#!/bin/sh
+# Stands in for the rex command while the demo is recorded, so that the
+# recording touches no real session. It is a session with one coding agent,
+# which is at rest until it gets a review. It then works for some seconds,
+# changes the file as the review asks, and rests again.
+#
+# setup.sh puts it into a folder of its own, with the folder of the repository
+# in repository and the file as the agent leaves it in fixed.
+D=$(cd "$(dirname "$0")" && pwd)
+
+record() {
+	printf '{"state":"%s","app":"claude","effective_app":"claude","owner":{"pid":7,"name":"claude"},"updated_at":"2030-01-02T03:04:05Z"}' "$1"
+}
+
+event() {
+	printf '{"type":"session_event","payload":{"session_id":"session:1","event":{"type":"%s","payload":%s}}}\n' "$1" "$2"
+}
+
+# becomes sets the state of the agent, and tells of it.
+becomes() {
+	echo "$1" >"$D/state"
+	event block_event '{"block_id":"agent","creator_name":"com.superlogical.terminal","name":"program_status_changed","payload":{"id":"","record":'"$(record "$1")"'}}' >>"$D/events"
+}
+
+works() {
+	sleep 1
+	becomes working
+	sleep 3
+	cat "$D/fixed" >"$(cat "$D/repository")/cart/cart.go"
+	sleep 1
+	becomes done
+}
+
+if [ "$1" = events ]; then
+	event client_connected '{"client_id":"client:1"}'
+	# It ends with the rexiew that began it, or with the folder, so that nothing
+	# is left running after a recording that was cut off.
+	exec 3<"$D/events"
+	while kill -0 "$PPID" 2>/dev/null && [ -e "$D/events" ]; do
+		while IFS= read -r line <&3; do printf '%s\n' "$line"; done
+		sleep 0.2
+	done
+	exit
+fi
+
+in=$(cat)
+case "$3" in
+session.view)
+	block() {
+		printf '{"window_id":"window:%s","label":"cart","layers":[{"kind":"tiled","blocks":[{"block_id":"%s","label":"shell","creator_name":"com.superlogical.terminal","host_id":"h1"}]}]}' "$1" "$1"
+	}
+	printf '{"session_id":"session:1","windows":[%s,%s]}\n' "$(block self)" "$(block agent)"
+	;;
+session.focus_block) echo '{"revision":2}' ;;
+block.event) # a paste
+	printf '%s' "$in" >"$D/pasted"
+	works </dev/null >/dev/null 2>&1 &
+	echo '{}'
+	;;
+block.method)
+	case "$in" in
+	*'"block_id":"self"'*) echo '{}' ;;
+	*'"method":"program_status"'*) printf '{"records":[%s]}\n' "$(record "$(cat "$D/state")")" ;;
+	*'"method":"process"'*)
+		printf '{"foreground":{"pid":7,"name":"claude","cwd":"%s"},"child":{"pid":2,"name":"login"}}\n' "$(cat "$D/repository")"
+		;;
+	*'"method":"modes"'*) echo '{"screen":"primary","modes":[{"name":"bracketed_paste","number":2004,"set":true}]}' ;;
+	*) echo "Error: no such method (status=404 code=method_not_found)" >&2; exit 3 ;;
+	esac
+	;;
+*) echo "Error: the stand-in knows no $*" >&2; exit 2 ;;
+esac
