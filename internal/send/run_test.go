@@ -429,8 +429,12 @@ func child(what, dir, arg string) error {
 			if err := p.save(ctx); err != nil {
 				return err
 			}
-			if _, err := p.send(ctx); err != nil && !errors.Is(err, comment.ErrSending) && !errors.Is(err, ErrNothing) {
+			done, err := p.send(ctx)
+			if err != nil && !errors.Is(err, comment.ErrSending) && !errors.Is(err, ErrNothing) {
 				return err
+			}
+			if done.Left != nil { // another one can send them again then
+				return fmt.Errorf("sent, and still in the file: %w", done.Left)
 			}
 		}
 	}
