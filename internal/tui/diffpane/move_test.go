@@ -171,7 +171,7 @@ func TestWheelAndClick(t *testing.T) {
 	p.Scroll(-1000)
 	p.Down(1)
 	wantMarked(t, p, "a key after the wheel", "16 + line 16")
-	if got := p.Press(p.View().Places.At(-1, 3)); got != OnNothing {
+	if got := p.Press(p.View().Places.At(-1, 3), false); got != OnNothing {
 		t.Errorf("a press outside is %d", got)
 	}
 }
@@ -180,7 +180,7 @@ func TestScrollbar(t *testing.T) {
 	p := show(t, file(t, "new", "", numbered(100, nil)), settings(), 80, 20)
 	bar := func(y int) {
 		t.Helper()
-		if got := p.Press(p.View().Places.At(79, y)); got != OnBar {
+		if got := p.Press(p.View().Places.At(79, y), false); got != OnBar {
 			t.Errorf("pressed %d", got)
 		}
 	}
@@ -214,13 +214,13 @@ func TestFolds(t *testing.T) {
 	if c, _ := p.Cursor(); c.Folded != 36 || c.Row != 0 {
 		t.Errorf("the cursor is on %+v", c)
 	}
-	if !p.Right() {
+	if p.Right() != Went {
 		t.Error("the fold did not open")
 	}
 	wantMarked(t, p, "opening", "1 1 line 1")
 	p.Down(20)
 	wantMarked(t, p, "going down", "21 21 line 21")
-	if !p.Left() {
+	if p.Left() != Went {
 		t.Error("the lines did not fold")
 	}
 	wantMarked(t, p, "folding", "… … ⋯ 36 unmodified lines @@ -37,7 +37,7 @@")
@@ -238,7 +238,7 @@ func TestFolds(t *testing.T) {
 
 	// Elsewhere there is nothing to scroll while lines wrap.
 	p.NextChange()
-	if p.Left() || p.Right() {
+	if p.Left() != Nothing || p.Right() != Nothing {
 		t.Error("wrapped lines scrolled")
 	}
 }
@@ -271,11 +271,11 @@ func TestSideways(t *testing.T) {
 	p.Start()
 	p.OpenFold()
 	for i := range n {
-		if !p.Left() || p.items[0].kind == foldItem {
+		if p.Left() != Went || p.items[0].kind == foldItem {
 			t.Fatalf("folded after %d steps", i)
 		}
 	}
-	if !p.Left() || p.items[0].kind != foldItem {
+	if p.Left() != Went || p.items[0].kind != foldItem {
 		t.Error("did not fold once scrolled back")
 	}
 	// Wide characters at the left edge are cut in half.
@@ -399,7 +399,7 @@ func TestNoLines(t *testing.T) {
 		p.Start()
 		p.End()
 		p.Scroll(3)
-		if p.NextChange() || p.PrevChange() || p.OpenFold() || p.CloseFold() {
+		if p.NextChange() || p.PrevChange() || p.OpenFold() || p.CloseFold() == Went {
 			t.Error("moved in a pane without lines")
 		}
 		if _, ok := p.Cursor(); ok {

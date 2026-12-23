@@ -32,6 +32,8 @@ type Content struct {
 	// Colors are the parts of the code of a row, and nil when they are not
 	// known. When they come later than the text, give them to SetColors.
 	Colors func(diff.Row) []highlight.Span
+	// Comments are the comments on the file, by the rows of Diff.
+	Comments []Comment
 	// Note is shown in place of the lines when its Head is not empty.
 	Note Note
 }

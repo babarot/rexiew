@@ -63,8 +63,8 @@ func (m *model) onClick(e tea.Mouse) tea.Cmd {
 	case diffPlace:
 		m.inList = false
 		hit.Target = t.target
-		if m.diff.Press(hit) == diffpane.OnBar {
-			m.hold(func(h draw.Hit) { m.diff.Press(h) }, hit, e.Y, m.inside(l.diff, l.narrow).h)
+		if m.diff.Press(hit, false) == diffpane.OnBar {
+			m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, hit, e.Y, m.inside(l.diff, l.narrow).h)
 		}
 	case listPlace:
 		// The list learns of the focus after this, so that its rows do not

@@ -137,7 +137,7 @@ func at(t testing.TB, p *Pane, s string) int {
 
 func press(t testing.TB, p *Pane, x int, s string) Pressed {
 	t.Helper()
-	return p.Press(p.View().Places.At(x, at(t, p, s)))
+	return p.Press(p.View().Places.At(x, at(t, p, s)), false)
 }
 
 const oldCart = `// Package cart is a shopping cart.

@@ -10,17 +10,19 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 )
 
-// itemKind is what an item is. A comment will be one too: a box between the
-// lines is an item with a height of its own and no row of the diff.
+// itemKind is what an item is.
 type itemKind uint8
 
 const (
-	lineItem itemKind = iota // a is the row
-	pairItem                 // a is the old row and b the new, or -1
-	foldItem                 // the rows from a up to b
+	lineItem  itemKind = iota // a is the row
+	pairItem                  // a is the old row and b the new, or -1
+	foldItem                  // the rows from a up to b
+	boxItem                   // the box of a comment, a in boxes
+	offerItem                 // the buttons below a line that was pressed
 )
 
-// item is what the cursor steps over: a line, two side by side, or a fold.
+// item is what the cursor steps over: a line, two side by side, a fold, or the
+// box of a comment. Only on the buttons it cannot be.
 type item struct {
 	kind itemKind
 	a, b int32
@@ -33,8 +35,15 @@ type fold struct {
 	next       *diff.Hunk // the hunk after it, or nil at the end of the file
 }
 
-// layout is what is known of the whole file at one width.
+// layout is what is known of the whole file at one width. First come the
+// lines, which take long to measure, and then what is put between them, which
+// changes with every row that is written.
 type layout struct {
+	lines  []item  // without the boxes
+	high   []int32 // the rows of the screen each of them takes
+	lineOf []int32 // the one of them each row of the diff is in
+	boxes  []box   // in the order they are drawn
+
 	items  []item
 	itemOf []int32 // the item each row of the diff is in
 	// tops is the row of the screen each item starts at, and at the end how
@@ -96,13 +105,62 @@ func (p *Pane) build() {
 		p.code[0] = max(room-p.gutter(), minCode)
 		p.code[1] = p.code[0]
 	}
-	p.placeItems()
-
-	p.tops = make([]int, len(p.items)+1)
-	for i, it := range p.items {
-		p.tops[i+1] = p.tops[i] + p.measure(it)
+	p.placeLines()
+	p.high = make([]int32, len(p.lines))
+	for i, it := range p.lines {
+		p.high[i] = int32(p.measure(it))
 	}
 	p.across = min(p.across, p.maxAcross())
+	p.makeBoxes()
+	p.place()
+}
+
+// place puts the boxes and the buttons between the lines. It goes over all
+// lines, but measures none.
+func (p *Pane) place() {
+	offer := -1
+	if n, ok := p.offerBelow(); ok {
+		offer = n
+	}
+	size := len(p.lines) + len(p.boxes)
+	if offer >= 0 {
+		size++
+	}
+	p.tops = make([]int, size+1)
+	if size == len(p.lines) {
+		p.items, p.itemOf = p.lines, p.lineOf
+		for i, h := range p.high {
+			p.tops[i+1] = p.tops[i] + int(h)
+		}
+		return
+	}
+	p.items = make([]item, 0, size)
+	add := func(it item, height int) {
+		n := len(p.items)
+		p.items = append(p.items, it)
+		p.tops[n+1] = p.tops[n] + height
+	}
+	at := make([]int32, len(p.lines)) // the item of each line
+	next := 0
+	for i, it := range p.lines {
+		at[i] = int32(len(p.items))
+		add(it, int(p.high[i]))
+		if i == offer {
+			add(item{kind: offerItem, a: int32(i)}, 1)
+		}
+		for ; next < len(p.boxes) && p.boxes[next].below == i; next++ {
+			p.boxes[next].item = len(p.items)
+			add(item{kind: boxItem, a: int32(next)}, p.boxHeight(&p.boxes[next]))
+		}
+	}
+	p.itemOf = make([]int32, len(p.lineOf))
+	for r, i := range p.lineOf {
+		p.itemOf[r] = at[i]
+	}
+	for i := range p.boxes {
+		b := &p.boxes[i]
+		b.first, b.last = int(at[b.above]), int(at[b.below])
+	}
 }
 
 // gutter is how many cells stand before the code: of a side alone when side
@@ -117,25 +175,25 @@ func (p *Pane) gutter() int {
 	return 2*p.digits + 6
 }
 
-func (p *Pane) placeItems() {
+func (p *Pane) placeLines() {
 	d := p.content.Diff
-	p.itemOf = make([]int32, len(d.Rows))
-	p.items = make([]item, 0, len(d.Rows))
+	p.lineOf = make([]int32, len(d.Rows))
+	p.lines = make([]item, 0, len(d.Rows))
 	add := func(it item) {
-		n := int32(len(p.items))
-		p.items = append(p.items, it)
+		n := int32(len(p.lines))
+		p.lines = append(p.lines, it)
 		switch it.kind {
 		case lineItem:
-			p.itemOf[it.a] = n
+			p.lineOf[it.a] = n
 		case pairItem:
 			for _, r := range [2]int32{it.a, it.b} {
 				if r >= 0 {
-					p.itemOf[r] = n
+					p.lineOf[r] = n
 				}
 			}
 		case foldItem:
 			for r := it.a; r < it.b; r++ {
-				p.itemOf[r] = n
+				p.lineOf[r] = n
 			}
 		}
 	}
@@ -156,6 +214,12 @@ func (p *Pane) placeItems() {
 			return
 		}
 		f := fold{start: start, end: end, next: next, open: p.isOpened(start, end)}
+		if !f.open && p.endsIn(start, end) {
+			// A comment is always in sight. The lines stay open when it is
+			// gone, so that nothing moves then.
+			f.open = true
+			p.opened = append(p.opened, lines{d.Rows[start].Old, d.Rows[end-1].Old})
+		}
 		p.folds = append(p.folds, f)
 		if f.open {
 			addRows(start, end)
@@ -183,6 +247,14 @@ func (p *Pane) isOpened(start, end int) bool {
 	rows := p.content.Diff.Rows
 	from, to := rows[start].Old, rows[end-1].Old
 	return slices.ContainsFunc(p.opened, func(l lines) bool { return l.from <= to && l.to >= from })
+}
+
+// hidden is the fold that row is folded away in, or nil.
+func (p *Pane) hidden(row int) *fold {
+	if f := p.foldAt(row); f != nil && !f.open {
+		return f
+	}
+	return nil
 }
 
 // foldAt is the fold that row is in, open or not, or nil.
@@ -338,6 +410,31 @@ func (p *Pane) total() int {
 		return 0
 	}
 	return p.tops[len(p.tops)-1]
+}
+
+// drawnOn is the first and the last line that the rows from from to to are on.
+// Side by side the rows of a change are not in the order of the lines: those
+// deleted come first, and the first added is beside the first of them.
+func (p *Pane) drawnOn(from, to int) (first, last int) {
+	first, last = int(p.lineOf[from]), int(p.lineOf[to])
+	if last < first {
+		first, last = last, first
+	}
+	if !p.split {
+		return first, last
+	}
+	rows := p.content.Diff.Rows
+	see := func(r int) bool {
+		n := int(p.lineOf[r])
+		first, last = min(first, n), max(last, n)
+		return rows[r].Kind != diff.Same
+	}
+	// Only the changes the range starts and ends in can reach further.
+	for r := from; r <= to && see(r); r++ {
+	}
+	for r := to; r >= from && see(r); r-- {
+	}
+	return first, last
 }
 
 func (p *Pane) heightOf(i int) int { return p.tops[i+1] - p.tops[i] }

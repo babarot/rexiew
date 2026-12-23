@@ -1,0 +1,46 @@
+╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│    …   …  ⋯ 22 unmodified lines  @@ -23,18 +23,30 @@                                                                    ↑│
+│   23  23   // Add puts an item into the cart.                                                                           █│
+│   24  24   func (c *Cart) Add(it Item) { c.items = append(c.items, it) }                                                █│
+│   25  25                                                                                                                █│
+│   26     - // Total adds up the prices of the items.                                                                    █│
+│       26 + // Total adds up the price times the quantity of each item, before any discount. カートが空のときは ErrEmpty █│
+│            を返すので、呼び出す側で確かめること。                                                                       █│
+│   27  27   func (c *Cart) Total() (int, error) {                                                                        █│
+│   28  28       if len(c.items) == 0 {                                                                                   █│
+│   29  29           return 0, ErrEmpty                                                                                   █│
+│   30  30       }                                                                                                        █│
+│   31  31       sum := 0                                                                                                 █│
+│   32  32       for _, it := range c.items {                                                                             █│
+│ ╭ 33     -         sum += it.Price                                                                                      █│
+│ │     33 +         sum += it.Price * it.Qty                                                                             █│
+│    ╭─ comment · cart/cart.go:33 ────────────────────────────────────────────────────────────────────── edit · delete ─╮ █│
+│    │ Qty can be 0 here. Skip such items.                                                                              │ █│
+│    ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ █│
+│ │ 34  34       }                                                                                                        █│
+│▎╰ 35  35       return sum, nil                                                                                          █│
+│   36  36   }                                                                                                            █│
+│   37  37                                                                                                                █│
+│       38 + // Remove takes the item with the SKU out of the cart. It reports whether                                    █│
+│       39 + // the cart had the item.                                                                                    █│
+│       40 + func (c *Cart) Remove(sku string) bool {                                                                     █│
+│ ╭     41 +     for i, it := range c.items {                                                                             █│
+│ │     42 +         if it.SKU == sku {                                                                                   █│
+│    ╭─ comment · cart/cart.go:42 · stale ────────────────────────────────────────────────────────────── edit · delete ─╮ █│
+│    │ > if it.SKU == sku {                                                                                             │ █│
+│    │ Compare them without case. 大文字と小文字を区別しない比較にしてください。                                        │ █│
+│    │                                                                                                                  │ █│
+│    │ See the other place.                                                                                             │ █│
+│    ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ █│
+│ │     43 +             c.items = append(c.items[:i], c.items[i+1:]...)                                                  █│
+│ │     44 +             return true                                                                                      █│
+│ │     45 +         }                                                                                                    █│
+│ │     46 +     }                                                                                                        █│
+│ ╰     47 +     return false                                                                                             █│
+│    ╭─ comment · cart/cart.go:41-47 ─────────────────────────────────────────────────────────────────── edit · delete ─╮ █│
+│    │ Use slices.DeleteFunc here.                                                                                      │ █│
+│    ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ││
+│       48 + }                                                                                                            ││
+│       49 +                                                                                                              ││
+│   38  50   // Clear takes everything out.                                                                               ↓│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

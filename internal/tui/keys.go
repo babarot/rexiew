@@ -141,11 +141,11 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 			return m.say(text.Const("no change above")), true
 		}
 	case keymap.ScrollRight:
-		if lines && !m.diff.Right() {
+		if lines && m.diff.Right() == diffpane.Nothing {
 			return m.say(text.Const("lines wrap: nothing to scroll")), true
 		}
 	case keymap.ScrollLeft:
-		if lines && !m.diff.Left() {
+		if lines && m.diff.Left() == diffpane.Nothing {
 			return m.say(text.Const("lines wrap: nothing to scroll")), true
 		}
 	default:

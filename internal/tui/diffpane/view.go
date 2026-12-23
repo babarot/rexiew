@@ -1,6 +1,7 @@
 package diffpane
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/babarot/rexiew/internal/diff"
@@ -15,6 +16,9 @@ import (
 type View struct {
 	Lines  []draw.Line
 	Places draw.Places
+	// Cursor is where the cursor of the terminal is to be, and nil when no
+	// text is being written in sight.
+	Cursor *draw.Point
 }
 
 // View draws the pane. It changes nothing of what the pane shows.
@@ -40,9 +44,18 @@ func (p *Pane) View() View {
 		v.Lines[y] = draw.Join(p.pen.Fit(l, room, ground), bar.Cell(y, p.theme))
 	}
 	y, i := 0, p.itemAt(p.top)
+	zones := p.zones(i, p.itemAt(p.top+p.height-1))
 	for skip := p.top - p.tops[i]; y < p.height && i < len(p.items); i, skip = i+1, 0 {
-		rows, places := p.draw(i, skip, min(p.heightOf(i), skip+p.height-y))
-		v.Places = append(v.Places, places.Move(0, y)...)
+		rows, places, cursor := p.draw(i, skip, min(p.heightOf(i), skip+p.height-y), zones)
+		if cursor != nil {
+			v.Cursor = &draw.Point{X: max(min(cursor.X, room-1), 0), Y: y + cursor.Y}
+		}
+		for _, pl := range places.Move(0, y) {
+			// What has no room is not seen, and so cannot be pressed.
+			if pl.W = min(pl.W, room-pl.X); pl.W > 0 {
+				v.Places = append(v.Places, pl)
+			}
+		}
 		for _, l := range rows {
 			put(y, l)
 			y++
@@ -92,30 +105,59 @@ func (p *Pane) note(n Note) []draw.Line {
 }
 
 // draw draws the rows of the screen of item i from one up to another.
-func (p *Pane) draw(i, from, to int) ([]draw.Line, draw.Places) {
+func (p *Pane) draw(i, from, to int, zones []zone) ([]draw.Line, draw.Places, *draw.Point) {
 	it := p.items[i]
-	cursor := int(p.itemOf[p.cursor]) == i
-	room := p.width - 1
-	place := func(x, w, row int) draw.Place {
-		return draw.Place{X: x, W: w, H: to - from, Target: rowTarget{row, from}}
+	switch it.kind {
+	case boxItem:
+		return p.drawBox(&p.boxes[it.a], from, to)
+	case offerItem:
+		l, places := p.offerRow()
+		return []draw.Line{l}, places, nil
+	}
+	cursor := p.at() == i
+	room, height := p.width-1, p.heightOf(i)
+	place := func(x, w, row int, numbers bool) draw.Place {
+		return draw.Place{X: x, W: w, H: to - from, Target: rowTarget{row, from, numbers}}
+	}
+	lead := func(n int, on theme.Surface) draw.Line {
+		return p.lead(cursor && n == 0, on, rangeLine(zones, i, n == 0, n == height-1))
 	}
 	if it.kind == foldItem {
-		return []draw.Line{p.foldRow(it, cursor)}, draw.Places{place(0, room, int(it.a))}
+		on, _ := p.theme.Line(theme.LineFold, cursor)
+		if tinted(zones, int(it.a)) {
+			on, _ = p.theme.Line(theme.LineRange, cursor)
+		}
+		return []draw.Line{p.foldRow(it, lead(0, on), on)}, draw.Places{place(0, room, int(it.a), false)}, nil
 	}
 	out := make([]draw.Line, 0, to-from)
 	if it.kind == lineItem {
-		s := p.newSide(int(it.a), 0, cursor)
+		s := p.newSide(int(it.a), 0, cursor, tinted(zones, int(it.a)))
 		for n := from; n < to; n++ {
-			out = append(out, draw.Join(p.lead(cursor && n == 0, s.line), s.row(n)))
+			out = append(out, draw.Join(lead(n, s.line), s.row(n)))
 		}
-		return out, draw.Places{place(0, room, int(it.a))}
+		return out, draw.Places{place(0, room, int(it.a), false), place(0, 2+p.gutter()-1, int(it.a), true)}, nil
 	}
 
-	old, now := p.newSide(int(it.a), 0, cursor), p.newSide(int(it.b), 1, cursor)
-	between, _ := p.theme.Line(theme.LineSame, cursor)
+	// Where the two sides are two rows, only the one the cursor is on has the
+	// band, as a comment would be on that one.
+	onOld, onNew := cursor, cursor
+	if it.twoSided() {
+		onOld, onNew = cursor && p.cursor == int(it.a), cursor && p.cursor == int(it.b)
+	}
+	old := p.newSide(int(it.a), 0, onOld, tinted(zones, int(it.a)))
+	now := p.newSide(int(it.b), 1, onNew, tinted(zones, int(it.b)))
+	if it.twoSided() && cursor {
+		side := &old
+		if onNew {
+			side = &now
+		}
+		side.gutter = bold(p.pen, side.gutter)
+	}
+	left, _ := p.theme.Line(theme.LineSame, onOld)
+	between, _ := p.theme.Line(theme.LineSame, onNew)
 	rule := p.pen.Line(draw.Run{Text: text.Const("│"), Style: draw.Style{Ink: p.theme.Border, Ground: between.Ground}})
 	for n := from; n < to; n++ {
-		out = append(out, draw.Join(p.lead(cursor && n == 0, between), old.row(n), rule, now.row(n)))
+		out = append(out, draw.Join(lead(n, left), old.row(n), rule, now.row(n)))
 	}
 	// An empty side is part of the line on the other.
 	a, b := int(it.a), int(it.b)
@@ -126,18 +168,65 @@ func (p *Pane) draw(i, from, to int) ([]draw.Line, draw.Places) {
 		b = a
 	}
 	x := 2 + old.width + 1
-	return out, draw.Places{place(0, x, a), place(x, room-x, b)}
+	numbers := p.gutter() - 1
+	return out, draw.Places{place(0, x, a, false), place(x, room-x, b, false),
+		place(0, 2+numbers, a, true), place(x, numbers, b, true)}, nil
+}
+
+// bold is l with all of its text bold.
+func bold(pen draw.Pen, l draw.Line) draw.Line {
+	runs := slices.Clone(l.Runs())
+	for i := range runs {
+		runs[i].Bold = true
+	}
+	return pen.Line(runs...)
+}
+
+// tinted reports whether a row is in any of the ranges.
+func tinted(zones []zone, row int) bool {
+	return slices.ContainsFunc(zones, func(m zone) bool { return m.from <= row && row <= m.to })
+}
+
+// ranged is the line beside a range of lines, in a row of the screen.
+type ranged struct {
+	line   text.Line // empty when there is none
+	strong bool
+}
+
+// rangeLine is that line beside item i, in its first row, its last, or one
+// between. A range of one line has none: the box below it tells enough.
+func rangeLine(zones []zone, i int, first, last bool) ranged {
+	for _, m := range zones {
+		if m.from == m.to || i < m.first || i > m.last {
+			continue
+		}
+		starts, ends := i == m.first && first, i == m.last && last
+		switch {
+		case starts && !ends:
+			return ranged{text.Const("╭"), m.strong}
+		case ends && !starts:
+			return ranged{text.Const("╰"), m.strong}
+		}
+		return ranged{text.Const("│"), m.strong}
+	}
+	return ranged{}
 }
 
 // lead is the two cells every line starts with: the mark of the cursor, and
-// the line beside a range of lines that a comment is on, which there is none
-// of yet.
-func (p *Pane) lead(mark bool, on theme.Surface) draw.Line {
-	first := draw.Blank(1, p.theme.Plain.Ground)
+// the line beside a range of lines.
+func (p *Pane) lead(mark bool, on theme.Surface, beside ranged) draw.Line {
+	first, second := draw.Blank(1, p.theme.Plain.Ground), draw.Blank(1, on.Ground)
 	if mark {
 		first = p.cursorMark()
 	}
-	return draw.Join(first, draw.Blank(1, on.Ground))
+	if beside.line.String() != "" {
+		s := draw.Style{Ink: p.theme.RangeSaved, Ground: on.Ground}
+		if beside.strong {
+			s.Ink = p.theme.Range
+		}
+		second = p.pen.Line(draw.Run{Text: beside.line, Style: s})
+	}
+	return draw.Join(first, second)
 }
 
 func (p *Pane) cursorMark() draw.Line {
@@ -145,14 +234,13 @@ func (p *Pane) cursorMark() draw.Line {
 		Style: draw.Style{Ink: p.theme.Plain.Text, Ground: p.theme.Plain.Ground, Bold: true}})
 }
 
-func (p *Pane) foldRow(it item, cursor bool) draw.Line {
-	on, _ := p.theme.Line(theme.LineFold, cursor)
+func (p *Pane) foldRow(it item, lead draw.Line, on theme.Surface) draw.Line {
 	dots := right(text.Const("…"), p.digits)
 	if !p.narrow {
 		dots = text.Concat(dots, text.Const(" "), dots)
 	}
 	f := p.foldAt(int(it.a))
-	l := draw.Join(p.lead(cursor, on), p.pen.Line(
+	l := draw.Join(lead, p.pen.Line(
 		draw.Run{Text: text.Concat(dots, text.Const("  ")), Style: draw.Style{Ink: on.Faint, Ground: on.Ground}},
 		draw.Run{Text: foldLabel(*f, p.narrow), Style: draw.Style{Ink: on.Fold, Ground: on.Ground}},
 	))
@@ -182,8 +270,9 @@ type side struct {
 }
 
 // newSide makes the line at row ready to draw, or the empty side of a pair
-// when row is below 0. n is 0 for the old side, and 1 for the new.
-func (p *Pane) newSide(row, n int, cursor bool) side {
+// when row is below 0. n is 0 for the old side, and 1 for the new. A range of
+// lines has a color of its own in place of that of the change.
+func (p *Pane) newSide(row, n int, cursor, inRange bool) side {
 	s := side{p: p, cells: p.code[n], width: p.gutter() + p.code[n]}
 	if !p.split {
 		s.width = p.width - 1 - 2 // what the lead leaves
@@ -199,6 +288,9 @@ func (p *Pane) newSide(row, n int, cursor bool) side {
 		kind, sign = theme.LineAdded, text.Const("+")
 	case diff.Deleted:
 		kind, sign = theme.LineDeleted, text.Const("-")
+	}
+	if inRange {
+		kind = theme.LineRange
 	}
 	line, word := p.theme.Line(kind, cursor)
 	ink := line.Faint

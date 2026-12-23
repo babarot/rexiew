@@ -1,0 +1,44 @@
+   26 + // Total adds up the price times the     ↑¦
+        quantity of each item, before any        │¦
+        discount. カートが空のときは ErrEmpty    │¦
+        を返すので、呼び出す側で確かめること。   │¦
+   27   func (c *Cart) Total() (int, error) {    │¦
+   28     if len(c.items) == 0 {                 │¦
+   29       return 0, ErrEmpty                   █¦
+   30     }                                      █¦
+   31     sum := 0                               █¦
+   32     for _, it := range c.items {           █¦
+   33 -     sum += it.Price                      █¦
+   33 +     sum += it.Price * it.Qty             █¦
+╭─ comment · cart/cart.go:33 ───────────────────╮█¦
+│ Qty can be 0 here. Skip such items.           │█¦
+╰─ edit · delete ───────────────────────────────╯█¦
+   34     }                                      █¦
+   35     return sum, nil                        █¦
+   36   }                                        █¦
+   37                                            █¦
+   38 + // Remove takes the item with the SKU    █¦
+        out of the cart. It reports whether      █¦
+   39 + // the cart had the item.                █¦
+   40 + func (c *Cart) Remove(sku string) bool { █¦
+ ╭ 41 +   for i, it := range c.items {           █¦
+ │ 42 +     if it.SKU == sku {                   █¦
+╭─ comment · cart/cart.go:42 · stale ───────────╮█¦
+│ > if it.SKU == sku {                          │█¦
+│ Compare them without case. 大文字と小文字を区 │█¦
+│ 別しない比較にしてください。                  │█¦
+│                                               │█¦
+│ See the other place.                          │█¦
+╰─ edit · delete ───────────────────────────────╯█¦
+ │ 43 +       c.items = append(c.items[:i],      █¦
+ │      c.items[i+1:]...)                        █¦
+ │ 44 +       return true                        █¦
+ │ 45 +     }                                    █¦
+ │ 46 +   }                                      █¦
+ ╰ 47 +   return false                           █¦
+╭─ comment · cart/cart.go:41-47 ────────────────╮█¦
+│ Use slices.DeleteFunc here.                   │█¦
+╰─ edit · delete ───────────────────────────────╯█¦
+   48 + }                                        │¦
+   49 +                                          │¦
+   50   // Clear takes everything out.           ↓¦

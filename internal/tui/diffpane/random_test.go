@@ -1,7 +1,9 @@
 package diffpane
 
 import (
+	"fmt"
 	"math/rand"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,7 +12,9 @@ import (
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/diff"
 	"github.com/babarot/rexiew/internal/highlight"
+	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/field"
 )
 
 // source is where the made-up input comes from: the numbers of a seed, or the
@@ -52,6 +56,141 @@ func madeUpSyntax(pick source, lines int) highlight.Lines {
 	return out
 }
 
+// madeUpComments are comments on lines anywhere, with some of a few names, so
+// that some are there again in the next content.
+func madeUpComments(pick source, c Content) []Comment {
+	n := len(c.Diff.Rows)
+	if n == 0 {
+		return nil
+	}
+	var out []Comment
+	for i := range 1 + pick(6) {
+		if pick(2) == 0 {
+			continue
+		}
+		from := pick(n)
+		var body strings.Builder
+		for range pick(9) {
+			body.WriteString(pieces[pick(len(pieces))])
+			if pick(4) == 0 {
+				body.WriteString("\n")
+			}
+		}
+		out = append(out, Comment{ID: string(rune('a' + i)), From: from, To: min(from+pick(9), n-1), Stale: pick(3) == 0,
+			Where: text.Code(strings.Repeat("dir/", pick(30)) + "a.go:1"), Text: body.String()})
+	}
+	return out
+}
+
+// answer does what the program does for a press.
+func answer(t *testing.T, p *Pane, h draw.Hit, soon bool, pick source) {
+	t.Helper()
+	cs := p.content.Comments
+	got := p.Press(h, soon)
+	if got == Leaves {
+		if p.draft == nil {
+			t.Fatal("nothing is being written to leave")
+		}
+		finish(p, pick(2) == 0)
+		if got = p.Press(h, soon); got == Leaves {
+			t.Fatal("there is something to leave again")
+		}
+		cs = p.content.Comments
+	}
+	switch got {
+	case Comments:
+		c, ok := p.Chosen()
+		if !ok {
+			t.Fatal("a comment is asked for, on nothing")
+		}
+		p.Write(Comment{From: c.From, To: c.To, Where: text.Const("a.go:1")})
+	case Edits, Deletes:
+		id, ok := p.Here()
+		if !ok {
+			t.Fatal("there is no comment here")
+		}
+		i := slices.IndexFunc(cs, func(c Comment) bool { return c.ID == id })
+		if got == Edits {
+			p.Write(cs[i])
+			return
+		}
+		p.SetComments(slices.Delete(slices.Clone(cs), i, i+1))
+	case Saves, Cancels:
+		finish(p, got == Saves)
+	}
+}
+
+// finish ends the writing of a comment, and keeps it or not.
+func finish(p *Pane, keep bool) {
+	c, _ := p.Writing()
+	cs := slices.Clone(p.content.Comments)
+	if keep && p.writing() != nil {
+		if i := slices.IndexFunc(cs, func(o Comment) bool { return o.ID == c.ID }); i >= 0 {
+			cs[i] = c
+		} else {
+			c.ID = fmt.Sprint("new", len(cs))
+			cs = append(cs, c)
+		}
+	}
+	p.Done(cs)
+}
+
+// comments does something that has to do with comments.
+func comments(t *testing.T, p *Pane, pick source) (moved bool) {
+	switch pick(16) {
+	case 0:
+		p.Stretch()
+	case 1, 2:
+		p.Add()
+	case 3:
+		p.ClearChoice()
+	case 4, 5:
+		moved = p.NextComment()
+	case 6:
+		moved = p.PrevComment()
+	case 7:
+		cs := p.content.Comments
+		if id, sure := p.AskDelete(text.Const("d")); sure {
+			p.SetComments(slices.DeleteFunc(slices.Clone(cs), func(c Comment) bool { return c.ID == id }))
+		} else {
+			moved = id != ""
+		}
+	case 8:
+		p.Dismiss()
+	case 9:
+		p.Release()
+	case 10:
+		p.Drag(pick(p.height+6) - 3)
+	case 11:
+		if c, ok := p.Chosen(); ok && p.free() {
+			p.Write(Comment{From: c.From, To: c.To, Where: text.Const("a.go:1")})
+			return true
+		}
+	case 12:
+		if p.draft != nil && p.hasLines() {
+			n := len(p.content.Diff.Rows)
+			from := pick(n)
+			p.Relocate(Comment{From: from, To: min(from+pick(4), n-1), Where: text.Const("a.go:2"), Stale: true})
+		}
+	case 13:
+		if p.draft != nil {
+			finish(p, pick(2) == 0)
+		}
+	default:
+		if p.draft == nil {
+			return false
+		}
+		if pick(2) == 0 {
+			p.Insert(strings.Repeat(pieces[pick(len(pieces))]+"\n", pick(4)))
+		} else {
+			keys := field.Keys()
+			p.Key(keys[pick(len(keys))].Keys[0])
+		}
+		return p.writing() != nil
+	}
+	return moved
+}
+
 // exercise does things at random to a pane with random text, and checks after
 // each that what it draws is whole, and that its places agree with it.
 func exercise(t *testing.T, pick source, steps int) {
@@ -70,6 +209,7 @@ func exercise(t *testing.T, pick source, steps int) {
 			}
 			return to.At(r.New)
 		}
+		c.Comments = madeUpComments(pick, c)
 		return c, old
 	}
 	p := New(mocha(t), settings())
@@ -79,7 +219,9 @@ func exercise(t *testing.T, pick source, steps int) {
 	var before []Content
 	for range steps {
 		moved := false
-		switch pick(20) {
+		switch pick(28) {
+		case 20, 21, 22, 23, 24, 25, 26, 27:
+			moved = comments(t, p, pick)
 		case 0:
 			p.SetSize(pick(200), pick(40), pick(3) == 0)
 		case 1:
@@ -102,10 +244,16 @@ func exercise(t *testing.T, pick source, steps int) {
 			hits := p.View().Places
 			if len(hits) > 0 {
 				at := hits[pick(len(hits))]
-				top := p.top
 				h := hits.At(at.X+pick(max(at.W, 1)), at.Y+pick(max(at.H, 1)))
-				if got := p.Press(h); got == OnLine && p.top != top {
-					t.Fatalf("a click on a line scrolled from %d to %d", top, p.top)
+				y := at.Y
+				wasTop, wasTotal, writing := p.top, p.total(), p.draft != nil
+				answer(t, p, h, pick(3) == 0, pick)
+				r, ok := h.Target.(rowTarget)
+				// It can only move where the file has no more rows below.
+				if ok && !writing && h.Target == at.Target && r.first == 0 && p.top < p.total()-p.height && p.top > 0 && wasTop > 0 && wasTop < wasTotal-p.height {
+					if now := p.tops[p.itemOf[r.row]] - p.top; now != y && p.mouse.last == r.row && p.mouse.clicked {
+						t.Fatalf("the line that was pressed went from row %d to %d", y, now)
+					}
 				}
 			}
 		case 11:
@@ -132,8 +280,9 @@ func exercise(t *testing.T, pick source, steps int) {
 			case 7:
 				moved = p.OpenFold()
 			case 8:
-				moved = p.CloseFold()
+				moved = p.CloseFold() == Went
 			}
+			moved = moved && p.free()
 		}
 		check(t, p, moved)
 	}
@@ -150,10 +299,7 @@ func check(t *testing.T, p *Pane, moved bool) {
 	}
 	for _, pl := range v.Places {
 		if pl.X < 0 || pl.Y < 0 || pl.W < 0 || pl.H <= 0 || pl.X+pl.W > p.width || pl.Y+pl.H > p.height {
-			// In a pane too narrow for its gutter a side is outside.
-			if p.width > 20 {
-				t.Fatalf("%+v is outside of a pane of %d by %d", pl, p.width, p.height)
-			}
+			t.Fatalf("%+v is outside of a pane of %d by %d", pl, p.width, p.height)
 		}
 	}
 	if !p.hasLines() || p.height == 0 {
@@ -165,8 +311,18 @@ func check(t *testing.T, p *Pane, moved bool) {
 	if want := min(p.total()-p.top, p.height); p.width > 30 {
 		rows := 0
 		for _, pl := range v.Places {
-			if _, ok := pl.Target.(rowTarget); ok && pl.X == 0 {
+			switch t := pl.Target.(type) {
+			case rowTarget:
+				if pl.X == 0 && !t.numbers {
+					rows += pl.H
+				}
+			case boxTarget:
 				rows += pl.H
+			}
+		}
+		for i := range p.items {
+			if p.items[i].kind == offerItem && p.tops[i] >= p.top && p.tops[i] < p.top+p.height {
+				rows++
 			}
 		}
 		if rows != want {
@@ -176,24 +332,54 @@ func check(t *testing.T, p *Pane, moved bool) {
 	if it := p.items[p.itemOf[p.cursor]]; it.kind == foldItem && int(it.a) != p.cursor {
 		t.Fatalf("the cursor is on row %d, inside of a fold", p.cursor)
 	}
+	if p.writing() != nil && p.draftBox() == nil {
+		t.Fatalf("there is no box for what is written on rows %d to %d", p.draft.From, p.draft.To)
+	}
 	if moved && p.width > 1 {
-		i := int(p.itemOf[p.cursor])
-		if first := p.tops[i] + p.within; first < p.top || first >= p.top+p.height {
-			t.Fatalf("the cursor is at row %d, and %d rows from %d are in sight\n%s", first, p.height, p.top, strings.Join(lines, "\n"))
+		if p.draftBox() != nil {
+			if v.Cursor == nil {
+				t.Fatalf("the cursor in the text is not in sight\n%s", strings.Join(lines, "\n"))
+			}
+		} else {
+			i := p.at()
+			if first := p.tops[i] + p.within; first < p.top || first >= p.top+p.height {
+				t.Fatalf("the cursor is at row %d, and %d rows from %d are in sight\n%s", first, p.height, p.top, strings.Join(lines, "\n"))
+			}
 		}
+	}
+	if c := v.Cursor; c != nil && (c.X < 0 || c.X >= p.width || c.Y < 0 || c.Y >= p.height) {
+		t.Fatalf("the cursor in the text is at %+v", *c)
+	}
+	if p.on != "" && p.box(p.on) == nil {
+		t.Fatalf("the cursor is on comment %q, which is not there", p.on)
+	}
+	for i := range p.boxes {
+		b := &p.boxes[i]
+		if p.hidden(b.From) != nil || p.hidden(b.To) != nil {
+			t.Fatalf("comment %q is on lines %d to %d, which are folded away", b.ID, b.From, b.To)
+		}
+		if it := p.items[b.item]; it.kind != boxItem || int(it.a) != i {
+			t.Fatalf("item %d is not the box of comment %d", b.item, i)
+		}
+		if rows, _, _ := p.drawBox(b, 0, p.heightOf(b.item)); len(rows) != p.heightOf(b.item) {
+			t.Fatalf("a box is drawn in %d rows, and counted as %d", len(rows), p.heightOf(b.item))
+		}
+	}
+	if c, ok := p.Chosen(); ok && (p.hidden(c.From) != nil || p.hidden(c.To) != nil || c.From > c.To || c.Lines < 1) {
+		t.Fatalf("%+v is chosen", c)
 	}
 	// The heights that were counted are those drawn.
 	i := p.itemAt(p.top)
 	for row, n := range map[int]int{int(p.items[i].a): p.code[0], int(p.items[i].b): p.code[1]} {
-		if p.items[i].kind != foldItem && row >= 0 && len(p.shape(row, n).starts) > p.heightOf(i) {
+		if p.items[i].kind < foldItem && row >= 0 && len(p.shape(row, n).starts) > p.heightOf(i) {
 			t.Fatalf("row %d is drawn in %d rows, and counted as %d", row, len(p.shape(row, n).starts), p.heightOf(i))
 		}
 	}
 }
 
 func TestRandom(t *testing.T) {
-	for seed := range int64(100) {
-		exercise(t, rand.New(rand.NewSource(seed)).Intn, 40)
+	for seed := range int64(60) {
+		exercise(t, rand.New(rand.NewSource(seed)).Intn, 60)
 	}
 }
 
@@ -314,5 +500,64 @@ func BenchmarkLongLine(b *testing.B) {
 	p.jump(p.total() / 2)
 	for b.Loop() {
 		p.View()
+	}
+}
+
+// commented is c with n comments on it, one of three on several lines.
+func commented(c Content, n int) Content {
+	rows := len(c.Diff.Rows)
+	for i := range n {
+		from := i * rows / n
+		c.Comments = append(c.Comments, Comment{ID: fmt.Sprint(i), From: from, To: min(from+i%3*2, rows-1),
+			Where: text.Const("a.go:1"), Text: "This one can be simpler. 日本語も書く。\nWhat of the other?"})
+	}
+	return c
+}
+
+// BenchmarkComments is what a key costs in a file with many comments: a frame,
+// a movement and a frame, and a character that is written and a frame.
+func BenchmarkComments(b *testing.B) {
+	for _, n := range []int{1_000, 100_000} {
+		c := commented(big(b, n), 500)
+		for _, view := range []string{config.ViewUnified, config.ViewSplit} {
+			p := opened(b, view, c)
+			name := view + "-" + draw.Grouped(n).String()
+			b.Run("view-"+name, func(b *testing.B) {
+				for b.Loop() {
+					for _, l := range p.View().Lines {
+						_ = l.String()
+					}
+				}
+			})
+			b.Run("move-"+name, func(b *testing.B) {
+				d := 1
+				for b.Loop() {
+					p.Page(d)
+					d = -d
+					p.View()
+				}
+			})
+			b.Run("write-"+name, func(b *testing.B) {
+				p.Write(Comment{From: p.cursor, To: p.cursor, Where: text.Const("a.go:1")})
+				for b.Loop() {
+					p.Insert("x")
+					p.Key("backspace")
+					p.View()
+				}
+			})
+			b.Run("write-lines-"+name, func(b *testing.B) {
+				for b.Loop() {
+					p.Insert("\n")
+					p.Key("backspace")
+					p.View()
+				}
+			})
+			p.Done(c.Comments)
+			b.Run("set-"+name, func(b *testing.B) {
+				for b.Loop() {
+					p.SetComments(c.Comments)
+				}
+			})
+		}
 	}
 }

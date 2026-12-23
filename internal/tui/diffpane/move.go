@@ -19,19 +19,60 @@ func (p *Pane) rowOf(i int32) int {
 
 // goTo puts the cursor on a row and in sight.
 func (p *Pane) goTo(row int) {
-	p.cursor, p.within = row, 0
+	p.cursor, p.within, p.on = row, 0, ""
 	p.follow(p.settings.ScrollOff)
 }
 
+// step puts the cursor on item i, a line or a box, but does not scroll.
+func (p *Pane) step(i int) {
+	p.within, p.on = 0, ""
+	if it := p.items[i]; it.kind == boxItem {
+		b := &p.boxes[it.a]
+		p.cursor, p.on = b.To, b.ID
+		return
+	}
+	p.cursor = p.rowOf(int32(i))
+}
+
+// stops reports whether the cursor can be on item i. While lines are chosen it
+// goes from line to line.
+func (p *Pane) stops(i int) bool {
+	switch p.items[i].kind {
+	case offerItem:
+		return false
+	case boxItem:
+		return p.choice.how == ByCursor
+	}
+	return true
+}
+
+// stopNear is the item for the cursor at i, or the next one in the direction
+// of by, or when there is none the last one before it.
+func (p *Pane) stopNear(i, by int) int {
+	i = min(max(i, 0), len(p.items)-1)
+	for j := i; j >= 0 && j < len(p.items); j += by {
+		if p.stops(j) {
+			return j
+		}
+	}
+	for !p.stops(i) { // there is a line at least
+		i -= by
+	}
+	return i
+}
+
 // follow scrolls just enough to have the cursor's line in sight, with margin
-// rows above and below it when they fit.
+// rows above and below it when they fit. When a comment is being written, that
+// is all of its box and the line it is on.
 func (p *Pane) follow(margin int) {
 	if !p.hasLines() || p.height <= 0 {
 		return
 	}
-	i := int(p.itemOf[p.cursor])
+	i := p.at()
 	first, last := p.tops[i], p.tops[i+1]-1
-	if p.within > 0 && p.heightOf(i) > p.height {
+	if b := p.draftBox(); b != nil {
+		first, last = p.withText(b)
+	} else if p.within > 0 && p.heightOf(i) > p.height {
 		first += p.within
 		last = first
 	}
@@ -46,26 +87,69 @@ func (p *Pane) follow(margin int) {
 	p.scrollTo(min(p.top, first))
 }
 
+// withText is the rows of the screen to have in sight while one writes: as
+// much of the line and the box as there is room for, and always the cursor in
+// the text.
+func (p *Pane) withText(b *box) (first, last int) {
+	top, text := p.tops[b.item], p.textRow(b)
+	last = p.tops[b.item+1] - 1
+	for _, first := range [3]int{p.tops[b.last], top - 1, top} {
+		if last-first < p.height {
+			return first, last
+		}
+	}
+	return text, text
+}
+
+// textRow is the row of the screen that the cursor in the text is in.
+func (p *Pane) textRow(b *box) int {
+	_, y := p.draft.field.Cursor()
+	return p.tops[b.item] + 1 + y
+}
+
 func (p *Pane) scrollTo(top int) { p.top = min(max(top, 0), max(p.total()-p.height, 0)) }
 
-// anchor is what stays where it is when the rows around it change: the
-// cursor's line when it is in sight, else the first line in sight.
+// anchor is what stays where it is when the rows around it change: what the
+// cursor is on when it is in sight, else the first line or box in sight.
 type anchor struct {
 	row    int // of the diff
-	below  int // the row of the pane it is at
+	below  int // the row of the pane it is at, which can be above its first
 	skip   int // how many of its own rows are above that
 	cursor bool
+
+	// box is the comment whose box it is, if any, and text tells that it is
+	// the cursor in the text being written. When they are gone, it is the line
+	// they were on, which was at row line of the pane.
+	box  string
+	text bool
+	line int
 }
 
 func (p *Pane) anchor() anchor {
 	if len(p.items) == 0 {
 		return anchor{}
 	}
-	at := p.tops[p.itemOf[p.cursor]] + p.within
-	if at >= p.top && at < p.top+max(p.height, 1) {
-		return anchor{row: p.cursor, below: at - p.top, skip: p.within, cursor: true}
+	inSight := func(at int) bool { return at >= p.top && at < p.top+max(p.height, 1) }
+	lineOf := func(row int) int { return p.tops[p.itemOf[row]] - p.top }
+	if b := p.draftBox(); b != nil {
+		if at := p.textRow(b); inSight(at) {
+			return anchor{row: b.To, below: at - p.top, cursor: true, text: true, line: lineOf(b.To)}
+		}
+	} else if at := p.tops[p.at()] + p.within; inSight(at) {
+		return anchor{row: p.cursor, below: at - p.top, skip: p.within, cursor: true, box: p.on, line: lineOf(p.cursor)}
 	}
 	i := p.itemAt(p.top)
+	switch it := p.items[i]; it.kind {
+	case boxItem:
+		b := &p.boxes[it.a]
+		if b.draft {
+			return anchor{row: b.To, below: lineOf(b.To)}
+		}
+		return anchor{row: b.To, skip: p.top - p.tops[i], box: b.ID, line: lineOf(b.To)}
+	case offerItem:
+		i--
+		return anchor{row: p.rowOf(int32(i)), below: p.tops[i] - p.top}
+	}
 	return anchor{row: p.rowOf(int32(i)), skip: p.top - p.tops[i]}
 }
 
@@ -88,42 +172,71 @@ func (p *Pane) relayout(change func()) {
 	})
 }
 
+// still is keepPlace for what a press does: it does not scroll to have more of
+// the line in sight.
+func (p *Pane) still(change func()) {
+	at := p.anchor()
+	at.cursor = false
+	change()
+	p.restore(at)
+}
+
 // restore scrolls to have a row back where it was. It may be in a fold now.
 func (p *Pane) restore(at anchor) {
 	if !p.hasLines() {
 		return
 	}
 	// The cursor stands on the first row of a fold.
-	i := p.itemOf[p.cursor]
-	if it := p.items[i]; it.kind == foldItem {
+	if it := p.items[p.itemOf[p.cursor]]; it.kind == foldItem {
 		p.cursor = int(it.a)
 	}
-	if h := p.heightOf(int(i)); h > p.height {
+	if h := p.heightOf(p.at()); h > p.height {
 		p.within = min(p.within, h-1)
 	} else {
 		p.within = 0
 	}
-	n := int(p.itemOf[at.row])
-	p.scrollTo(p.tops[n] + min(at.skip, p.heightOf(n)-1) - at.below)
+	draft, saved := p.draftBox(), p.box(at.box)
+	switch {
+	case at.text && draft != nil:
+		p.scrollTo(p.textRow(draft) - at.below)
+	case at.box != "" && saved != nil:
+		p.scrollTo(p.tops[saved.item] + min(at.skip, p.heightOf(saved.item)-1) - at.below)
+	default:
+		if at.text || at.box != "" {
+			at.below, at.skip = at.line, 0
+		}
+		n := int(p.itemOf[at.row])
+		p.scrollTo(p.tops[n] + min(at.skip, p.heightOf(n)-1) - at.below)
+	}
 	if at.cursor {
 		p.follow(0)
 	}
 }
 
 // Down moves the cursor n lines down, or up when n is below 0. A fold is one
-// line, and so are two side by side. At the first and the last line it stays
-// where it is, in the middle of a tall one too.
+// line, and so are two side by side, of which it goes to the new one, and the
+// box of a comment. At the first and the last line it stays where it is, in the
+// middle of a tall one too.
 func (p *Pane) Down(n int) {
-	if !p.hasLines() {
+	if !p.ready() {
 		return
 	}
-	i := int(p.itemOf[p.cursor])
-	to := min(max(i+n, 0), len(p.items)-1)
-	if to == i {
-		p.follow(p.settings.ScrollOff)
-		return
+	at := p.at()
+	by := 1
+	if n < 0 {
+		by, n = -1, -n
 	}
-	p.goTo(p.rowOf(int32(to)))
+	to := at
+	for i := at + by; n > 0 && i >= 0 && i < len(p.items); i += by {
+		if p.stops(i) {
+			to = i
+			n--
+		}
+	}
+	if to != at {
+		p.step(to)
+	}
+	p.follow(p.settings.ScrollOff)
 }
 
 // Page moves the cursor n screens down, or up when n is below 0. Two rows of
@@ -138,24 +251,26 @@ func (p *Pane) page() int { return max(p.height-2, 1) }
 
 // jump moves the cursor by rows of the screen.
 func (p *Pane) jump(rows int) {
-	if !p.hasLines() || rows == 0 {
+	if !p.ready() || rows == 0 {
 		return
 	}
-	i := int(p.itemOf[p.cursor])
+	by := 1
+	if rows < 0 {
+		by = -1
+	}
+	i := p.at()
 	to := min(max(p.tops[i]+p.within+rows, 0), p.total()-1)
 	j := p.itemAt(to)
 	if j == i && p.heightOf(i) <= p.height {
 		// All of the line is in sight, so there is nothing more of it to
 		// go to.
-		if rows > 0 {
-			j = min(i+1, len(p.items)-1)
-		} else {
-			j = max(i-1, 0)
-		}
-		to = p.tops[j]
+		j = i + by
+	}
+	if n := p.stopNear(j, by); n != j || j != p.itemAt(to) {
+		j, to = n, p.tops[n]
 	}
 	if j != i {
-		p.cursor = p.rowOf(int32(j))
+		p.step(j)
 	}
 	p.within = 0
 	if p.heightOf(j) > p.height {
@@ -166,18 +281,18 @@ func (p *Pane) jump(rows int) {
 
 // Start moves the cursor to the first line.
 func (p *Pane) Start() {
-	if p.hasLines() {
+	if p.ready() {
 		p.goTo(p.rowOf(0))
 	}
 }
 
-// End moves the cursor to the last line, and to its end.
+// End moves the cursor to the last line, or the box below it, and to its end.
 func (p *Pane) End() {
-	if !p.hasLines() {
+	if !p.ready() {
 		return
 	}
-	last := len(p.items) - 1
-	p.cursor, p.within = p.rowOf(int32(last)), 0
+	last := p.stopNear(len(p.items)-1, 1)
+	p.step(last)
 	if h := p.heightOf(last); h > p.height {
 		p.within = h - 1
 	}
@@ -187,7 +302,7 @@ func (p *Pane) End() {
 // NextChange moves the cursor to the first line of the next run of changed
 // lines, and reports whether there is one.
 func (p *Pane) NextChange() bool {
-	if !p.hasLines() {
+	if !p.ready() {
 		return false
 	}
 	i := p.nextChange(p.cursor)
@@ -211,7 +326,7 @@ func (p *Pane) nextChange(row int) int {
 // PrevChange moves the cursor to the first line of the run of changed lines
 // before the cursor, or of the one it is in, and reports whether there is one.
 func (p *Pane) PrevChange() bool {
-	if !p.hasLines() {
+	if !p.ready() {
 		return false
 	}
 	from := p.cursor
@@ -240,7 +355,7 @@ func (p *Pane) Scroll(n int) { p.scrollTo(p.top + n) }
 // of it, and reports whether it was on one.
 func (p *Pane) OpenFold() bool {
 	c, ok := p.Cursor()
-	if !ok || c.Folded == 0 {
+	if !ok || c.Folded == 0 || !p.ready() {
 		return false
 	}
 	p.open(c.Row)
@@ -250,103 +365,100 @@ func (p *Pane) OpenFold() bool {
 
 func (p *Pane) open(row int) {
 	f := p.foldAt(row)
+	p.keepPlace(func() { p.openRows(f) })
+}
+
+// openRows lays the file out with a fold open.
+func (p *Pane) openRows(f *fold) {
 	rows := p.content.Diff.Rows
-	l := lines{rows[f.start].Old, rows[f.end-1].Old}
-	p.relayout(func() { p.opened = append(p.opened, l) })
+	p.opened = append(p.opened, lines{rows[f.start].Old, rows[f.end-1].Old})
+	p.build()
 }
 
 // CloseFold folds the lines around the cursor again, with the cursor on the
-// fold, and reports whether they had been opened.
-func (p *Pane) CloseFold() bool {
-	if !p.hasLines() {
-		return false
+// fold. It has Held them when a comment is on any of them, since a comment is
+// always in sight, and Nothing when they had not been opened. Lines being
+// chosen there are not any more.
+func (p *Pane) CloseFold() Step {
+	if !p.ready() {
+		return Nothing
 	}
 	f := p.foldAt(p.cursor)
-	if f == nil || !f.open {
-		return false
+	switch {
+	case f == nil || !f.open:
+		return Nothing
+	case p.touches(f.start, f.end):
+		return Held
 	}
 	rows := p.content.Diff.Rows
 	from, to := rows[f.start].Old, rows[f.end-1].Old
 	p.relayout(func() {
+		p.choice = choice{}
 		p.opened = slices.DeleteFunc(p.opened, func(l lines) bool { return l.from <= to && l.to >= from })
 	})
 	p.follow(p.settings.ScrollOff)
-	return true
+	return Went
 }
 
-// Right opens the fold the cursor is on, else scrolls to the right. It
-// reports false when it does neither because lines wrap.
-func (p *Pane) Right() bool {
-	if p.OpenFold() {
-		return true
-	}
-	if p.settings.Wrap {
-		return false
-	}
-	p.across = min(p.across+sideways, p.maxAcross())
-	return true
-}
-
-// Left scrolls to the left, and once there is nothing at the left folds the
-// lines around the cursor again. It reports false when it does neither because
-// lines wrap.
-func (p *Pane) Left() bool {
-	if p.across == 0 && p.CloseFold() {
-		return true
-	}
-	if p.settings.Wrap {
-		return false
-	}
-	p.across = max(p.across-sideways, 0)
-	return true
-}
-
-// What the places of the pane are. Only the pane makes them.
-type (
-	// rowTarget is a line. first is the row of it, of the screen, that is
-	// first in the place.
-	rowTarget struct{ row, first int }
-	barTarget struct{}
-)
-
-// Pressed is what a press was on.
-type Pressed uint8
+// Step is what a step to the left or the right did.
+type Step uint8
 
 const (
-	OnNothing Pressed = iota // nothing of the pane
-	OnLine                   // a line, which has the cursor now
-	OnFold                   // a fold, which is open now
-	OnBar                    // the scrollbar
+	Nothing Step = iota // there is nothing to go to, since lines wrap
+	Went
+	Held // the lines stay open, since a comment is on them
 )
 
-// Press does what a press at a place of the last View asks for. The rows in
-// sight stay where they are, but for a press on the scrollbar: the thumb goes
-// there, and follows the mouse when each row it is dragged to is pressed.
-func (p *Pane) Press(h draw.Hit) Pressed {
-	if !p.hasLines() {
-		return OnNothing
+// Right opens the fold the cursor is on, or goes from the old side of a changed
+// line back to the new one, and else scrolls to the right.
+func (p *Pane) Right() Step {
+	p.Dismiss()
+	if p.OpenFold() {
+		return Went
 	}
-	switch t := h.Target.(type) {
-	case barTarget:
-		p.scrollTo(p.bar().Press(h.Y))
-		return OnBar
-	case rowTarget:
-		if t.row >= len(p.itemOf) { // of a file that was shown before
-			return OnNothing
-		}
-		i := int(p.itemOf[t.row])
-		p.cursor, p.within = t.row, 0
-		if p.heightOf(i) > p.height {
-			p.within = min(t.first+h.Y, p.heightOf(i)-1)
-		}
-		if p.items[i].kind == foldItem {
-			p.cursor = int(p.items[i].a)
-			p.open(p.cursor)
-			return OnFold
-		}
-		return OnLine
+	if old, now, ok := p.sides(); ok && p.cursor == old {
+		p.goTo(now)
+		return Went
 	}
-	return OnNothing
+	if p.settings.Wrap {
+		return Nothing
+	}
+	p.across = min(p.across+sideways, p.maxAcross())
+	return Went
 }
+
+// Left scrolls to the left. Once there is nothing at the left it folds the
+// lines around the cursor again, or goes to the old side of a changed line when
+// the two are side by side.
+func (p *Pane) Left() Step {
+	p.Dismiss()
+	if p.across == 0 {
+		if s := p.CloseFold(); s != Nothing {
+			return s
+		}
+		if old, now, ok := p.sides(); ok && p.cursor == now {
+			p.goTo(old)
+			return Went
+		}
+	}
+	if p.settings.Wrap {
+		return Nothing
+	}
+	p.across = max(p.across-sideways, 0)
+	return Went
+}
+
+// sides is the old and the new row that are beside each other where the cursor
+// is, and false when it is not on a line with two.
+func (p *Pane) sides() (old, now int, ok bool) {
+	if !p.free() || p.on != "" {
+		return 0, 0, false
+	}
+	it := p.items[p.itemOf[p.cursor]]
+	return int(it.a), int(it.b), it.twoSided()
+}
+
+// twoSided reports whether the two sides of an item are two rows.
+func (it item) twoSided() bool { return it.kind == pairItem && it.a >= 0 && it.b >= 0 && it.a != it.b }
 
 func (p *Pane) bar() draw.Bar { return draw.Bar{Top: p.top, Room: p.height, Total: p.total()} }

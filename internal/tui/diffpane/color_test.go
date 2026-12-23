@@ -10,6 +10,7 @@ import (
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/diff"
 	"github.com/babarot/rexiew/internal/highlight"
+	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
@@ -259,4 +260,90 @@ func TestLongLineAsksOnce(t *testing.T) {
 		p.Page(1)
 	}
 	t.Error("the second part has no color")
+}
+
+// TestCommentColors has the lines around a comment in the color of its range,
+// light for a saved one and full for the one the cursor is on or that is being
+// written, and its lines on the ground of a range.
+func TestCommentColors(t *testing.T) {
+	p := show(t, reviewed(t), settings(), 122, 44)
+	th := p.theme
+	in := th.Plain
+	saved, lit := draw.Style{Ink: th.RangeSaved}, draw.Style{Ink: th.Range}
+	want := func(row, s string, want draw.Style) {
+		t.Helper()
+		if got := styleOf(t, p, row, s); got != want {
+			t.Errorf("%q is %v, want %v", s, got, want)
+		}
+	}
+	p.goTo(row(t, p.content, "sum := 0"))
+	on, _ := th.Line(theme.LineRange, false)
+	want("cart.go:42", "╭─ ", saved)
+	want("cart.go:42", "comment", draw.Style{Ink: in.Faint, Bold: true})
+	want("cart.go:42", " · cart/cart.go:42", draw.Style{Ink: in.Faint})
+	want("cart.go:42", "stale", draw.Style{Ink: in.Modified, Bold: true})
+	want("cart.go:42", "edit", draw.Style{Ink: in.Faint})
+	want("> if it.SKU", "> if it.SKU == sku {", draw.Style{Ink: in.Faint})
+	want("Compare them", "Compare them", draw.Style{Ink: in.Text})
+	want("for i, it", "╭", draw.Style{Ink: th.RangeSaved, Ground: on.Ground})
+	want("return true", " 44 +", draw.Style{Ink: on.Added, Ground: on.Ground})
+
+	p.ToComment("c")
+	want("cart.go:42", "╭─ ", lit)
+	want("cart.go:42", "comment", draw.Style{Ink: th.Range, Bold: true})
+	want("cart.go:42", "edit", draw.Style{Ink: in.Text})
+	for _, s := range []string{"cart.go:42", "Compare them", "See the"} {
+		want(s, "▎", draw.Style{Ink: in.Text, Bold: true})
+	}
+	if got := styleOf(t, p, "it.SKU == sku {", " 42 +").Ground; got != on.Ground {
+		t.Errorf("the line above the box is on %v, with the cursor on the box", got)
+	}
+	p.AskDelete(text.Const("d"))
+	want("cart.go:42", "d again to delete", draw.Style{Ink: in.Comment, Bold: true})
+
+	p.Write(p.content.Comments[1])
+	want("cart.go:41-47", "╭─ ", lit)
+	want("cart.go:41-47", "edit", draw.Style{Ink: th.Range, Bold: true})
+	want("cart.go:41-47", "save", draw.Style{Ink: in.Text})
+	want("for i, it", "╭", draw.Style{Ink: th.Range, Ground: on.Ground})
+	p.Done(p.content.Comments)
+
+	p.goTo(row(t, p.content, "sum := 0"))
+	p.Stretch()
+	p.Down(1)
+	band, _ := th.Line(theme.LineRange, true)
+	want("sum := 0", "╭", draw.Style{Ink: th.Range, Ground: on.Ground})
+	want("for _, it", "╰", draw.Style{Ink: th.Range, Ground: band.Ground})
+	p.ClearChoice()
+	pressOn(t, p, "sum := 0", false)
+	p.Release()
+	want("+ comment", " + comment ", draw.Style{Ink: th.Button.Text, Ground: th.Button.Ground, Bold: true})
+}
+
+// TestSideColors shows which side of a changed line the cursor is on: that one
+// alone has the band, and its number in bold.
+func TestSideColors(t *testing.T) {
+	p := show(t, colored(t, "cart.go", oldCart, newCart()), splitView(), 168, 40)
+	p.goTo(row(t, p.content, "it.Qty"))
+	for _, left := range []bool{false, true} {
+		if left {
+			p.Left()
+		}
+		old, _ := p.theme.Line(theme.LineDeleted, left)
+		now, _ := p.theme.Line(theme.LineAdded, !left)
+		if got, want := styleOf(t, p, "it.Qty", " 33 -"), (draw.Style{Ink: old.Deleted, Ground: old.Ground, Bold: left}); got != want {
+			t.Errorf("the old number is %v, want %v", got, want)
+		}
+		if got, want := styleOf(t, p, "it.Qty", " 33 +"), (draw.Style{Ink: now.Added, Ground: now.Ground, Bold: !left}); got != want {
+			t.Errorf("the new number is %v, want %v", got, want)
+		}
+	}
+	// A line that is the same on both sides has the band on both.
+	p.Down(1)
+	band, _ := p.theme.Line(theme.LineSame, true)
+	for _, s := range []string{"▎  34   ", "│ 34   "} {
+		if l := p.View().Lines[at(t, p, s)]; l.Runs()[1].Ground != band.Ground || l.Runs()[len(l.Runs())-3].Ground != band.Ground {
+			t.Errorf("the band is not all along %q", l.Plain())
+		}
+	}
 }

@@ -5,6 +5,11 @@
 // file, calls the method of the movement a key or the mouse asks for, and
 // draws the rows that View gives. It is not for several goroutines at once.
 //
+// The comments are given to it from outside, as Comment, and stand in boxes
+// below their lines. It does not add, change or delete any: Press and the other
+// methods tell what was asked for, and the screen gives it the comments as they
+// are then, with SetComments, Show or Done.
+//
 // A row of the diff can take several rows of the screen, and a file has up to
 // a hundred thousand of them, so what is known of the whole file is worked
 // out when the file, the width or a fold changes. View and the movements look
@@ -50,11 +55,19 @@ type Pane struct {
 	// cursor is the row of the diff the cursor is on. On a fold it is the
 	// first row folded.
 	cursor int
+	// on is the comment whose box the cursor is on. The row is the last one
+	// of the comment then.
+	on string
 	// within is the row of the screen, counted from the first of the
 	// cursor's line, that is kept in sight, for a line taller than the pane.
 	within int
 	top    int // the first row of the screen in sight
 	across int // the cells scrolled past at the left, when lines do not wrap
+
+	draft  *draft // the comment being written, or nil
+	choice choice
+	asking question
+	mouse  mouse
 }
 
 // lines is a range of line numbers, the last one included.
@@ -94,7 +107,13 @@ func (p *Pane) SetSize(width, height int, narrow bool) {
 	case width != p.width || narrow != p.narrow:
 		p.relayout(func() { p.width, p.height, p.narrow = width, height, narrow })
 	case height != p.height: // no line is broken elsewhere
-		p.keepPlace(func() { p.height = height })
+		p.keepPlace(func() {
+			p.height = height
+			if p.writing() != nil {
+				p.sizeField()
+				p.place()
+			}
+		})
 	}
 }
 
@@ -126,6 +145,7 @@ func (p *Pane) hasLines() bool {
 type Place struct {
 	diff           *diff.Diff
 	cursor, within int
+	on             string
 	anchor         anchor
 	across         int
 	opened         []lines
@@ -137,7 +157,7 @@ func (p *Pane) Place() Place {
 	if !p.hasLines() {
 		return p.left
 	}
-	return Place{diff: p.content.Diff, cursor: p.cursor, within: p.within, across: p.across,
+	return Place{diff: p.content.Diff, cursor: p.cursor, within: p.within, on: p.on, across: p.across,
 		anchor: p.anchor(), opened: slices.Clone(p.opened)}
 }
 
@@ -145,26 +165,55 @@ func (p *Pane) Place() Place {
 // cursor stays on the same line of code at the same height, wherever that line
 // went, and what was opened stays open. When the line is gone, the cursor is
 // on what took its place.
+//
+// The lines being chosen go along in the same way, and end when another file is
+// shown. A comment being written goes along too, and waits while another file
+// or a note is shown.
 func (p *Pane) Show(c Content, at Place) {
 	p.content = c
 	p.opened, p.left = slices.Clone(at.opened), at
-	p.cursor, p.within, p.top, p.across = 0, 0, 0, at.across
+	p.cursor, p.within, p.on, p.top, p.across = 0, 0, "", 0, at.across
+	p.asking, p.mouse = question{}, mouse{}
 	if !p.hasLines() {
 		p.build()
 		return
 	}
 	p.digits = digitsOf(c.Diff)
+	rows := []*int{&at.cursor, &at.anchor.row}
+	if ch := &p.choice; ch.how != ByCursor {
+		if ch.diff != at.diff {
+			*ch = choice{}
+		} else {
+			ch.diff = c.Diff
+			rows = append(rows, &ch.from, &ch.to, &ch.start)
+		}
+	}
+	if d := p.draft; d != nil && d.diff != nil && d.diff == at.diff {
+		d.diff = c.Diff
+		rows = append(rows, &d.From, &d.To)
+	}
 	if at.diff == nil {
 		p.build()
 		p.cursor = p.firstChange()
 		p.follow(p.settings.ScrollOff)
 		return
 	}
-	p.cursor, p.within = at.cursor, at.within
 	if at.diff != c.Diff {
-		rows := carry(at.diff, c.Diff, []int{at.cursor, at.anchor.row})
-		p.cursor, at.anchor.row = rows[0], rows[1]
+		was := make([]int, len(rows))
+		for i, r := range rows {
+			was[i] = *r
+		}
+		for i, r := range carry(at.diff, c.Diff, was) {
+			*rows[i] = r
+		}
 	}
+	p.cursor, p.within, p.on = at.cursor, at.within, at.on
+	if d := p.writing(); d != nil {
+		// A deleted line and a new one can have passed each other.
+		d.From, d.To = min(d.From, d.To), max(d.From, d.To)
+		p.cursor, p.within, p.on = d.To, 0, ""
+	}
+	p.checkComments()
 	p.build()
 	p.restore(at.anchor)
 }
@@ -185,6 +234,9 @@ type Cursor struct {
 	Old, New int
 	// Folded is how many lines the fold it is on hides, or 0.
 	Folded int
+	// Comment is the ID of the comment whose box it is on, or empty. Row is
+	// the last row of that comment then.
+	Comment string
 }
 
 // Cursor is what the cursor is on, and false when there are no lines.
@@ -193,7 +245,7 @@ func (p *Pane) Cursor() (Cursor, bool) {
 		return Cursor{}, false
 	}
 	r := p.content.Diff.Rows[p.cursor]
-	c := Cursor{Row: p.cursor, Old: r.Old, New: r.New}
+	c := Cursor{Row: p.cursor, Old: r.Old, New: r.New, Comment: p.on}
 	if it := p.items[p.itemOf[p.cursor]]; it.kind == foldItem {
 		c.Folded = int(it.b - it.a)
 	}
