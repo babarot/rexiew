@@ -33,9 +33,7 @@ func programs(t *testing.T, scripts map[string]string) string {
 		}
 	}
 	for name, script := range scripts {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		gittest.Program(t, filepath.Join(dir, name), "#!/bin/sh\n"+script)
 	}
 	return dir
 }

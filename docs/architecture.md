@@ -29,7 +29,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 2 | `internal/tui/field` | A place to write text in, of several lines or of one: its cursor, the keys that move and delete, and its rows, drawn | `internal/text`, `internal/tui/draw` | - |
 | 2 | `internal/forge` | Reading the pull request of a branch through gh, glab or az, and when to read it again | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs, and searching its files | `internal/logging`, `internal/match`, `internal/run`, `internal/xdg` | - |
-| 2 | `internal/gittest` | For tests: repositories, and git with none of the user's settings | `internal/run`, `internal/xdg` | - |
+| 2 | `internal/gittest` | For tests: repositories, git with none of the user's settings, and programs that stand in for others | `internal/run`, `internal/xdg` | - |
 | 2 | `internal/install` | Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is | `internal/text`, `internal/xdg` | - |
 | 2 | `internal/send` | Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent | `internal/comment`, `internal/diff`, `internal/text` | - |
 | 2 | `internal/rex` | The Rex terminal, through its rex command: the agents of the session, when they change, pasting into one, and a pane beside this one | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
@@ -52,7 +52,7 @@ Standard library packages that reach outside the process:
 | `net` | none |
 | `net/http` | none |
 | `os/exec` | `internal/run` |
-| `syscall` | `internal/app`, `internal/comment`, `internal/run`, `internal/watch` |
+| `syscall` | `internal/app`, `internal/comment`, `internal/gittest`, `internal/run`, `internal/watch` |
 <!-- layers:end -->
 
 ## Rules

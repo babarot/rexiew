@@ -21,9 +21,7 @@ func fakeEditor(t *testing.T, dir, name, script string) (args string) {
 	t.Helper()
 	args = filepath.Join(dir, name+".args")
 	body := "#!/bin/sh\nfor a; do printf '[%s]' \"$a\"; done > '" + args + ".new'\nmv '" + args + ".new' '" + args + "'\n" + script + "\n"
-	if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Program(t, filepath.Join(dir, name), body)
 	return args
 }
 

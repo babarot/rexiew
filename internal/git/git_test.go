@@ -124,8 +124,6 @@ func fakeGit(t *testing.T, body string) (env xdg.Env, dir string) {
 	dir = t.TempDir()
 	path := env.Get("PATH")
 	script := "#!/bin/sh\nD='" + dir + "'\nGIT='" + filepath.Join(filepath.SplitList(path)[0], "git") + "'\n" + body
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Program(t, filepath.Join(dir, "git"), script)
 	return append(env, "PATH="+dir+string(filepath.ListSeparator)+path), dir
 }

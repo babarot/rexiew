@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/run"
 	"github.com/babarot/rexiew/internal/xdg"
 )
@@ -76,9 +77,7 @@ func TestNoNameRunsAnything(t *testing.T) {
 	env := xdg.Env{"PATH=/usr/bin:/bin"}
 	dir := t.TempDir()
 	tell := filepath.Join(dir, "tell")
-	if err := os.WriteFile(tell, []byte("#!/bin/sh\nfor a; do printf '[%s]' \"$a\"; done\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Program(t, tell, "#!/bin/sh\nfor a; do printf '[%s]' \"$a\"; done\n")
 	for _, name := range []string{"+!touch ran", "-c", "a;touch ran", "$(touch ran)", "`touch ran`", "it's", `"; touch ran; "`,
 		"a\ntouch ran\n", `\`, "'$(touch ran)'", "~", "*", "日本 語", "{line}"} {
 		file := "/r/" + name

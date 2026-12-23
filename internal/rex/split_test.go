@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/babarot/rexiew/internal/gittest"
 )
 
 func TestSplitPane(t *testing.T) {
@@ -16,9 +18,7 @@ func TestSplitPane(t *testing.T) {
 	dir := t.TempDir()
 	split := func(script, self string, limit time.Duration) (string, error) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(dir, "rex"), fmt.Appendf(nil, script, dir), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		gittest.Program(t, filepath.Join(dir, "rex"), fmt.Sprintf(script, dir))
 		c, err := New([]string{"PATH=/usr/bin:/bin", "REX_BIN_DIR=" + dir, "REX_SESSION=s1", "REX_BLOCK=" + self}, slog.New(slog.DiscardHandler), nil)
 		if err != nil {
 			t.Fatal(err)

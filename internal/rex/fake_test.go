@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/text"
 )
 
@@ -68,9 +69,7 @@ func newFake(t *testing.T) *fake {
 	t.Helper()
 	dir := t.TempDir()
 	f := &fake{t: t, dir: dir, log: &strings.Builder{}}
-	if err := os.WriteFile(filepath.Join(dir, "rex"), fmt.Appendf(nil, fakeRex, dir), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Program(t, filepath.Join(dir, "rex"), fmt.Sprintf(fakeRex, dir))
 	c, err := New([]string{"PATH=/usr/bin:/bin", "REX_BIN_DIR=" + dir, "REX_BLOCK=self"},
 		slog.New(slog.NewTextHandler(f.log, nil)),
 		func(_ context.Context, dir string) (string, error) {

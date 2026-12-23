@@ -63,9 +63,7 @@ type session struct {
 func newSession(t *testing.T, rexiews int) *session {
 	t.Helper()
 	s := &session{t: t, dir: t.TempDir()}
-	if err := os.WriteFile(filepath.Join(s.dir, "rex"), fmt.Appendf(nil, fakeRex, s.dir), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Program(t, filepath.Join(s.dir, "rex"), fmt.Sprintf(fakeRex, s.dir))
 	// The only programs of PATH are this rex, git and what the system has.
 	git, err := exec.LookPath("git")
 	if err != nil {

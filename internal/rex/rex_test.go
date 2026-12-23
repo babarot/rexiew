@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/text"
 )
 
@@ -18,9 +19,7 @@ func executable(t *testing.T, path string) string {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Program(t, path, "#!/bin/sh\n")
 	return path
 }
 

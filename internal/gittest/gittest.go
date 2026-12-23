@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/babarot/rexiew/internal/run"
@@ -87,6 +88,18 @@ func Write(tb testing.TB, dir, name, content string) {
 		tb.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		tb.Fatal(err)
+	}
+}
+
+// Program writes a program of a test to path. No other process begins
+// meanwhile: it would have the file open until it is a program of its own, and
+// Linux runs none that somebody can write to.
+func Program(tb testing.TB, path, script string) {
+	tb.Helper()
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		tb.Fatal(err)
 	}
 }

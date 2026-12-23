@@ -67,9 +67,7 @@ func newFake(t *testing.T, origin string, programs ...string) *fake {
 		t.Fatal(err)
 	}
 	for _, p := range programs {
-		if err := os.WriteFile(filepath.Join(bin, p), fmt.Appendf(nil, fakeProgram, f.dir), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		gittest.Program(t, filepath.Join(bin, p), fmt.Sprintf(fakeProgram, f.dir))
 	}
 	// The real programs may be in any folder of the PATH, so that has no other
 	// one, and what is needed besides comes by a link.
