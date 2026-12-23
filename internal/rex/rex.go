@@ -1,6 +1,7 @@
 // Package rex talks to the Rex terminal by running its rex command. It lists
 // the coding agents in the session of this pane, tells when that list changes,
-// and pastes a text into the input of one.
+// and pastes a text into the input of one. What Rex does not tell of the
+// programs in a pane it asks ps.
 //
 // Rex and the programs in it are not trusted: what they call themselves is
 // made fit to draw here, a field that is missing or wrong is only something
@@ -54,6 +55,7 @@ type limits struct {
 	restart time.Duration // from the end of rex events to its next start
 	spacing time.Duration // between two asks for one thing that keeps changing
 	roots   time.Duration // between two looks for the working tree of a folder
+	shells  time.Duration // between two looks for what the shells run
 	// After an ask that failed the wait for the same thing starts at minRetry
 	// and doubles up to maxRetry.
 	minRetry, maxRetry time.Duration
@@ -63,7 +65,8 @@ var defaultLimits = limits{
 	call:     10 * time.Second,
 	restart:  2 * time.Second,
 	spacing:  time.Second,
-	roots:    time.Minute, // a run of git for each folder with an agent
+	roots:    time.Minute,      // a run of git for each folder with an agent
+	shells:   10 * time.Second, // no event tells that the program ended
 	minRetry: 2 * time.Second,
 	maxRetry: time.Minute,
 }

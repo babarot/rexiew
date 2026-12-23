@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/babarot/rexiew/internal/text"
 )
@@ -71,6 +72,17 @@ type record struct {
 	EffectiveApp string `json:"effective_app"`
 	// Owner is the process in the foreground when the report came.
 	Owner *process `json:"owner"`
+	// UpdatedAt is when it came, by the clock of the machine of the block.
+	UpdatedAt string `json:"updated_at"`
+}
+
+// isAfter tells whether r came after a program began, which is known to the
+// second. One that began in the second of the report counts, as an agent may
+// report at once and then wait. When it is one that a script started right
+// after the agent ended, it is still no shell that waits for a command.
+func (r *record) isAfter(began time.Time) bool {
+	at, err := time.Parse(time.RFC3339, r.UpdatedAt)
+	return err == nil && !began.IsZero() && !at.Before(began)
 }
 
 // app is the name of the agent that r is from. ok is false when r, which may
@@ -108,21 +120,36 @@ type processes struct {
 // can keep a status after its program ended, and a text would then go to the
 // shell. sure is false when Rex does not tell whose report it was: all that is
 // known then is that something other than a shell is there.
-func (p processes) runs(r *record) (there, sure bool) {
+//
+// When a shell reported, began is when the program began that it runs, as
+// shell.began. For a block on another machine, where that cannot be
+// asked, local is false.
+func (p processes) runs(r *record, local bool, began time.Time) (there, sure bool) {
 	switch {
 	case p.Foreground == nil:
 		return false, false
 	case r.Owner == nil:
 		return !p.Foreground.isShell(), false
+	case !p.shellReports(r):
+		there = r.Owner.is(p.Foreground)
+	case local:
+		there = r.isAfter(began)
+	default:
+		there = p.inShell()
 	}
-	there = r.Owner.is(p.Foreground) && (!p.Foreground.isShell() || p.inShell())
 	return there, there
 }
 
+// shellReports tells whether r is from a shell that has the terminal. It may
+// run a script that started the agent. It may also be the shell of the user,
+// which can seem to report what a program said as it ended.
+func (p processes) shellReports(r *record) bool {
+	return r != nil && r.Owner.is(p.Foreground) && p.Foreground.isShell()
+}
+
 // inShell tells whether the foreground was started from a shell. When it is one
-// itself, it runs a script then, as those that start an agent are. The shell
-// of the pane is started by the terminal or by login, and can seem to report
-// what a program said as it ended.
+// itself, it most likely runs a script then, as those that start an agent are.
+// The shell of the pane is started by the terminal or by login.
 func (p processes) inShell() bool {
 	return slices.ContainsFunc(p.Ancestors, func(q process) bool { return q.isShell() && q.Name != "login" })
 }

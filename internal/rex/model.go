@@ -36,8 +36,11 @@ type model struct {
 	panes  []pane
 	blocks map[string]*block
 	roots  map[string]*root // by folder
-	clock  int              // goes up with every event of a block
-	heard  time.Time        // when the first event came since takeHeard
+	// look is for what the shells run, which is asked for all of them at once,
+	// and again from time to time, since no event tells that a program ended.
+	look  try
+	clock int       // goes up with every event of a block
+	heard time.Time // when the first event came since takeHeard
 }
 
 // block is what is known of one pane. An answer that was asked for before the
@@ -51,7 +54,20 @@ type block struct {
 	hasProcs bool
 	procsAt  int
 
+	// began is when the program began that the shell in the foreground runs,
+	// and tty the terminal of that shell. They are asked for only when that
+	// shell reported.
+	began    time.Time
+	hasBegan bool
+	tty      string
+	looked   bool // an answer was taken once, or it failed
+
 	try try
+}
+
+// asksShell tells whether the system has to be asked what the shell in b runs.
+func (b *block) asksShell(p pane) bool {
+	return p.local && !b.unknown() && b.procs.shellReports(b.record)
 }
 
 type root struct {
@@ -86,6 +102,14 @@ func (t *try) done(err error, rest time.Duration, l limits) {
 	t.due = time.Now().Add(t.wait)
 }
 
+// sooner has the next ask wait no longer than is needed to not ask all the
+// time.
+func (t *try) sooner(l limits) {
+	if soon := time.Now().Add(l.spacing); t.due.After(soon) {
+		t.due = soon
+	}
+}
+
 // newModel is a model that events may or may not come to.
 func newModel(self string, l limits) *model {
 	return &model{self: self, limits: l, stale: true, blocks: map[string]*block{}, roots: map[string]*root{}}
@@ -106,7 +130,7 @@ func (m *model) connect(drop context.CancelCauseFunc) {
 	defer m.mu.Unlock()
 	m.conn++
 	m.down, m.session, m.drop = nil, "", drop
-	m.viewed, m.stale, m.view, m.panes = false, true, try{}, nil
+	m.viewed, m.stale, m.view, m.look, m.panes = false, true, try{}, try{}, nil
 	m.blocks, m.roots = map[string]*block{}, map[string]*root{}
 }
 
@@ -212,17 +236,30 @@ func (m *model) applyBlock(e blockEvent) bool {
 		if p.Child == nil {
 			p.Child = b.procs.Child // the event does not tell it
 		}
-		m.clock++
-		b.procs, b.hasProcs, b.procsAt = p, true, m.clock
+		m.newProcs(b, p)
 	default:
 		return false
 	}
 	// The pane is there after all, so a long wait is not for it.
-	if soon := time.Now().Add(m.limits.spacing); b.try.due.After(soon) {
-		b.try.due = soon
+	b.try.sooner(m.limits)
+	// The shell may be another one of the same name now, or run an agent after
+	// all.
+	if _, agent := b.record.app(); agent && (e.Name == "process_changed" || b.began.IsZero()) {
+		m.look.sooner(m.limits)
 	}
 	m.blocks[e.Block] = b
 	return true
+}
+
+// newProcs takes in what runs in b now. What was asked about its shell before
+// is of what ran there then.
+func (m *model) newProcs(b *block, p processes) {
+	if !p.Foreground.is(b.procs.Foreground) {
+		b.began, b.hasBegan, b.tty = time.Time{}, false, ""
+		m.look.sooner(m.limits)
+	}
+	m.clock++
+	b.procs, b.hasProcs, b.procsAt = p, true, m.clock
 }
 
 // gone takes a block out that is no longer there.
@@ -241,10 +278,12 @@ func (b *block) unknown() bool {
 	return agent && !b.hasProcs
 }
 
-// job is one thing to ask for: the view, a block, or the root of a folder.
+// job is one thing to ask for: the view, a block, what the shells run, or the
+// root of a folder.
 type job struct {
 	conn       int
 	block, dir string // the view when both are empty
+	shells     []shell
 }
 
 // work gives the jobs that are due, which are then taken to be under way, and
@@ -273,6 +312,8 @@ func (m *model) work() (jobs []job, next time.Time, hold bool) {
 			m.stale = false // a change from here on makes it so again
 		}
 	}
+	var shells []shell
+	first := false // one of them was not asked for yet
 	for _, p := range m.panes {
 		b := m.blocks[p.id]
 		if b == nil {
@@ -282,7 +323,18 @@ func (m *model) work() (jobs []job, next time.Time, hold bool) {
 		if b.unknown() {
 			add(&b.try, job{block: p.id})
 		}
+		if b.asksShell(p) {
+			shells = append(shells, shell{block: p.id, pid: b.procs.Foreground.PID, tty: b.tty})
+			first = first || !b.looked
+		}
 	}
+	if first {
+		m.look.due = time.Time{}
+	}
+	if len(shells) > 0 {
+		add(&m.look, job{shells: shells})
+	}
+	hold = hold || first
 	agents := m.agents()
 	for dir := range m.roots {
 		if !slices.ContainsFunc(agents, func(a Agent) bool { return a.Dir == dir }) {
@@ -363,9 +415,51 @@ func (m *model) setRecord(conn int, id string, at int, r *record) {
 func (m *model) setProcs(conn int, id string, at int, p processes) {
 	m.answer(conn, id, func(b *block) {
 		if b.procsAt <= at {
-			b.procs, b.hasProcs = p, true
+			m.newProcs(b, p)
 		}
 	})
+}
+
+// now is the time of m, for an answer that is asked for from here on.
+func (m *model) now() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.clock
+}
+
+// setShells ends the job j, and takes in what the shells run.
+func (m *model) setShells(j job, at int, shells []shell, err error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if j.conn != m.conn {
+		return
+	}
+	// One failure can be of a pane that just closed. After a second one what
+	// was found before is too old to go by.
+	again := err != nil && m.look.err != nil
+	if err != nil {
+		shells = j.shells
+	}
+	old := false
+	for _, s := range shells {
+		b := m.blocks[s.block]
+		if b == nil {
+			continue
+		}
+		switch {
+		case err != nil:
+			b.looked, b.tty = true, ""
+			b.hasBegan = b.hasBegan && !again
+		case b.procsAt > at:
+			old = true // it may be of what was there before
+		default:
+			b.looked, b.began, b.hasBegan, b.tty = true, s.began, true, s.tty
+		}
+	}
+	m.look.done(err, m.limits.shells, m.limits)
+	if old {
+		m.look.sooner(m.limits)
+	}
 }
 
 // asked ends the job for the pane id.
@@ -406,7 +500,10 @@ func (m *model) agents() (agents []Agent) {
 		if !agent {
 			continue
 		}
-		there, sure := b.procs.runs(b.record)
+		if b.asksShell(p) && !b.hasBegan {
+			continue
+		}
+		there, sure := b.procs.runs(b.record, p.local, b.began)
 		if !there {
 			continue
 		}
@@ -431,9 +528,20 @@ func (m *model) failure() error {
 	var first error
 	n := 0
 	for _, p := range m.panes {
-		if b := m.blocks[p.id]; b != nil && b.unknown() && b.try.err != nil {
+		b := m.blocks[p.id]
+		if b == nil {
+			continue
+		}
+		var err error
+		switch {
+		case b.unknown():
+			err = b.try.err
+		case b.asksShell(p) && !b.hasBegan:
+			err = m.look.err
+		}
+		if err != nil {
 			n++
-			first = cmp.Or(first, b.try.err)
+			first = cmp.Or(first, err)
 		}
 	}
 	switch n {

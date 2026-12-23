@@ -26,6 +26,9 @@ import (
 //	fail.<what>            the shell commands to run instead, what being the
 //	                       name of the answer, or paste.<n> or focus
 //
+// Beside it is a ps that writes the file table, which is empty at first, and
+// has the process 7 in the terminal tty7.
+//
 // It writes one line to calls for each run, and what the nth paste was given
 // to paste.<n>. Block IDs are b1, b2 and so on.
 const fakeRex = `#!/bin/sh
@@ -57,6 +60,15 @@ block.method)
 esac
 `
 
+const fakePS = `#!/bin/sh
+D='%s'
+echo "$*" >> "$D/ps.args"
+case "$*" in *tty=) echo tty >> "$D/calls"; echo "tty$2"; exit ;; esac
+echo ps >> "$D/calls"
+[ -e "$D/fail.ps" ] && . "$D/fail.ps"
+exec cat "$D/table"
+`
+
 // fake is a Client with a fake rex.
 type fake struct {
 	*Client
@@ -70,7 +82,8 @@ func newFake(t *testing.T) *fake {
 	dir := t.TempDir()
 	f := &fake{t: t, dir: dir, log: &strings.Builder{}}
 	gittest.Program(t, filepath.Join(dir, "rex"), fmt.Sprintf(fakeRex, dir))
-	c, err := New([]string{"PATH=/usr/bin:/bin", "REX_BIN_DIR=" + dir, "REX_BLOCK=self"},
+	gittest.Program(t, filepath.Join(dir, "ps"), fmt.Sprintf(fakePS, dir))
+	c, err := New([]string{"PATH=" + dir + ":/usr/bin:/bin", "REX_BIN_DIR=" + dir, "REX_BLOCK=self"},
 		slog.New(slog.NewTextHandler(f.log, nil)),
 		func(_ context.Context, dir string) (string, error) {
 			if root, _, ok := strings.Cut(dir, "/sub"); ok {
@@ -92,6 +105,7 @@ func newFake(t *testing.T) *fake {
 	c.limits.minRetry, c.limits.maxRetry = 20*time.Millisecond, 100*time.Millisecond
 	f.Client = c
 	f.view(tab("w1", "t", "b1:x"))
+	f.write("table", "")
 	return f
 }
 

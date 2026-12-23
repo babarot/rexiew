@@ -20,7 +20,8 @@ const parallel = 8
 // others, so one of it is not to be chosen for being the only one.
 func (c *Client) Agents(ctx context.Context) ([]Agent, error) {
 	limits := c.limits
-	limits.minRetry, limits.maxRetry, limits.roots = time.Hour, time.Hour, time.Hour // all is asked for once
+	limits.minRetry, limits.maxRetry = time.Hour, time.Hour // all is asked for once
+	limits.roots, limits.shells = time.Hour, time.Hour
 	m := newModel(c.self, limits)
 	for {
 		// The view, then the panes that are in it, then their folders.
@@ -49,6 +50,10 @@ func (c *Client) Agents(ctx context.Context) ([]Agent, error) {
 // do does a job of m.
 func (c *Client) do(ctx context.Context, m *model, j job) {
 	switch {
+	case j.shells != nil:
+		at := m.now()
+		shells, err := c.look(ctx, j.shells)
+		m.setShells(j, at, shells, err)
 	case j.block != "":
 		m.asked(j.conn, j.block, c.ask(ctx, m, j))
 	case j.dir != "":

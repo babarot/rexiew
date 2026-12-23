@@ -285,9 +285,8 @@ func TestPasteToScript(t *testing.T) {
 	t.Parallel()
 	f := newFake(t)
 	f.view(tab("w1", "t", "b1:x"))
-	f.agent("b1", "pi", "idle", "/shop")
+	f.wrapped("b1", "pi", "sh")
 	f.write("process.b1", `{"foreground":{"pid":7,"name":"sh","cwd":"/shop"},"ancestors":[{"pid":6,"name":"-zsh"},{"pid":5,"name":"login"}]}`)
-	f.write("program_status.b1", `{"records":[{"state":"idle","app":"pi","owner":{"pid":7,"name":"sh"}}]}`)
 	agents, err := f.Agents(t.Context())
 	if err != nil || len(agents) != 1 || agents[0].Dir != "/shop" {
 		t.Fatalf("the agents are %v, %v", agents, err)

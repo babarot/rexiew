@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/babarot/rexiew/internal/run"
@@ -117,13 +118,24 @@ func (c *Client) ready(ctx context.Context, a Agent) (*process, error) {
 	}
 	// Rex keeps a pane that was closed for about a minute, to undo that, and
 	// its program goes on where no one sees it.
-	if !slices.ContainsFunc(v.panes(c.self), func(p pane) bool { return p.id == a.Block }) {
+	panes := v.panes(c.self)
+	i := slices.IndexFunc(panes, func(p pane) bool { return p.id == a.Block })
+	if i < 0 {
 		return nil, ErrClosed
 	}
 	if app, ok := r.app(); !ok || app != a.App {
 		return nil, ErrClosed
 	}
-	if there, _ := p.runs(r); !there {
+	var began time.Time
+	if panes[i].local && p.shellReports(r) {
+		// Last, as the shell can take the place of its program at any time.
+		s, err := c.look(ctx, []shell{{pid: p.Foreground.PID}})
+		if err != nil {
+			return nil, err
+		}
+		began = s[0].began
+	}
+	if there, _ := p.runs(r, panes[i].local, began); !there {
 		return nil, ErrClosed
 	}
 	switch {
