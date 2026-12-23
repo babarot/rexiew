@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/babarot/rexiew/internal/gittest"
+	"github.com/babarot/rexiew/internal/run"
 	"github.com/babarot/rexiew/internal/xdg"
 )
 
@@ -70,13 +71,19 @@ func newFake(t *testing.T, origin string, programs ...string) *fake {
 			t.Fatal(err)
 		}
 	}
-	// The real programs may be beside git, so git comes by a link.
+	// The real programs may be in any folder of the PATH, so that has no other
+	// one, and what is needed besides comes by a link.
 	env := gittest.Env(t)
-	git, _, _ := strings.Cut(env.Get("PATH"), ":")
-	if err := os.Symlink(filepath.Join(git, "git"), filepath.Join(bin, "git")); err != nil {
-		t.Fatal(err)
+	for _, p := range []string{"git", "cat", "env", "head", "sleep", "touch", "tr", "yes"} {
+		path, err := run.LookPath(env, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(path, filepath.Join(bin, p)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	env = append(env, "PATH="+bin+":/usr/bin:/bin")
+	env = append(env, "PATH="+bin)
 	gittest.Init(t, f.repo)
 	f.git("commit", "-q", "--allow-empty", "-m", "one")
 	// Written by hand, as each run of git takes its time.
