@@ -1,0 +1,59 @@
+1-3 code "---\nname: blocks\n---" in "yaml"
+  \|  ---|                    mark code
+  \|  name: blocks|           mark code
+  \|  ---|                    mark code
+
+4-5
+  \| Setext |                 title+bold
+
+7-7
+  \|## Second level with a|   heading+bold span+bold heading+bold
+   |long text that goes over| heading+bold
+   |the row in the narrow|    heading+bold
+   |view|                     heading+bold
+
+8-8
+  \|### Third|                heading+bold
+
+9-9
+  \|Right below.|             plain
+
+11-15
+  \|│ A quote with bold text| mark quote quote+bold quote
+   |│ over two lines.|        mark quote
+  \|│   |                     mark
+  \|│ • an item in it|        mark quote
+  \|│   │ and a quote in|     mark quote
+   |│   │ that|               mark quote
+
+17-17
+  \|────────────────────────| mark
+
+19-23 code "func main() {\n\tprintln(\"a line that is long enough to be cut in the narrow view\")\n}" in "go"
+  \|  func main() {|          mark code
+  \|      println("a line th| mark code
+  -|  at is long enough to b| mark code
+  -|  e cut in the narrow vi| mark code
+  -|  ew")|                   mark code
+  \|  }|                      mark code
+
+25-27 code "indented\n\n  code" in ""
+  \|  indented|               mark code
+  \|  |                       mark
+  \|    code|                 mark code
+
+29-35 code "  kept   as\n  it is" in ""
+  \|## HTML heading|          heading+bold heading+bold+italic
+  \|A paragraph.|             plain
+  \|Second line. image Logo|  plain faint link
+   |(logo.png)|               url
+  \|• one|                    mark plain
+  \|• two|                    mark plain
+  \|    kept   as|            mark code
+  \|    it is|                mark code
+
+37-37
+
+39-39
+  \|a │ b|                    plain mark plain
+  \|1 │ 2|                    plain mark plain

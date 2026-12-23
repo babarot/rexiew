@@ -1,0 +1,15 @@
+1-2
+  \|Fixes the total.|                                             plain
+  \|It was wrong.|                                                plain
+
+4-5
+  \|▸ Logs of test|                                               summary+bold span+bold
+
+7-9 code "FAIL" in ""
+
+11-11
+
+13-13
+
+15-15
+  \|[x] tests|                                                    mark plain

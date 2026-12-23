@@ -1,0 +1,41 @@
+1-5
+  \|Name │ Right │ Center │|  plain+bold mark plain+bold mark plain+bold mark
+   |Text|                     plain+bold
+  \|────────────────────────| mark
+  \|a|b │ 1 │ x │ plain|      span mark plain mark plain mark plain
+  \|bold │ 22222 │ yyy │ a|   plain+bold mark plain mark plain mark plain
+   |link (/to)|               link plain url
+  \|日本語 │ 3 │  │|          plain mark plain mark
+
+7-9
+  \|Column │ Anothe │ A|      plain+bold mark plain+bold mark plain+bold
+  \|       │ r      │ third|  mark plain+bold mark plain+bold
+  \|       │ column │ one|    mark plain+bold mark plain+bold
+  \|       │        │ with a| mark plain+bold
+  \|       │        │ long|   mark plain+bold
+  \|       │        │ name|   mark plain+bold
+  \|───────┼────────┼───────| mark
+  \|short  │ some   │ and|    plain mark plain mark plain
+  \|       │ words  │ some|   mark plain mark plain
+  \|       │ that   │ more|   mark plain mark plain
+  \|       │ need   │ of|     mark plain mark plain
+  \|       │ more   │ them|   mark plain mark plain
+  \|       │ room   │ here|   mark plain mark plain
+  \|       │ than   │ |       mark plain mark
+  \|       │ there  │ |       mark plain mark
+  \|       │ is     │ |       mark plain mark
+
+11-13
+  \|a │ b │ c │ d │ e │ f │|  plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold mark
+   |g │ h │ i │ j|            plain+bold mark plain+bold mark plain+bold mark plain+bold
+  \|────────────────────────| mark
+  \|1 │ 2 │ 3 │ 4 │ 5 │ 6 │|  plain mark plain mark plain mark plain mark plain mark plain mark
+   |7 │ 8 │ 9 │ 10|           plain mark plain mark plain mark plain
+
+15-15
+  \|Text before|              plain
+
+16-18
+  \|a │ b|                    plain+bold mark plain+bold
+  \|──┼──|                    mark
+  \|1 │ 2|                    plain mark plain

@@ -1,0 +1,41 @@
+1-1
+  \|• one|                                                        mark plain
+2-5
+  \|• two goes on for long enough to be broken into rows in the|  mark plain
+   |  narrow view and in another line|                            mark plain
+  \|  |                                                           mark
+  \|  a second paragraph|                                         mark plain
+6-6
+  \|  • nested|                                                   mark plain
+7-11 code "code in it" in ""
+  \|  • nested again|                                             mark plain
+  \|    |                                                         mark
+  \|      code in it|                                             mark code
+
+13-13
+  \|  the tail of two|                                            mark plain
+14-14
+  \|[ ] a task|                                                   mark plain
+15-15
+  \|[x] a task that is done|                                      mark plain
+
+17-17
+  \|7. seven|                                                     mark plain
+18-18
+  \|8. eight|                                                     mark plain
+
+19-19
+  \|10) other marks|                                              mark plain
+
+21-21
+  \|• |                                                           mark
+22-22
+  \|• • twice|                                                    mark plain
+23-23
+  \|•  heading |                                                  mark title+bold
+
+25-25
+  \|• loose|                                                      mark plain
+
+27-27
+  \|• items|                                                      mark plain

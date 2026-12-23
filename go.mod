@@ -11,6 +11,7 @@ require (
 	github.com/charmbracelet/x/term v0.2.2
 	github.com/creack/pty v1.1.24
 	github.com/pelletier/go-toml/v2 v2.4.3
+	github.com/yuin/goldmark/v2 v2.2.1
 	github.com/yuin/gopher-lua v1.1.2
 	znkr.io/diff v1.1.4
 )

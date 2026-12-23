@@ -1,0 +1,26 @@
+1-5
+  \|Name   │ Right │ Center │ Text|                               plain+bold mark plain+bold mark plain+bold mark plain+bold
+  \|───────┼───────┼────────┼─────────────|                       mark
+  \|a|b    │     1 │   x    │ plain|                              span mark plain mark plain mark plain
+  \|bold   │ 22222 │  yyy   │ a link (/to)|                       plain+bold mark plain mark plain mark plain link plain url
+  \|日本語 │     3 │        │ |                                   plain mark plain mark
+
+7-9
+  \|Column │ Another column           │ A third one with a long|  plain+bold mark plain+bold mark plain+bold
+  \|       │                          │ name|                     mark plain+bold
+  \|───────┼──────────────────────────┼─────────────────────────| mark
+  \|short  │ some words that need     │ and some more of them|    plain mark plain mark plain
+  \|       │ more room than there is  │ here|                     mark plain mark plain
+
+11-13
+  \|a │ b │ c │ d │ e │ f │ g │ h │ i │ j|                        plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold mark plain+bold
+  \|──┼───┼───┼───┼───┼───┼───┼───┼───┼───|                       mark
+  \|1 │ 2 │ 3 │ 4 │ 5 │ 6 │ 7 │ 8 │ 9 │ 10|                       plain mark plain mark plain mark plain mark plain mark plain mark plain mark plain mark plain mark plain
+
+15-15
+  \|Text before|                                                  plain
+
+16-18
+  \|a │ b|                                                        plain+bold mark plain+bold
+  \|──┼──|                                                        mark
+  \|1 │ 2|                                                        plain mark plain

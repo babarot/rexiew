@@ -1,0 +1,37 @@
+1-1
+  \| The title with code |    title+bold title+bold+italic title+bold span+bold title+bold
+
+3-4
+  \|Text in italics, bold,|   plain plain+italic plain plain+bold plain
+   |both, ~~gone~~ and code|  plain+bold+italic plain faint plain faint plain span
+   |span, & an *escape*. The| span plain
+   |same paragraph goes on|   plain
+   |in the next line, which|  plain
+   |is quite a long one.|     plain
+
+6-7
+  \|A link|                   plain link
+   |(https://example.com/a),| url plain
+   |a reference|              plain link
+   |(https://ref.example),|   url plain
+   |https://auto.example,|    link plain
+   |www.example.com,|         link plain
+   |me@example.com and image| link plain faint
+   |an image (img.png). A|    link plain url plain
+   |note[^1], [^none].|       plain link plain
+
+9-10
+
+12-14
+  \|Ends with two spaces|     plain
+  \|or a backslash|           plain
+  \|or a tag|                 plain
+  \|and HTML x goes|          plain plain+bold plain span plain link
+   |(https://html.example).|  url plain
+
+16-19
+  \|[^1]: What the note|      link plain
+   |  says, in two|           mark plain
+   |  lines.|                 mark plain
+  \|  |                       mark
+  \|  And two paragraphs.|    mark plain
