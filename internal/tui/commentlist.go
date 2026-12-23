@@ -417,13 +417,36 @@ func (p *commentsPopup) row(i int) draw.Line {
 // elsewhere is where a comment is to be seen when it is not in what is on the
 // screen, and empty when it is there.
 func (m *model) elsewhere(i comment.Item) text.Line {
-	if i.ShownIn(m.view) && m.has(i.Place.Path) {
+	if i.ShownIn(m.seen()) && (m.has(i.Place.Path) || m.inClosed(i.Place.Path)) {
 		return text.Line{}
 	}
-	if i.Place.Gone || i.Code.View == m.view {
-		return text.Const("not among the changes")
+	if v, ok := m.homeOf(i); ok {
+		return text.Concat(text.Const("in "), m.viewWords(v))
 	}
-	return text.Concat(text.Const("in "), viewName(i.Code.View))
+	return text.Const("not among the changes")
+}
+
+// homeOf is where a comment that is not in what is on the screen is to be seen:
+// where it was written, or else in the Files tab, which has every line there is
+// now. ok is false when it is nowhere.
+func (m *model) homeOf(i comment.Item) (v comment.View, ok bool) {
+	v = i.Code.View
+	files := v.Scope == comment.Files
+	switch {
+	case i.Place.Gone || files && m.tab == filesTab:
+		return comment.View{}, false
+	case files || m.tab == changesTab && v == m.view:
+		return comment.View{Scope: comment.Files}, i.Code.Now()
+	}
+	return v, scopeOf(v) != nil
+}
+
+// viewWords is viewName, but for a turn before the last one.
+func (m *model) viewWords(v comment.View) text.Line {
+	if v.Scope == comment.LastTurn && v != m.lastTurn() {
+		return text.Const("an earlier turn")
+	}
+	return viewName(v)
 }
 
 // goTo puts the cursor on a comment, in whichever file it is, and opens it to
@@ -438,14 +461,14 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 		return m.placing()
 	}
 	if m.elsewhere(i) != (text.Line{}) {
-		v := i.Code.View
-		if i.Place.Gone || v == m.view || scopeOf(v) == nil {
+		v, ok := m.homeOf(i)
+		if !ok {
 			return m.notHere(i)
 		}
-		m.over, m.inList = nil, false
-		cmd := m.lookFor(v)
-		m.target, m.heading = target{id, i.Place.Path, edit}, true
-		return cmd
+		return m.headFor(v, target{id, i.Place.Path, edit})
+	}
+	if m.inClosed(i.Place.Path) {
+		return m.openTo(target{id, i.Place.Path, edit})
 	}
 	m.list.ShowFile(i.Place.Path)
 	m.over, m.inList = nil, false
@@ -456,14 +479,32 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 	return m.arrive()
 }
 
+// headFor goes to another tab or view for a comment. landed goes on from there.
+func (m *model) headFor(v comment.View, t target) tea.Cmd {
+	m.over, m.inList = nil, false
+	var cmds []tea.Cmd
+	if v.Scope == comment.Files {
+		cmds = append(cmds, m.switchTab(filesTab, spot{}))
+	} else {
+		if m.tab == filesTab {
+			cmds = append(cmds, m.switchTab(changesTab, spot{}))
+		}
+		cmds = append(cmds, m.lookFor(v))
+	}
+	m.target, m.heading = t, true
+	return tea.Batch(cmds...)
+}
+
 func (m *model) notHere(i comment.Item) tea.Cmd {
 	return m.say(text.Concat(text.Name(i.Place.Path), text.Const(" is not among the changes: its lines cannot be shown")))
 }
 
-// landed goes on to the comment that another scope was opened for, now that its
-// changes are here. Where the comment is can be known better by now.
+// landed goes on to the comment that another scope or tab was opened for, once
+// what it shows is here. Where the comment is can be known better by now. Update
+// calls it after every message.
 func (m *model) landed() tea.Cmd {
-	if !m.heading {
+	if !m.heading || m.loading() || m.tab == filesTab && m.all.opening ||
+		m.tab == changesTab && (m.running || m.pending != nil || m.unplaced && m.state != nil) {
 		return nil
 	}
 	t := m.target
@@ -473,9 +514,13 @@ func (m *model) landed() tea.Cmd {
 	case !ok || m.over != nil: // something else was opened meanwhile
 		return nil
 	case m.elsewhere(i) != (text.Line{}):
+		// Its lines can be as they were before, and be no change any more.
+		if m.tab == changesTab && i.Code.Now() && !i.Place.Gone {
+			return m.headFor(comment.View{Scope: comment.Files}, t)
+		}
 		return m.notHere(i)
 	}
-	return tea.Batch(m.goTo(t.id, t.edit), m.say(text.Concat(text.Const("went to "), viewName(m.view))))
+	return tea.Batch(m.goTo(t.id, t.edit), m.say(text.Concat(text.Const("went to "), m.viewWords(m.seen()))))
 }
 
 // arrive goes to the comment that was asked for, once its file is there.

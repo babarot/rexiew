@@ -22,7 +22,7 @@ import (
 const fakeRex = `#!/bin/sh
 D='%s'
 if [ "$1" = events ]; then
-	n=1; while [ -e "$D/started.$n" ]; do n=$((n+1)); done; : > "$D/started.$n"
+	n=1; while [ -e "$D/started.$n" ]; do n=$((n+1)); done; echo yes > "$D/started.$n"
 	[ -p "$D/events.$n" ] || { echo "Error: no server" >&2; exit 4; }
 	exec cat "$D/events.$n"
 fi

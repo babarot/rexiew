@@ -307,6 +307,9 @@ func (p *Pane) newSide(row, n int, cursor, inRange bool) side {
 	if p.settings.Signs {
 		mark = sign
 	}
+	if p.content.Whole {
+		mark = text.Line{}
+	}
 	s.line = line
 	s.gutter = p.pen.Line(
 		draw.Run{Text: text.Concat(p.numbers(r, n), mark, text.Const(" ")), Style: draw.Style{Ink: ink, Ground: line.Ground}})
@@ -328,7 +331,7 @@ func (p *Pane) numbers(r diff.Row, side int) text.Line {
 	if one == 0 || p.split && side == 0 {
 		one = r.Old
 	}
-	if p.split || p.narrow {
+	if p.split || p.narrow || p.content.Whole {
 		return number(one)
 	}
 	return text.Concat(number(r.Old), number(r.New))

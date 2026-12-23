@@ -183,7 +183,8 @@ func TestPressElsewhere(t *testing.T) {
 		"the list's title":  {func(w *world) { w.clickOn("Changes (") }, true, "comment saved"},
 		"the pane's title":  {func(w *world) { w.clickOn("cart/cart.go  +") }, true, "comment saved"},
 		"the empty header":  {func(w *world) { w.click(120, 0) }, true, "comment saved"},
-		"a tab":             {func(w *world) { w.clickOn("Files") }, true, "not in this version yet"},
+		"a tab":             {func(w *world) { w.clickOn("Files") }, true, "Files (4)"},
+		"a tab to come":     {func(w *world) { w.clickOn("PR") }, true, "not in this version yet"},
 		"the text":          {func(w *world) { w.clickOn("written") }, false, "written"},
 		"the bottom row":    {func(w *world) { w.click(150, 39) }, false, "enter save"},
 		"the border":        {func(w *world) { w.clickOn("⋮") }, false, "enter save"},
@@ -497,7 +498,7 @@ func TestCommentList(t *testing.T) {
 }
 
 // TestCommentNotShown tells of a comment whose file did not stay among the
-// changes, which can still be deleted.
+// changes: it is in the Files tab, and can still be deleted.
 func TestCommentNotShown(t *testing.T) {
 	t.Parallel()
 	in(t, 170, 40, nil, func(w *world) {
@@ -507,10 +508,10 @@ func TestCommentNotShown(t *testing.T) {
 		w.tree.files["cart/cart.go"] = oldCart
 		w.files(files[0])
 		w.keys("C")
-		w.want("not among the changes", "29")
+		w.want("in Files", "29")
 		w.keys("enter")
-		w.want("cannot be shown", "Comments (1)")
-		w.keys("esc", "C", "d", "d")
+		w.want("Files (", "went to Files", "note 1")
+		w.keys("1", "C", "d", "d")
 		w.wantKept()
 	})
 }
@@ -1000,10 +1001,11 @@ func TestNotPlacedYet(t *testing.T) {
 }
 
 // TestNoChangesRead goes to a comment when the changes cannot be read: it is
-// not to be told to wait for what does not come.
+// not to be told to wait for what does not come, and is shown in the file.
 func TestNoChangesRead(t *testing.T) {
 	t.Parallel()
 	in(t, 170, 40, nil, func(w *world) {
+		w.whole(shop()...)
 		w.read.answers <- changes.Update{Err: errors.New("git: no luck")}
 		w.settle()
 		w.other(shop()[1], 0, "hidden")
@@ -1012,8 +1014,9 @@ func TestNoChangesRead(t *testing.T) {
 			t.Fatal(err)
 		}
 		w.m.takeComments(r)
-		w.m.goTo(w.m.set.List(nil)[0].ID, false)
-		w.want("is not among the changes")
+		w.run(w.m.goTo(w.m.set.List(nil)[0].ID, false))
+		w.settle()
+		w.want("went to Files", "hidden")
 	})
 }
 

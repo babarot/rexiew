@@ -94,11 +94,11 @@ func asWritten(n int) text.Line {
 		text.Const(" are as they were written: their scopes could not be read")))
 }
 
-// looking follows the comments that the changes on the screen do not tell of:
-// those on lines deleted in another scope and, while commits are shown, all that
-// are about the files as they are now. They are in the list of comments, which
-// is to say when one is stale. It costs one more read, beside the screen, and
-// none when there are no such comments.
+// looking follows the comments that what is on the screen does not tell of:
+// those on lines deleted in another scope, while commits are shown all that are
+// about the files as they are now, and in the Files tab those in other files.
+// They are in the list of comments, which is to say when one is stale. It costs
+// one more read, beside the screen, and none when there are no such comments.
 type looking struct {
 	// due tells that they are to be looked for, and on that it goes on.
 	due, on bool
@@ -107,9 +107,11 @@ type looking struct {
 }
 
 type lookedMsg struct {
-	view   comment.View // the one on the screen when it began
-	places comment.Places
-	unseen map[string]bool
+	view     comment.View // the one on the screen when it began
+	revision int
+	items    []comment.Item
+	places   comment.Places
+	unseen   map[string]bool
 }
 
 // lookElsewhere begins that when it is due. Update calls it after every message.
@@ -120,8 +122,8 @@ func (m *model) lookElsewhere() tea.Cmd {
 		return nil
 	}
 	m.looking.due = false
-	view := m.view
-	items := comment.Untold(m.set.List(nil), comment.Now{View: view})
+	view, revision := m.seen(), m.revision
+	items := m.untold()
 	if len(items) == 0 {
 		m.looking.unseen = nil
 		return nil
@@ -137,7 +139,7 @@ func (m *model) lookElsewhere() tea.Cmd {
 		for _, err := range errs {
 			m.log.Debug("cannot look for the comments of another scope", logging.KeyError, err)
 		}
-		out := lookedMsg{view: view, unseen: map[string]bool{}}
+		out := lookedMsg{view: view, revision: revision, items: items, unseen: map[string]bool{}}
 		for _, i := range comment.Untold(items, nows...) {
 			out.unseen[i.ID] = true
 		}
@@ -149,13 +151,54 @@ func (m *model) lookElsewhere() tea.Cmd {
 	})
 }
 
-func (m *model) onLooked(msg lookedMsg) {
+// untold are the comments that what is on the screen does not tell of.
+func (m *model) untold() []comment.Item {
+	switch {
+	case m.tab == filesTab:
+		return slices.DeleteFunc(comment.Untold(m.set.List(nil)), m.toldHere)
+	case m.state == nil:
+		return comment.Untold(m.set.List(nil))
+	}
+	return comment.Untold(m.set.List(nil), comment.Now{View: m.view})
+}
+
+// toldHere reports whether a comment is followed along with the file on the screen
+// of the Files tab.
+func (m *model) toldHere(i comment.Item) bool {
+	return i.Code.Now() && i.Place.Path == m.all.followed && i.Place.Path == m.chosen.Path
+}
+
+func (m *model) onLooked(msg lookedMsg) tea.Cmd {
 	m.looking.on = false
-	if msg.view != m.view || m.running {
+	if msg.view != m.seen() || m.running {
 		m.looking.due = true
-		return
+		return nil
 	}
 	m.looking.unseen = msg.unseen
-	m.set.Move(msg.places) // the others are not among them, which is no news
+	if msg.revision != m.revision && len(m.lost) > 0 {
+		m.looking.due = true
+	}
+	files := m.tab == filesTab
+	for _, i := range msg.items {
+		// The lines on the screen are of another read, which has the last word.
+		if now, ok := m.set.Get(i.ID); files && ok && m.toldHere(now) {
+			msg.places.Drop(i.ID)
+		}
+	}
+	moved := m.set.Move(msg.places) // the others are not among them, which is no news
+	if files {
+		m.strayed = m.strayed || len(moved.Files) > 0
+	}
+	for _, i := range msg.items {
+		now, ok := m.set.Get(i.ID)
+		switch {
+		case !ok || msg.revision != m.revision:
+		case files && m.toldHere(now) && !m.toldHere(i): // it came to the file on the screen
+			m.lost[i.ID], m.all.due = true, true
+		default:
+			delete(m.lost, i.ID)
+		}
+	}
 	m.showComments()
+	return m.tellBack()
 }

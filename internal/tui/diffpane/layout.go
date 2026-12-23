@@ -108,7 +108,7 @@ func (p *Pane) build() {
 		p.finish()
 		return
 	}
-	p.split = p.settings.View == config.ViewSplit && !p.narrow && room >= MinSplitWidth
+	p.split = p.settings.View == config.ViewSplit && !p.narrow && !p.content.Whole && room >= MinSplitWidth
 	switch {
 	case p.split:
 		half := (room - 3) / 2
@@ -186,6 +186,8 @@ func (p *Pane) gutter() int {
 	switch {
 	case p.split: // number, space, sign, space
 		return p.digits + 3
+	case p.content.Whole: // cursor, range, number, two spaces
+		return p.digits + 4
 	case p.narrow: // cursor, range, number, space, sign, space
 		return p.digits + 5
 	}

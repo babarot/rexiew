@@ -23,16 +23,18 @@ func (m *model) label(t text.Line, ink color.Color, bold bool, a keymap.Action) 
 // header is the first row: the tabs, and what of the work is looked at.
 func (m *model) header() (draw.Line, draw.Places) {
 	ink := m.theme.Plain
-	labels := []draw.Label{
-		m.label(text.Const(" "), nil, false, ""),
-		m.label(text.Const("1"), ink.Text, true, keymap.TabChanges),
-		m.label(text.Const(" Changes  "), ink.Text, true, keymap.TabChanges),
-		m.label(text.Const("2"), ink.Text, true, keymap.TabAllFiles),
-		m.label(text.Const(" Files  "), ink.Faint, false, keymap.TabAllFiles),
-		m.label(text.Const("3"), ink.Text, true, keymap.TabPR),
-		m.label(text.Const(" PR  "), ink.Faint, false, keymap.TabPR),
-		m.label(text.Const("│"), ink.Faint, false, ""),
+	labels := []draw.Label{m.label(text.Const(" "), nil, false, "")}
+	name := func(n, words text.Line, on bool, a keymap.Action) {
+		in := ink.Faint
+		if on {
+			in = ink.Text
+		}
+		labels = append(labels, m.label(n, ink.Text, true, a), m.label(words, in, on, a))
 	}
+	name(text.Const("1"), text.Const(" Changes  "), m.tab == changesTab, keymap.TabChanges)
+	name(text.Const("2"), text.Const(" Files  "), m.tab == filesTab, keymap.TabAllFiles)
+	name(text.Const("3"), text.Const(" PR  "), false, keymap.TabPR)
+	labels = append(labels, m.label(text.Const("│"), ink.Faint, false, ""))
 	at := 0
 	for i, s := range []comment.Scope{comment.Uncommitted, comment.Branch, comment.LastTurn, comment.Commits} {
 		if i > 0 {
@@ -96,12 +98,18 @@ const leastSubject = 10
 // narrowHeader is two rows: where one is, and the file on the screen.
 func (m *model) narrowHeader(p *picture) {
 	ink := m.theme.Plain
-	name := m.label(text.Const("1 Changes"), m.theme.Selected.Text, true, keymap.TabChanges)
+	word, at3 := text.Const("1 Changes"), text.Const("1/3 ")
+	back, here, on := keymap.TabPR, keymap.TabChanges, keymap.TabAllFiles
+	if m.tab == filesTab {
+		word, at3 = text.Const("2 Files"), text.Const("2/3 ")
+		back, here, on = keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR
+	}
+	name := m.label(word, m.theme.Selected.Text, true, here)
 	name.Ground = m.theme.Selected.Ground
-	tab, tabs := m.pen.Labels(m.label(text.Const("‹ "), ink.Faint, false, keymap.TabPR), name,
-		m.label(text.Const(" ›"), ink.Faint, false, keymap.TabAllFiles))
+	tab, tabs := m.pen.Labels(m.label(text.Const("‹ "), ink.Faint, false, back), name,
+		m.label(text.Const(" ›"), ink.Faint, false, on))
 	at := max((m.width-tab.Width())/2, 0)
-	word := text.Concat(text.Const(" "), scopeName(m.view.Scope))
+	word = text.Concat(text.Const(" "), scopeName(m.view.Scope))
 	labels := []draw.Label{m.label(word, ink.Faint, false, keymap.ScopeNext)}
 	if which, pick := m.comparedShort(); which != (text.Line{}) {
 		dot := text.Const(" · ")
@@ -109,7 +117,7 @@ func (m *model) narrowHeader(p *picture) {
 		labels = append(labels, m.label(text.Concat(dot, which), ink.Heading, false, pick))
 	}
 	scope, scopes := m.pen.Labels(labels...)
-	count, _ := m.pen.Labels(m.label(text.Const("1/3 "), ink.Faint, false, ""))
+	count, _ := m.pen.Labels(m.label(at3, ink.Faint, false, ""))
 	left := draw.Join(m.pen.Fit(scope, at, ink.Ground), tab)
 	p.row(m.ends(left, count), append(scopes, tabs.Move(at, 0)...))
 
@@ -119,11 +127,11 @@ func (m *model) narrowHeader(p *picture) {
 	}
 	f := m.chosen
 	var noted text.Line
-	if n := m.set.Count(m.view)[f.Path]; n > 0 {
+	if n := m.set.Count(m.seen())[f.Path]; n > 0 {
 		noted = text.Concat(text.Const("●"), text.Int(n), text.Const(" "))
 	}
 	counts, _ := m.pen.Labels(m.label(noted, ink.Comment, true, ""))
-	if why(f) == hasLines {
+	if m.tab == changesTab && why(f) == hasLines {
 		changed, _ := m.pen.Labels(
 			m.label(text.Concat(text.Const("+"), text.Int(f.Added)), ink.Added, false, ""),
 			m.label(text.Concat(text.Const(" -"), text.Int(f.Deleted), text.Const(" ")), ink.Deleted, false, ""))

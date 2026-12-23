@@ -12,6 +12,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -23,8 +24,10 @@ import (
 	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/diff"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/highlight"
+	"github.com/babarot/rexiew/internal/lastturn"
 	"github.com/babarot/rexiew/internal/tui/draw"
 )
 
@@ -346,6 +349,7 @@ func (n *notes) Save(ctx context.Context, c comment.Changes) (comment.Result, er
 type tree struct {
 	mu    sync.Mutex
 	files map[string]string
+	skip  func(path, text string) git.Skip // or nil when all are read
 }
 
 func (t *tree) ReadFile(path string) (git.Content, git.Skip, error) {
@@ -354,6 +358,11 @@ func (t *tree) ReadFile(path string) (git.Content, git.Skip, error) {
 	s, ok := t.files[path]
 	if !ok {
 		return git.Content{}, git.NotSkipped, fs.ErrNotExist
+	}
+	if t.skip != nil {
+		if skip := t.skip(path, s); skip != git.NotSkipped {
+			return git.Content{}, skip, nil
+		}
 	}
 	return git.Content{Text: s}, git.NotSkipped, nil
 }
@@ -370,6 +379,8 @@ type world struct {
 	tree  *tree
 	refs  *refs
 	rex   *session
+	disk  *disk
+	turns *told
 	quit  bool
 	// copied is what went to the clipboard.
 	copied []string
@@ -394,16 +405,12 @@ func in(t *testing.T, w, h int, change func(*Options), f func(w *world)) {
 func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	dir := t.TempDir()
 	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100), wake: make(chan struct{}, 1)}, store: &store{},
-		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude)}
+		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude), turns: &told{make(chan lastturn.Update, 100)}}
+	x.turns.updates <- lastturn.Update{Here: lastturn.Somebody}
+	x.disk = newDisk(func() time.Duration { return x.waits() })
 	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Worktree: x.tree, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
-		Files: preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration {
-			if x.rnd != nil {
-				x.read.mu.Lock()
-				defer x.read.mu.Unlock()
-				return time.Duration(x.rnd.IntN(400)) * time.Millisecond
-			}
-			return x.wait
-		}}}
+		Files:    preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration { return x.waits() }},
+		AllFiles: x.disk, Turns: x.turns}
 	if change != nil {
 		change(&o)
 	}
@@ -415,6 +422,16 @@ func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	x.run(m.Init())
 	x.send(tea.WindowSizeMsg{Width: w, Height: h})
 	return x
+}
+
+// waits is how long the next thing takes that is prepared or read.
+func (w *world) waits() time.Duration {
+	if w.rnd == nil {
+		return w.wait
+	}
+	w.read.mu.Lock()
+	defer w.read.mu.Unlock()
+	return time.Duration(w.rnd.IntN(400)) * time.Millisecond
 }
 
 func (w *world) run(cmd tea.Cmd) {
@@ -491,8 +508,14 @@ func (w *world) check() {
 	if m := w.m; m.current() {
 		for _, b := range m.boxes() {
 			i, _ := m.set.Get(b.ID)
-			if got, want := m.lines.Rows[b.From].Text, i.Code.Rows[0].Text; !b.Stale && got != want {
-				w.t.Fatalf("a comment on %q is on %q", want, got)
+			rows := i.Code.Rows
+			// Another view may not have the deleted lines, and in their own they
+			// are elsewhere once lines came in between.
+			if m.seen() != i.Code.View || m.lines.Rows[b.From].New != 0 && !i.Place.New.None() {
+				rows = slices.DeleteFunc(slices.Clone(rows), func(r diff.Row) bool { return r.New == 0 })
+			}
+			if got := m.lines.Rows[b.From].Text; !b.Stale && (len(rows) == 0 || got != rows[0].Text) {
+				w.t.Fatalf("a comment on %+v is on %q", rows, got)
 			}
 		}
 	}
@@ -511,6 +534,7 @@ func (w *world) check() {
 func (w *world) files(files ...changes.File) {
 	w.t.Helper()
 	w.now(files...)
+	w.whole(files...)
 	w.read.answers <- changes.Update{State: &changes.State{Files: files}, Changed: true}
 	w.settle()
 }

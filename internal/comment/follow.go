@@ -136,6 +136,13 @@ func (i Item) names() []string {
 // Places is where the comments went, for Set.Move.
 type Places struct{ byID map[string]place }
 
+// Drop leaves out where these comments went, so that Move does not touch them.
+func (p Places) Drop(ids ...string) {
+	for _, id := range ids {
+		delete(p.byID, id)
+	}
+}
+
 type place struct {
 	code *Code // what was followed
 	Place

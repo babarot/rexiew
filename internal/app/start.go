@@ -98,6 +98,7 @@ func show(ctx context.Context, environ []string, beside string, log *slog.Logger
 		Store:    store,
 		Changes:  changes.NewReader(repo, changes.Uncommitted{}, log),
 		Files:    changes.NewPreparer(highlight.New(), log),
+		AllFiles: changes.NewAll(repo, log),
 		Refs:     repo,
 		Comments: comment.Open(stateDir, repo.Root()),
 		Worktree: repo,
@@ -107,12 +108,12 @@ func show(ctx context.Context, environ []string, beside string, log *slog.Logger
 		Out:      out,
 		Env:      environ,
 	}
-	agents, err := openAgents(ctx, environ, log)
+	agents, err := openAgents(ctx, environ, repo, log)
 	if err != nil {
 		o.NoAgents = err
 	} else {
 		defer agents.Close()
-		o.Agents = agents
+		o.Agents, o.Turns = agents, agents.feed.turns
 	}
 	return tui.Run(ctx, o)
 }

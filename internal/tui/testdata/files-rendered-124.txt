@@ -1,0 +1,40 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
+╭ AGENTS.md  rendered ─────────────────────────────────────────────────────────────────────────╮ ╭ Files (3) ──────────────╮
+│     Shop                                                                                     │ │  AGENTS.md           ●1 │
+│                                                                                              │ │  go.mod                 │
+│    A small shop that runs in the terminal.                                                   │ │  GUIDE.md               │
+│                                                                                              │ │                         │
+│    ## Use                                                                                    │ │                         │
+│                                                                                              │ │                         │
+│▎╭  Start it in the folder of the shop. Then press any key, or q to leave. 日本語の説明もここ │ │                         │
+│ ╰  に書いてあります。                                                                        │ │                         │
+│    ╭─ comment · AGENTS.md:7-8 ──────────────────────────────────────────── edit · delete ─╮  │ │                         │
+│    │ Which key?                                                                           │  │ │                         │
+│    ╰──────────────────────────────────────────────────────────────────────────────────────╯  │ │                         │
+│                                                                                              │ │                         │
+│    • tea                                                                                     │ │                         │
+│    • coffee                                                                                  │ │                         │
+│    • cake                                                                                    │ │                         │
+│                                                                                              │ │                         │
+│      func main() { shop.Open() }                                                             │ │                         │
+│                                                                                              │ │                         │
+│    ## License                                                                                │⋮│                         │
+│                                                                                              │ │                         │
+│    ## Last words                                                                             │ │                         │
+│                                                                                              │ │                         │
+│    Write to us.                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ comment added                                                                                                              

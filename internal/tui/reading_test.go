@@ -17,6 +17,9 @@ import (
 func (w *world) has(s changes.Scope, now func(context.Context) ([]git.File, error)) {
 	w.read.mu.Lock()
 	defer w.read.mu.Unlock()
+	if w.read.of == nil {
+		w.read.of = map[changes.Scope]func(context.Context) ([]git.File, error){}
+	}
 	w.read.of[s] = now
 }
 
@@ -47,7 +50,7 @@ func TestStaleElsewhere(t *testing.T) {
 		scoped(w)
 		w.keys("shift+tab")
 		w.writes("before the branch", says)
-		w.keys("shift+tab")
+		w.clickOn(" uncommitted")
 		w.inScope(changes.Uncommitted{})
 	}
 	t.Run("the changes are read anew", func(t *testing.T) {
@@ -175,6 +178,7 @@ func TestThereAndBack(t *testing.T) {
 	t.Parallel()
 	in(t, 170, 40, nil, func(w *world) {
 		scoped(w)
+		w.take(keyPress("shift+tab"))
 		w.take(keyPress("shift+tab"))
 		w.take(keyPress("shift+tab"))
 		w.settle()

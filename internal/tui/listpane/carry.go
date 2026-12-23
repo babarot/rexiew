@@ -22,6 +22,9 @@ type memory struct {
 func (p *Pane) spot(row int) spot {
 	if at := p.rows[row]; at < 0 {
 		f := p.folders[-1-at]
+		if f.from == f.to {
+			return spot{f.path, File{Path: f.path}}
+		}
 		return spot{f.path, p.files[f.from]}
 	}
 	return spot{file: p.files[p.rows[row]]}
@@ -52,10 +55,12 @@ func (p *Pane) recall(m memory, to finder) {
 }
 
 func (p *Pane) rowOfSpot(s spot, to finder) int {
-	if s.folder != "" && !p.flat {
-		if d := slices.IndexFunc(p.folders, func(f folder) bool { return f.path == s.folder }); d >= 0 {
+	if s.folder != "" {
+		if d, ok := to.byDir[s.folder]; ok && (!p.flat || p.folders[d].ignored) {
 			return p.folderRow[d]
 		}
+	}
+	if s.folder != "" && !p.flat {
 		// It may have been renamed.
 		if d := p.folderOf[to.file(s.file)]; d >= 0 {
 			return p.folderRow[d]
@@ -67,15 +72,19 @@ func (p *Pane) rowOfSpot(s spot, to finder) int {
 // foldRenamed folds a folder that is new in the list when the files of a
 // folded one that is gone went there.
 func (p *Pane) foldRenamed(files []File, folders []folder, to finder) {
-	was, is := map[string]bool{}, map[string]bool{}
+	gone := func(f folder) bool {
+		_, is := to.byDir[f.path]
+		return p.folded[f.path] && !is
+	}
+	if !slices.ContainsFunc(folders, gone) {
+		return
+	}
+	was := make(map[string]bool, len(folders))
 	for _, f := range folders {
 		was[f.path] = true
 	}
-	for _, f := range p.folders {
-		is[f.path] = true
-	}
 	for _, f := range folders {
-		if !p.folded[f.path] || is[f.path] {
+		if !gone(f) {
 			continue
 		}
 		went := false
@@ -96,14 +105,17 @@ func (p *Pane) foldRenamed(files []File, folders []folder, to finder) {
 
 // finder finds what became of the files of the list before.
 type finder struct {
-	keys          []key
-	byPath, byOld map[string]int
+	keys  []key
+	byOld map[string]int // the files that were renamed
+	byDir map[string]int // the folders
 }
 
-func newFinder(files []File, keys []key) finder {
-	to := finder{keys: keys, byPath: make(map[string]int, len(files)), byOld: map[string]int{}}
+func newFinder(files []File, keys []key, folders []folder) finder {
+	to := finder{keys: keys, byOld: map[string]int{}, byDir: make(map[string]int, len(folders))}
+	for i, f := range folders {
+		to.byDir[f.path] = i
+	}
 	for i, f := range files {
-		to.byPath[f.Path] = i
 		if f.OldPath != "" {
 			to.byOld[f.OldPath] = i
 		}
@@ -114,7 +126,7 @@ func newFinder(files []File, keys []key) finder {
 // same is the same file, by its path or after it was renamed: for the first
 // time, once more, or back.
 func (to finder) same(f File) (int, bool) {
-	if i, ok := to.byPath[f.Path]; ok {
+	if i, ok := to.path(f.Path); ok {
 		return i, true
 	}
 	if i, ok := to.byOld[f.Path]; ok {
@@ -126,8 +138,11 @@ func (to finder) same(f File) (int, bool) {
 	if i, ok := to.byOld[f.OldPath]; ok {
 		return i, true
 	}
-	i, ok := to.byPath[f.OldPath]
-	return i, ok
+	return to.path(f.OldPath)
+}
+
+func (to finder) path(path string) (int, bool) {
+	return slices.BinarySearchFunc(to.keys, keyOf(path), key.compare)
 }
 
 // file is the same file, or the one that is where it was: the next, but the

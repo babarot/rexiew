@@ -45,6 +45,9 @@ func (m *model) layout() layout {
 	if l.narrow {
 		l.header, l.keys = 2, len(m.keyRows())
 	}
+	if m.earlierTurn() {
+		l.header++
+	}
 	body := area{0, l.header, m.width, max(m.height-l.header-l.keys, 0)}
 	l.diff = body
 	if !m.hasList() {

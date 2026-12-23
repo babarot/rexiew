@@ -231,6 +231,35 @@ func TestTitle(t *testing.T) {
 	}
 }
 
+// TestPlain lists files that nobody told to have changed.
+func TestPlain(t *testing.T) {
+	p := NewPlain(mocha(t))
+	p.SetSize(40, 10, false)
+	title := func() string { return (draw.Pen{}).Line(p.Title()...).Plain() }
+	if got := title(); got != "Files" {
+		t.Errorf("the title is %q before the files are known", got)
+	}
+	p.Set(Prepare(files("cmd/a.go", "z.go")), 0)
+	p.SetComments(map[string]int{"cmd/a.go": 2, "gone.go": 1})
+	if got := title(); got != "Files (2)" {
+		t.Errorf("the title is %q", got)
+	}
+	got := strings.Join(screen(t, p), "\n")
+	for _, s := range []string{"M ", "+", "-"} {
+		if strings.Contains(got, s) {
+			t.Errorf("%q is in the list of files that did not change:\n%s", s, got)
+		}
+	}
+	inSight(t, p, "comments", "●2")
+	if !p.Has("z.go") || p.Has("cmd") || p.Has("gone.go") {
+		t.Error("the list does not know its files")
+	}
+	p.Set(Prepare(files("a.go")), 1999)
+	if got := title(); got != "Files (1 of 2,000)" {
+		t.Errorf("the title is %q", got)
+	}
+}
+
 // TestOrder has folders before the files at the top, a folder next to those in
 // it, and capital letters among the small ones.
 func TestOrder(t *testing.T) {
@@ -353,5 +382,98 @@ func TestCounts(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// withIgnored has ignored files and folders: one that is closed, one that is
+// open and has another in it, and an open one with nothing in it.
+func withIgnored() *Prepared {
+	fs := files("src/a.go", "README.md", "zoo/z.go")
+	for _, p := range []string{"node_modules/b.js", "src/x.log", "y.log"} {
+		fs = append(fs, File{Path: p, Ignored: true})
+	}
+	return Prepare(fs, Folder{Path: "node_modules/", Open: true}, Folder{Path: "node_modules/own/"}, Folder{Path: "void/", Open: true}, Folder{Path: "build/"})
+}
+
+func TestIgnored(t *testing.T) {
+	t.Parallel()
+	p := NewPlain(mocha(t))
+	p.SetSize(40, 14, false)
+	p.SetFocused(true)
+	p.Set(withIgnored(), 0)
+	want := []string{" ▸ build/", " ▾ node_modules/", "     b.js", " ▸ node_modules/own/", " ▾ src/", "     a.go", "     x.log", " ▾ void/", " ▾ zoo/", "     z.go", "   README.md", "   y.log"}
+	var got []string
+	for _, l := range screen(t, p) {
+		if l = strings.TrimRight(l, " │█"); l != "" {
+			got = append(got, l)
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("the rows are\n%s", strings.Join(got, "\n"))
+	}
+	for i := range got {
+		if strings.Join(strings.Fields(got[i]), " ") != strings.Join(strings.Fields(want[i]), " ") {
+			t.Errorf("row %d is %q, want %q", i, got[i], want[i])
+		}
+	}
+	if s := draw.Line(p.pen.Line(p.Title()...)).Plain(); s != "Files (3)" {
+		t.Errorf("the title is %q", s)
+	}
+	faint := p.theme.Plain.Faint
+	for row, dim := range map[string]bool{"build/": true, "b.js": true, "x.log": true, "src/": false, "z.go": false} {
+		if is := styleOf(t, p, row, row).Ink == faint; is != dim {
+			t.Errorf("%s is dim: %v", row, is)
+		}
+	}
+	asks := func(what string, want Folder) {
+		t.Helper()
+		if got, ok := p.Asked(); got != want || ok != (want != Folder{}) {
+			t.Errorf("%s: asked for %+v, %v", what, got, ok)
+		}
+		if _, again := p.Asked(); again {
+			t.Errorf("%s: asked twice", what)
+		}
+	}
+	p.Down(-20)
+	asks("a move", Folder{})
+	if !p.OnFolder() || p.Fold() {
+		t.Error("a closed folder can be closed")
+	}
+	p.Unfold()
+	asks("right on a closed one", Folder{"build/", true})
+	press(t, p, "node_modules/own/")
+	asks("a press on a closed one", Folder{"node_modules/own/", true})
+	p.ShowFile("node_modules/b.js")
+	p.Fold()
+	asks("left in an open one", Folder{"node_modules/", false})
+	p.Set(Prepare(files("src/a.go", "README.md"), Folder{Path: "node_modules/"}), 0)
+	if p.spot(p.cursor).folder != "node_modules/" {
+		t.Errorf("after it is closed the cursor is on %+v", p.spot(p.cursor))
+	}
+
+	// The popup has no folders but these.
+	p.SetSize(40, 14, true)
+	p.Set(withIgnored(), 0)
+	if p.Rows() != 6+4 {
+		t.Errorf("the popup has %d rows", p.Rows())
+	}
+	if press(t, p, "build/") != Waits {
+		t.Error("one press opens a folder")
+	}
+	inSight(t, p, "one press", "tap again to open")
+	if press(t, p, "build/") != Toggled {
+		t.Error("the second does not")
+	}
+	asks("two presses", Folder{"build/", true})
+
+	// There can be nothing else.
+	p = NewPlain(mocha(t))
+	p.SetSize(40, 14, false)
+	p.Set(Prepare(nil, Folder{Path: "build/"}), 0)
+	p.Down(1)
+	p.Enter()
+	asks("enter with nothing else", Folder{"build/", true})
+	if _, ok := p.Shown(); ok {
+		t.Error("a folder is shown as a file")
 	}
 }

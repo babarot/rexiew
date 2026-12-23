@@ -3,7 +3,7 @@
 Review diffs in a [Rex](https://www.superlogical.com/rex) pane and send your comments to the coding agent beside it.
 
 > [!NOTE]
-> rexiew is being written. For now it shows what is not committed in a repository and follows the changes, keeps the comments you write, and sends them to an agent. The first release will be v0.1.0.
+> rexiew is being written. For now it shows what is not committed in a repository, what a branch, some commits or the last turn of the agent changed, and every file as it is, those that Git ignores too. It follows the changes, keeps the comments you write, and sends them to an agent. The first release will be v0.1.0.
 
 ## Trying it
 

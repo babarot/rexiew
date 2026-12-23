@@ -39,13 +39,15 @@ type model struct {
 	theme         *theme.Theme
 
 	diff *diffpane.Pane
-	list *listpane.Pane
 	// over is the popup that is open, or nil.
 	over popup
 
+	tabs
+	all all
 	review
 	rendering
 	scoping
+	turns turns
 	comments
 	following
 	looking looking
@@ -88,7 +90,9 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		problems: o.Problems,
 		version:  o.Version,
 		position: o.Settings.FileList.Position,
-		review:   review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
+		review:   review{reader: o.Changes, files: o.Files},
+		all:      all{from: o.AllFiles},
+		turns:    turns{from: o.Turns, heard: o.Turns == nil},
 		scoping: scoping{refs: o.Refs, view: comment.View{Scope: comment.Uncommitted}, known: map[comment.View]picked{},
 			kept: map[comment.Scope]map[string]diffpane.Place{}},
 		rendering: rendering{rendered: o.Settings.Start.Markdown == config.MarkdownRendered},
@@ -107,13 +111,14 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 	}
 	m.theme = t
 	m.diff = diffpane.New(t, o.Settings.Diff)
-	m.list = listpane.New(t)
+	m.desk = desk{list: listpane.New(t), places: map[string]diffpane.Place{}}
+	m.away = desk{list: listpane.NewPlain(t), places: map[string]diffpane.Place{}}
 	return m, nil
 }
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
@@ -124,15 +129,20 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.ended {
 		return m, nil
 	}
-	cmd := tea.Batch(m.take(msg), m.bringIn(), m.render(), m.lookElsewhere())
+	cmd := tea.Batch(m.take(msg), m.goOn())
 	// What was taken in can have been what held keys were waiting for.
 	for len(m.held) > 0 && !m.waiting() {
 		key := m.held[0]
 		m.held = m.held[1:]
-		cmd = tea.Batch(cmd, m.pressHeld(key), m.bringIn(), m.render(), m.lookElsewhere())
+		cmd = tea.Batch(cmd, m.pressHeld(key), m.goOn())
 	}
 	m.arrange()
 	return m, cmd
+}
+
+// goOn does what can be done now that a message was taken in.
+func (m *model) goOn() tea.Cmd {
+	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.lookElsewhere())
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
@@ -175,7 +185,7 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	case followedMsg:
 		return m.onFollowed(msg)
 	case lookedMsg:
-		m.onLooked(msg)
+		return m.onLooked(msg)
 	case loadedMsg:
 		return m.onLoaded(msg)
 	case nextCommentsMsg:
@@ -207,6 +217,18 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onAskOver(msg)
 	case dragMsg:
 		return m.onDragOn(msg)
+	case turnMsg:
+		return m.onTurn(msg)
+	case allMsg:
+		m.onAll(msg)
+	case openedMsg:
+		return m.onOpened(msg)
+	case openedToMsg:
+		return m.onOpenedTo(msg)
+	case relistedMsg:
+		m.all.relisted = msg.list
+	case wholeMsg:
+		return m.onWhole(msg)
 	case textMsg:
 		return m.onText(msg)
 	case colorsMsg:
@@ -255,7 +277,9 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 func (m *model) setPen(p draw.Pen) {
 	m.pen = p
 	m.diff.SetPen(p)
-	m.list.SetPen(p)
+	for _, l := range m.lists() {
+		l.SetPen(p)
+	}
 	switch over := m.over.(type) {
 	case *keysPopup:
 		over.help.SetPen(p)

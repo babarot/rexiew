@@ -112,7 +112,7 @@ func (p *Pane) ToShown() {
 func (p *Pane) Fold() bool {
 	p.waiting = ""
 	d := p.folderAt(p.cursor)
-	if d < 0 || p.folded[p.folders[d].path] {
+	if d < 0 || p.isFolded(p.folders[d]) {
 		return false
 	}
 	p.setFolded(d, true)
@@ -124,7 +124,7 @@ func (p *Pane) Fold() bool {
 func (p *Pane) Unfold() bool {
 	p.waiting = ""
 	d := p.folderAt(p.cursor)
-	if d < 0 || !p.folded[p.folders[d].path] {
+	if d < 0 || !p.isFolded(p.folders[d]) {
 		return false
 	}
 	p.setFolded(d, false)
@@ -149,7 +149,7 @@ type Did uint8
 
 const (
 	Nothing  Did = iota
-	Toggled      // a folder is folded now, or no longer
+	Toggled      // a folder is folded now, or no longer, or Asked tells of it
 	Showed       // a file is shown now, or was already
 	Waits        // a file of the popup waits for the second press
 	Scrolled     // the scrollbar moved the rows
@@ -170,7 +170,7 @@ func (p *Pane) Enter() Did {
 func (p *Pane) enter() Did {
 	at := p.rows[p.cursor]
 	if at < 0 {
-		p.setFolded(-1-at, !p.folded[p.folders[-1-at].path])
+		p.setFolded(-1-at, !p.isFolded(p.folders[-1-at]))
 		return Toggled
 	}
 	p.shown = at
@@ -210,7 +210,7 @@ func (p *Pane) Press(h draw.Hit) Did {
 		}
 	case folderTarget:
 		for d, f := range p.folders {
-			if f.path == t.path && !p.flat {
+			if f.path == t.path && (!p.flat || f.ignored) {
 				row = p.folderRow[d]
 			}
 		}
@@ -221,13 +221,20 @@ func (p *Pane) Press(h draw.Hit) Did {
 		return Nothing
 	}
 	p.cursor, p.free = row, false
-	if at := p.rows[row]; p.flat && first != p.files[at].Path {
-		p.waiting = p.files[at].Path
+	if path := p.pathOf(row); p.flat && first != path {
+		p.waiting = path
 		return Waits
 	}
 	did := p.enter()
 	p.scrollTo(p.top)
 	return did
+}
+
+func (p *Pane) pathOf(row int) string {
+	if at := p.rows[row]; at < 0 {
+		return p.folders[-1-at].path
+	}
+	return p.files[p.rows[row]].Path
 }
 
 // StopWaiting forgets the first of two presses, when the second did not come

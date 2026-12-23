@@ -390,6 +390,31 @@ func (p *Pane) openRows(f *fold) {
 	p.build()
 }
 
+// ToLine puts the cursor on a line by its number in the new version, and opens
+// the fold it is in. When the file ends before it, it is the last line.
+func (p *Pane) ToLine(n int) {
+	if !p.hasLines() || !p.ready() {
+		return
+	}
+	row := -1
+	for i, r := range p.content.Diff.Rows {
+		if r.New != 0 && (row < 0 || r.New <= n) {
+			row = i
+		}
+	}
+	if row < 0 {
+		return
+	}
+	if p.hidden(row) != nil {
+		p.open(row)
+	}
+	p.cursor, p.within, p.on = row, 0, ""
+	if i := p.at(); p.blocks != nil && p.heightOf(i) > p.height { // the line can be far down in it
+		p.within = p.heightAt(row) - p.tops[i]
+	}
+	p.follow(p.settings.ScrollOff)
+}
+
 // CloseFold folds the lines around the cursor again, with the cursor on the
 // fold. It has Held them when a comment is on any of them, since a comment is
 // always in sight, and Nothing when they had not been opened. Lines being

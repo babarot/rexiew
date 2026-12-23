@@ -186,6 +186,7 @@ func (m *model) endDraft() {
 	m.draft = comment.Draft{}
 	m.asking = noQuestion
 	m.revision++
+	m.strayed = true
 	m.countComments()
 	m.diff.Done(m.boxes())
 }

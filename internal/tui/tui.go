@@ -102,6 +102,11 @@ type Options struct {
 	Changes Reader
 	Files   Preparer
 	Refs    Refs
+	// AllFiles is for the tab with every file.
+	AllFiles AllFiles
+	// Turns is nil when the turns of the agents cannot be followed, for the
+	// reason that NoAgents tells.
+	Turns Turns
 
 	Comments Comments
 	Worktree Worktree

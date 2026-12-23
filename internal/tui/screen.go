@@ -55,6 +55,9 @@ func (m *model) screen() picture {
 	} else {
 		p.row(m.header())
 	}
+	if m.earlierTurn() {
+		p.row(m.earlierRow(), nil)
+	}
 	m.panes(&p, l)
 	if l.narrow {
 		for _, r := range m.keyRows() {

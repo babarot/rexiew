@@ -46,7 +46,7 @@ type followedMsg struct {
 // bringIn takes in what is pending. While a comment is written it waits, since
 // the lines would change under it. Update calls it after every message.
 func (m *model) bringIn() tea.Cmd {
-	if m.running || m.writing() || m.pending == nil && !m.unplaced {
+	if m.tab != changesTab || m.running || m.writing() || m.pending == nil && !m.unplaced {
 		return nil
 	}
 	s := m.state
@@ -136,6 +136,9 @@ func (m *model) commit() tea.Cmd {
 // anything has changed since, bringIn starts over.
 func (m *model) onFollowed(msg followedMsg) tea.Cmd {
 	m.running = false
+	if m.tab != changesTab { // it begins anew on the way back
+		return nil
+	}
 	s := m.state
 	if m.pending != nil {
 		s = m.pending.State
@@ -161,12 +164,21 @@ func (m *model) onFollowed(msg followedMsg) tea.Cmd {
 	m.showComments()
 	switch {
 	case m.back:
-		m.back = false
-		cmds = append(cmds, m.say(m.backAgain()))
+		cmds = append(cmds, m.tellBack())
 	case fresh && len(moved.Files) > 0:
 		cmds = append(cmds, m.say(movedWords(moved.Files)))
 	}
 	return tea.Batch(cmds...)
+}
+
+// tellBack tells once of the comments of the last time, when all were looked
+// for.
+func (m *model) tellBack() tea.Cmd {
+	if !m.back || len(m.lost) > 0 {
+		return nil
+	}
+	m.back = false
+	return m.say(m.backAgain())
 }
 
 // backAgain tells of the comments of the last time.

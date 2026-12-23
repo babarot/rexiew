@@ -79,7 +79,7 @@
 │   <               widen the file list          │
 │   >               narrow the file list         │
 │   shift+tab       next scope: uncommitted,     │
-│                   branch, commits              │
+│                   branch, last turn, commits   │
 │   pgup            a page up                    │
 │   pgdown          a page down                  │
 │   ctrl+u          half a page up               │

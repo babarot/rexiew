@@ -152,7 +152,7 @@ func Defs() []Def {
 		{TabChanges, Keys, false, []string{"1"}, "Changes tab"},
 		{TabAllFiles, Keys, false, []string{"2"}, "Files tab"},
 		{TabPR, Keys, false, []string{"3"}, "PR tab"},
-		{ScopeNext, Keys, false, []string{"shift+tab"}, "next scope: uncommitted, branch, commits"},
+		{ScopeNext, Keys, false, []string{"shift+tab"}, "next scope: uncommitted, branch, last turn, commits"},
 		{PageUp, Keys, false, []string{"pgup"}, "a page up"},
 		{PageDown, Keys, false, []string{"pgdown"}, "a page down"},
 		{HalfUp, Keys, false, []string{"ctrl+u"}, "half a page up"},

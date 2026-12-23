@@ -18,11 +18,13 @@ import (
 type rexAgents struct {
 	client  *rex.Client
 	watcher *rex.Watcher
+	feed    *feed
 }
 
-// openAgents starts to watch the agents. Outside Rex there are none, and the
-// error tells why; rexiew works all the same. Close what it gives.
-func openAgents(ctx context.Context, environ []string, log *slog.Logger) (*rexAgents, error) {
+// openAgents starts to watch the agents, and to follow their turns in repo.
+// Outside Rex there are none, and the error tells why; rexiew works all the
+// same. Close what it gives, before repo.
+func openAgents(ctx context.Context, environ []string, repo *git.Repo, log *slog.Logger) (*rexAgents, error) {
 	c, err := rex.New(environ, log, func(ctx context.Context, dir string) (string, error) {
 		return git.WorktreeRoot(ctx, environ, dir)
 	})
@@ -30,17 +32,17 @@ func openAgents(ctx context.Context, environ []string, log *slog.Logger) (*rexAg
 		log.Info("no agents to send to", logging.KeyError, err)
 		return nil, err
 	}
-	return &rexAgents{c, c.Watch(ctx)}, nil
+	w := c.Watch(ctx)
+	return &rexAgents{c, w, newFeed(ctx, w, repo, log)}, nil
 }
 
-func (a *rexAgents) Close() { a.watcher.Close() }
+func (a *rexAgents) Close() {
+	a.feed.Close()
+	a.watcher.Close()
+}
 
 func (a *rexAgents) Next(ctx context.Context) (tui.AgentsUpdate, error) {
-	u, err := a.watcher.Next(ctx)
-	if err != nil {
-		return tui.AgentsUpdate{}, err
-	}
-	return tui.AgentsUpdate{Agents: toSend(u.Agents), Err: u.Err}, nil
+	return a.feed.next(ctx)
 }
 
 func (a *rexAgents) List(ctx context.Context) ([]send.Agent, error) {

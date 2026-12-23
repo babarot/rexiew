@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"strings"
 	"time"
 
@@ -120,9 +121,9 @@ func (m *model) takeComments(r comment.Result) tea.Cmd {
 	}
 	if m.set.Take(r) {
 		m.revision++
-		m.unplaced, m.looking.due = true, true
+		m.unplaced, m.looking.due, m.all.due, m.strayed = true, true, true, true
 		for _, i := range m.set.List(nil) {
-			if was[i.ID] != i.Code {
+			if was[i.ID] != i.Code && i.Code.View.Scope != comment.Commits { // those stay where they are
 				m.lost[i.ID] = true
 			}
 		}
@@ -274,12 +275,13 @@ func (m *model) keepAll(ctx context.Context) error {
 // current reports whether the lines on the screen are those of the changes as
 // they were last read. Only then do comments have a place on them.
 func (m *model) current() bool {
-	return m.lines != nil && m.shown.Path != "" && m.chosen == m.shown && m.byPath[m.shown.Path] == m.shown
+	return m.lines != nil && m.shown.Path != "" && m.chosen == m.shown &&
+		(m.tab == filesTab || m.byPath[m.shown.Path] == m.shown)
 }
 
 // boxes are the comments of the file on the screen, for the pane.
 func (m *model) boxes() []diffpane.Comment {
-	m.page = m.set.Page(m.view, commented(m.shown), m.lines.Rows)
+	m.page = m.set.Page(m.seen(), commented(m.shown), m.lines.Rows)
 	out := make([]diffpane.Comment, 0, len(m.page.Boxes))
 	for _, b := range m.page.Boxes {
 		if !m.lost[b.ID] {
@@ -306,7 +308,12 @@ func (m *model) showComments() {
 
 // countComments tells the lists how many comments there are.
 func (m *model) countComments() {
-	m.list.SetComments(m.set.Count(m.view))
+	// Nobody finds the place of a comment that is not there any more.
+	maps.DeleteFunc(m.lost, func(id string, _ bool) bool {
+		_, there := m.set.Get(id)
+		return !there
+	})
+	m.list.SetComments(m.set.Count(m.seen()))
 	if p, ok := m.over.(*commentsPopup); ok && !p.reload() {
 		m.over = nil
 	}

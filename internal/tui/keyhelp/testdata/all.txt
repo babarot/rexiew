@@ -39,7 +39,7 @@
 │   z               hide the file list                                     │
 │   <               widen the file list                                    │
 │   >               narrow the file list                                   │
-│   shift+tab       next scope: uncommitted, branch, commits               │
+│   shift+tab       next scope: uncommitted, branch, last turn, commits    │
 │   pgup            a page up                                              │
 │   pgdown          a page down                                            │
 │   ctrl+u          half a page up                                         │

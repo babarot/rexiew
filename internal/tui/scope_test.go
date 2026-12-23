@@ -80,6 +80,8 @@ func TestRound(t *testing.T) {
 			w.inScope(changes.Branch{Base: "main"})
 			w.want("main", "cart/")
 			w.keys("shift+tab")
+			w.want("Waiting for the first turn")
+			w.keys("shift+tab")
 			w.inScope(changes.Uncommitted{})
 
 			// The commits are in the round once some were chosen.
@@ -87,7 +89,7 @@ func TestRound(t *testing.T) {
 			w.want("// in one commit")
 			w.keys("shift+tab")
 			w.inScope(changes.Uncommitted{})
-			w.keys("shift+tab", "shift+tab")
+			w.keys("shift+tab", "shift+tab", "shift+tab")
 			w.inScope(oneCommit)
 		})
 	}
@@ -126,8 +128,7 @@ func TestScopePresses(t *testing.T) {
 		w.want("base branch (6)")
 		w.keys("esc")
 		w.clickOn("last turn")
-		w.want("not in this version yet: the last turn")
-		w.inScope(changes.Branch{Base: "main"})
+		w.want("Waiting for the first turn")
 		w.pickCommit()
 		w.clickOn("8d0e4b7")
 		w.want("commits on feat/cart-total")
@@ -144,6 +145,7 @@ func TestScopePresses(t *testing.T) {
 		w.want("base branch (6)")
 		w.keys("esc")
 		w.clickOn("branch")
+		w.clickOn("last turn")
 		w.inScope(changes.Uncommitted{})
 		w.pickCommit()
 		w.clickOn("· 1")
@@ -191,10 +193,11 @@ func TestStartScope(t *testing.T) {
 		w.wantNot("uncommitted ·")
 	})
 	in(t, 170, 40, start(config.ScopeLastTurn), func(w *world) {
-		w.want("not in this version yet: the last turn")
+		w.want("Waiting for the first turn")
+		w.turn("t1", false)
 		w.files(shop()...)
 		w.want("cart/cart.go")
-		w.inScope(changes.Uncommitted{})
+		w.inScope(changes.Since{Tree: "t1"})
 	})
 	in(t, 170, 40, func(o *Options) {
 		start(config.ScopeBranch)(o)
@@ -210,7 +213,7 @@ func TestStartScope(t *testing.T) {
 		start(config.ScopeBranch)(o)
 		withRefs(func(r *refs) { r.wait = time.Second })(o)
 	}, func(w *world) {
-		w.keys("shift+tab")
+		w.keys("shift+tab", "shift+tab")
 		w.pass(3 * time.Second)
 		w.inScope(changes.Uncommitted{})
 	})
@@ -394,7 +397,7 @@ func TestNotStaleByScope(t *testing.T) {
 		scoped(w)
 		w.keys("shift+tab")
 		w.writes("before the branch", "why did this go")
-		w.keys("shift+tab")
+		w.clickOn(" uncommitted")
 		w.keys("s")
 		w.pass(messageTime)
 		w.wantSent(claude.ID, []string{"why did this go", "cart/cart.go:24 (removed)", "-// before the branch"})
@@ -460,6 +463,7 @@ func TestHeldInScope(t *testing.T) {
 		scoped(w)
 		w.take(keyPress("shift+tab"))
 		w.take(keyPress("j"))
+		w.take(keyPress("shift+tab"))
 		w.take(keyPress("shift+tab"))
 		w.settle()
 		if len(w.m.held) > 0 {

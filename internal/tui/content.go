@@ -30,6 +30,7 @@ const (
 	noRoom // the files before it took all there is
 	moved
 	mode
+	nothing // there is no version of it, as of what is no file
 )
 
 func why(f changes.File) reason {
@@ -45,6 +46,8 @@ func why(f changes.File) reason {
 		return moved
 	case same && f.Old.Mode != f.New.Mode:
 		return mode
+	case f.Old == (git.Version{}) && f.New == (git.Version{}):
+		return nothing
 	}
 	return hasLines
 }
@@ -84,6 +87,8 @@ func (m *model) nothingChanged() diffpane.Note {
 	switch m.view.Scope {
 	case comment.Branch:
 		return diffpane.Note{Head: text.Concat(text.Const("No changes since "), text.Name(m.view.Base))}
+	case comment.LastTurn:
+		return diffpane.Note{Head: text.Const("The last turn changed no files")}
 	case comment.Commits:
 		if m.view.From == m.view.To {
 			return diffpane.Note{Head: text.Const("This commit changes no files")}
@@ -105,9 +110,20 @@ func (m *model) note() (diffpane.Note, bool) {
 	case m.loading() && m.spin == 0:
 		return diffpane.Note{}, true
 	case m.loading():
-		turns := []rune(spinner)
-		mark := text.Code(string(turns[(m.spin-1)%len(turns)]))
-		return diffpane.Note{Head: text.Concat(mark, text.Const(" Loading changes…")), Tone: diffpane.Quiet}, true
+		steps, what := []rune(spinner), text.Const(" Loading changes…")
+		if m.tab == filesTab {
+			what = text.Const(" Loading files…")
+		}
+		mark := text.Code(string(steps[(m.spin-1)%len(steps)]))
+		return diffpane.Note{Head: text.Concat(mark, what), Tone: diffpane.Quiet}, true
+	case m.tab == filesTab:
+		return m.filesNote()
+	case m.noTurn():
+		return m.turnNote(), true
+	case m.state == nil && errors.Is(m.err, git.ErrTreeGone):
+		return diffpane.Note{Head: text.Const("How the files were before this turn is lost"),
+			Why: []text.Line{text.Const("Git has removed the snapshot of it, as it does after some weeks."),
+				text.Const("What the agent changes in its next turn shows here.")}}, true
 	case m.state == nil && errors.Is(m.err, git.ErrNoCommits):
 		return diffpane.Note{Head: text.Const("No commits yet"), Why: []text.Line{text.Const("What is compared here starts at a commit.")}}, true
 	case m.state == nil:
@@ -121,6 +137,18 @@ func (m *model) note() (diffpane.Note, bool) {
 			}}, true
 	case len(m.byPath) == 0:
 		return m.nothingChanged(), true
+	}
+	return diffpane.Note{}, false
+}
+
+// filesNote is note for the Files tab, once its files were listed.
+func (m *model) filesNote() (diffpane.Note, bool) {
+	if err := m.failed(); err != nil {
+		return diffpane.Note{Head: text.Const("Could not list the files"), Tone: diffpane.Bad,
+			Why: []text.Line{text.Clean(err.Error()).Line(), text.Const("rexiew keeps trying by itself.")}}, true
+	}
+	if len(m.all.known.Paths) == 0 {
+		return diffpane.Note{Head: text.Const("No files")}, true
 	}
 	return diffpane.Note{}, false
 }

@@ -55,7 +55,7 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	var cmds []tea.Cmd
 	for _, name := range keyNames(k) {
 		if len(m.held) > 0 || m.waiting() {
-			if a, ok := m.lookup(name); (!ok || !worksWhileWaiting(a)) && !m.goesOut(a) && !m.goesOn(a) && !m.readsAgain(a) {
+			if a, ok := m.lookup(name); (!ok || !worksWhileWaiting(a)) && !m.goesOut(a) && !m.goesOn(a) && !m.jumpsAhead(a) {
 				m.held = append(m.held, heldKey{name, m.presses})
 				continue
 			}
@@ -70,8 +70,7 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 // worksWhileWaiting is for what gets one out of a wait.
 func worksWhileWaiting(a keymap.Action) bool {
 	switch a {
-	case keymap.Quit, keymap.QuitDiscard, keymap.Interrupt,
-		keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR:
+	case keymap.Quit, keymap.QuitDiscard, keymap.Interrupt:
 		return true
 	}
 	return false
@@ -99,12 +98,18 @@ func (m *model) goesOn(a keymap.Action) bool {
 	return false
 }
 
-// readsAgain reports whether a key asks for one more read, which does not wait
-// for the one it may be a way out of. That one goes on, and the other comes after
-// it, so a slow read is not begun over and over. Only behind a key that can open
-// something to write in it waits, since it can be a letter of what is typed.
-func (m *model) readsAgain(a keymap.Action) bool {
-	return a == keymap.Refresh && !slices.ContainsFunc(m.held, func(k heldKey) bool {
+// jumpsAhead reports whether a key goes to another tab or asks for one more read,
+// neither of which waits for the read it may be a way out of. That one goes on,
+// and the other comes after it, so a slow read is not begun over and over. Only
+// behind a key that can open something to write in it waits, since it can be a
+// letter of what is typed.
+func (m *model) jumpsAhead(a keymap.Action) bool {
+	switch a {
+	case keymap.Refresh, keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR:
+	default:
+		return false
+	}
+	return !slices.ContainsFunc(m.held, func(k heldKey) bool {
 		opens, _ := m.lookup(k.name)
 		switch opens {
 		case keymap.Comment, keymap.Edit, keymap.Enter, keymap.BasePick, keymap.Comments:
@@ -234,7 +239,7 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		m.list.PrevFile()
 		return m.follow()
 	case keymap.Refresh:
-		m.reader.Refresh()
+		return m.refresh()
 	case keymap.ScopeNext:
 		return m.nextScope()
 	case keymap.BasePick:
@@ -251,10 +256,28 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.toggleSplit()
 	case keymap.ListHide, keymap.ListPosition, keymap.ListGrow, keymap.ListShrink:
 		return m.changeList(a)
-	case keymap.TabChanges, keymap.Enter, keymap.Escape, keymap.NewLine:
-		// Changes is the only tab, and there is nothing to leave.
+	case keymap.TabChanges:
+		return m.toTab(changesTab)
+	case keymap.TabAllFiles:
+		return m.toTab(filesTab)
+	case keymap.Enter, keymap.Escape, keymap.NewLine: // there is nothing to leave
 	default:
 		return m.notYet(a)
+	}
+	return nil
+}
+
+// refresh reads what is on the screen once more, or goes on to the last turn
+// when there is a newer one.
+func (m *model) refresh() tea.Cmd {
+	switch {
+	case m.tab == filesTab:
+		m.all.asked = true
+		m.all.from.Refresh()
+	case m.newTurn():
+		return m.look(m.lastTurn())
+	default:
+		m.reader.Refresh()
 	}
 	return nil
 }
@@ -266,6 +289,12 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 		return nil, true
 	}
 	_, lines := m.diff.Cursor()
+	if !lines && m.current() {
+		switch a {
+		case keymap.Enter, keymap.Comment, keymap.Select, keymap.SelectDown, keymap.Delete, keymap.NextChange, keymap.PrevChange:
+			return m.say(text.Const("no lines to comment on here")), true
+		}
+	}
 	switch a {
 	case keymap.Enter:
 		if !m.diff.OpenFold() {
@@ -380,7 +409,10 @@ func (m *model) toggleSplit() tea.Cmd {
 		d.View = config.ViewSplit
 	}
 	m.diff.SetSettings(*d)
-	if m.diff.Rendered() {
+	switch {
+	case m.tab == filesTab: // its source is in one column too
+		return m.say(text.Const("side by side is for Changes: Files has one version"))
+	case m.diff.Rendered():
 		return m.inSource()
 	}
 	if d.View == config.ViewSplit && !m.diff.Split() {
@@ -394,7 +426,7 @@ func (m *model) toggleSplit() tea.Cmd {
 func (m *model) changeList(a keymap.Action) tea.Cmd {
 	if m.narrow() {
 		if a == keymap.ListHide {
-			if len(m.byPath) > 0 {
+			if _, blank := m.note(); !blank {
 				m.openFiles()
 			}
 			return nil
@@ -438,7 +470,8 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.Comment, keymap.Edit, keymap.Delete, keymap.NextComment, keymap.PrevComment,
 		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine,
 		keymap.Send, keymap.SendTo, keymap.Copy,
-		keymap.ScopeNext, keymap.BasePick, keymap.CommitPick:
+		keymap.ScopeNext, keymap.BasePick, keymap.CommitPick,
+		keymap.TabChanges, keymap.TabAllFiles:
 		return true
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
 		keymap.ListGrow, keymap.ListShrink, keyhelp.DragBorder:

@@ -9,4 +9,4 @@
                                                   
                                                   
                                                   
- ? keys · q quit                                  
+ 2 all files · ? keys · q quit                    

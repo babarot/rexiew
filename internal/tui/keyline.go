@@ -34,6 +34,9 @@ func (m *model) marks() []hint {
 	if m.behind() {
 		out = append(out, hint{dot, text.Const("not up to date"), keymap.Refresh, m.theme.Plain.Deleted})
 	}
+	if m.newTurn() {
+		out = append(out, hint{dot, text.Const("new turn"), keymap.Refresh, m.theme.Plain.Modified})
+	}
 	if m.loaded && !m.narrow() { // a narrow screen tells it for its file
 		out = append(out, hint{dot, plural(m.set.Len(), text.Const(" unsent comment"), text.Const(" unsent comments")),
 			nil, m.theme.Plain.Comment})
@@ -72,14 +75,19 @@ func (m *model) hints() []hint {
 	}
 	switch c, _ := m.diff.Cursor(); {
 	case blank:
-		if m.state == nil && m.err != nil {
+		if m.failed() != nil {
 			add(keymap.Refresh, text.Const("try again"))
-			if m.view.Scope == comment.Branch {
+			if m.tab == changesTab && m.view.Scope == comment.Branch {
 				add(keymap.BasePick, text.Const("base branch"))
 			}
 		}
 		if !m.narrow() {
 			add(keymap.ScopeNext, text.Const("scope"))
+		}
+		if m.tab == changesTab {
+			add(keymap.TabAllFiles, text.Const("all files"))
+		} else {
+			add(keymap.TabChanges, text.Const("changes"))
 		}
 		out = append(out, m.sendHint(in))
 	case m.narrow():

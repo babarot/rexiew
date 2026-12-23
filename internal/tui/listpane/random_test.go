@@ -67,6 +67,25 @@ func madeUp(pick source, before []File) []File {
 	return out
 }
 
+// ignored makes some ignored folders up, some of which have files.
+func ignored(pick source, fs []File) []Folder {
+	var out []Folder
+	has := map[string]bool{}
+	for range pick(5) {
+		path := madeUpPath(pick) + "/"
+		if len(fs) > 0 && pick(2) == 0 {
+			if dir, _ := parts(fs[pick(len(fs))].Path); dir != "" {
+				path = dir
+			}
+		}
+		if !has[path] {
+			has[path] = true
+			out = append(out, Folder{path, pick(2) == 0})
+		}
+	}
+	return out
+}
+
 // exercise does things at random to a list, and checks after each that what it
 // draws is whole, and that its places agree with it.
 func exercise(t *testing.T, pick source, steps int) {
@@ -84,7 +103,7 @@ func exercise(t *testing.T, pick source, steps int) {
 		case 3, 4, 5:
 			fs = madeUp(pick, fs)
 			shown, ok := p.Shown()
-			p.SetFiles(fs)
+			p.Set(Prepare(fs, ignored(pick, fs)...), 0)
 			for _, f := range fs {
 				if now, _ := p.Shown(); ok && f.Path == shown.Path && now.Path != shown.Path {
 					t.Fatalf("%q was shown and is still there, but %q is shown", shown.Path, now.Path)
@@ -168,6 +187,14 @@ func check(t *testing.T, p *Pane, n int, moved bool) {
 	}
 	if !p.flat && !p.OnFolder() && p.rows[p.cursor] != p.shown {
 		t.Fatalf("the cursor is on %q, and %q is shown", at(p), p.files[p.shown].Path)
+	}
+	if len(p.rowOf) != n || len(p.folderRow) != len(p.folders) {
+		t.Fatalf("%d of %d files and %d of %d folders have a row", len(p.rowOf), n, len(p.folderRow), len(p.folders))
+	}
+	for i, row := range p.rowOf {
+		if at := p.rows[row]; at != i && (at >= 0 || p.folderOf[i] != -1-at) {
+			t.Fatalf("file %d is on the row of %d", i, at)
+		}
 	}
 	if m := p.marked(); moved && p.height > 0 && (m < p.top || m >= p.top+p.inSight()) {
 		t.Fatalf("the row %d that is marked is out of sight, from %d\n%s", m, p.top, strings.Join(lines, "\n"))

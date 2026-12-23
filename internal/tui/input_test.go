@@ -279,7 +279,7 @@ func TestNotYet(t *testing.T) {
 		in(t, width, 30, nil, func(w *world) {
 			w.files(shop()...)
 			for _, d := range keymap.Defs() {
-				silent := d.Action == keymap.TabChanges || d.Action == keymap.QuitDiscard || d.InKeyList || d.Table == keymap.KeysList
+				silent := d.Action == keymap.QuitDiscard || d.InKeyList || d.Table == keymap.KeysList
 				if silent || w.m.exists(d.Action) {
 					continue
 				}
@@ -294,7 +294,7 @@ func TestNotYet(t *testing.T) {
 	}
 	in(t, 170, 30, nil, func(w *world) {
 		w.files(shop()...)
-		for _, s := range []string{"2 Files", "PR", "last turn"} {
+		for _, s := range []string{"PR"} {
 			w.clickOn(s)
 			w.want("not in this version yet: ")
 			w.keys("1")

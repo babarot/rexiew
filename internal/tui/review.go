@@ -14,7 +14,7 @@ import (
 )
 
 // review is what is being looked at: the changes as they were last read, and
-// the file of them on the screen.
+// what is asked for of the file on the screen, whichever tab it is of.
 type review struct {
 	reader Reader
 	files  Preparer
@@ -23,18 +23,10 @@ type review struct {
 	err    error          // why the last read failed
 	byPath map[string]changes.File
 
-	// chosen is the file to show, and shown the one the pane has. They differ
-	// while the lines of the chosen one are being prepared: until then the
-	// pane keeps what it has, so that nothing flickers.
-	chosen, shown changes.File
-	// lines is what the pane has of the file shown, or nil.
-	lines *changes.Text
 	// asked is the number of the last file asked for. An answer to an
 	// earlier one is dropped.
 	asked int
 	drop  context.CancelFunc // ends what is asked for
-	// places are where one was in each file.
-	places map[string]diffpane.Place
 
 	spin  int // steps of the spinner, 0 while it is not shown yet
 	spins int // the number of the last wait it is for
@@ -63,10 +55,32 @@ const (
 	spinnerGap = 100 * time.Millisecond
 )
 
-func (r *review) loading() bool { return r.state == nil && r.err == nil }
+// loading reports that what the tab shows is not known yet.
+func (m *model) loading() bool {
+	if m.tab == filesTab {
+		return m.all.known == nil && m.all.err == nil
+	}
+	return m.state == nil && m.err == nil && !m.noTurn()
+}
 
-// behind reports that the changes shown may not be what they are now.
-func (r *review) behind() bool { return r.state != nil && r.err != nil }
+// failed is why there is nothing to show in the tab, when that is a failure.
+func (m *model) failed() error {
+	switch {
+	case m.tab == filesTab && m.all.known == nil:
+		return m.all.err
+	case m.tab == changesTab && m.state == nil:
+		return m.err
+	}
+	return nil
+}
+
+// behind reports that what is shown may not be what it is now.
+func (m *model) behind() bool {
+	if m.tab == filesTab {
+		return m.all.known != nil && m.all.err != nil
+	}
+	return m.state != nil && m.err != nil
+}
 
 // waiting reports that keys have nothing to act on yet, but soon will.
 func (m *model) waiting() bool {
@@ -76,6 +90,9 @@ func (m *model) waiting() bool {
 // nextUpdate waits for what the reader tells next. It is called once at the start,
 // and again when the last answer was taken in.
 func (m *model) nextUpdate() tea.Cmd {
+	if m.listening {
+		return nil
+	}
 	m.listening = true
 	return m.jobs.run(func() tea.Msg {
 		u, err := m.reader.Next(m.jobs.ctx)
@@ -90,7 +107,19 @@ func (m *model) nextUpdate() tea.Cmd {
 // for was on its way when that changed, and is for nobody.
 func (m *model) onRead(u changes.Update) tea.Cmd {
 	m.listening = false
-	if u.Scope != scopeOf(m.view) {
+	switch want := scopeOf(m.view); {
+	case want == nil: // there is nothing to compare; look goes on from here
+		return nil
+	case u.Scope != want:
+		return m.nextUpdate()
+	}
+	if m.tab == filesTab {
+		// It waits there until the changes are looked at, and the latest is what
+		// counts then.
+		if p := m.pending; p != nil {
+			u.Changed, u.Asked = u.Changed || p.Changed, u.Asked || p.Asked
+		}
+		m.pending = &u
 		return m.nextUpdate()
 	}
 	m.pending = &u
@@ -113,7 +142,7 @@ func (m *model) onUpdate(u changes.Update) tea.Cmd {
 	m.looking.due = m.looking.due || u.Changed || u.Asked
 	if u.State != nil && u.State != m.state {
 		m.state = u.State
-		cmds = append(cmds, m.setFiles(u.State), m.landed())
+		cmds = append(cmds, m.setFiles(u.State))
 	}
 	m.showNote()
 	return tea.Batch(cmds...)
@@ -134,28 +163,10 @@ func (m *model) setFiles(s *changes.State) tea.Cmd {
 		m.list.SetFiles(list)
 	}
 	maps.DeleteFunc(m.places, func(p string, _ diffpane.Place) bool { return !m.has(p) })
-	return m.follow()
-}
-
-func (r *review) has(path string) bool {
-	_, ok := r.byPath[path]
-	return ok
-}
-
-// follow opens the file the list shows, when it is not the one on the screen
-// or is not what it was.
-func (m *model) follow() tea.Cmd {
-	l, ok := m.list.Shown()
-	if !ok {
-		m.forget()
-		m.unrender()
-		m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
-		return nil
+	if len(s.Files) == 0 { // the note tells that there are no changes
+		m.landing = spot{}
 	}
-	if f := m.byPath[l.Path]; f != m.chosen {
-		return m.open(f)
-	}
-	return nil
+	return tea.Batch(m.land(), m.follow())
 }
 
 // forget drops what is asked for.
@@ -189,7 +200,7 @@ func (m *model) open(f changes.File) tea.Cmd {
 	if f.Path == m.shown.Path {
 		return run
 	}
-	return tea.Batch(run, tea.Tick(patience, func(time.Time) tea.Msg { return slowMsg{n} }))
+	return tea.Batch(run, m.slowly())
 }
 
 // request is the context and the number of what is asked for now.
@@ -249,12 +260,18 @@ func (m *model) leave(f changes.File) diffpane.Place {
 // show puts a file on the screen, and asks for its colors when they are not
 // known: the text is what one waits for.
 func (m *model) show(f changes.File, p prepared, c *changes.Colors) tea.Cmd {
-	at := m.leave(f)
+	return m.put(f, p, c, m.leave(f))
+}
+
+func (m *model) put(f changes.File, p prepared, c *changes.Colors, at diffpane.Place) tea.Cmd {
 	if f.Path != m.shown.Path {
 		m.toldSource = ""
 	}
 	m.shown, m.lines = f, p.text
 	put := content(f, p.text, c)
+	if m.tab == filesTab {
+		put = whole(f, p.text, c)
+	}
 	m.endRender()
 	if !m.renders(f) {
 		p.md = nil
@@ -263,6 +280,7 @@ func (m *model) show(f changes.File, p prepared, c *changes.Colors) tea.Cmd {
 	put.Rendered, put.AsSource = blocks, m.asSource()
 	put.Comments = m.boxes()
 	m.diff.Show(put, at)
+	m.goLand()
 	arrived := tea.Batch(m.arrive(), code, m.tellSource(f, false))
 	if c != nil {
 		return arrived

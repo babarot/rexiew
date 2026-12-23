@@ -202,7 +202,7 @@ func (m *model) toggleRendered() tea.Cmd {
 	switch {
 	case !changes.IsMarkdown(m.shown.Path):
 		return m.say(text.Const("not a Markdown file"))
-	case why(m.shown) != hasLines:
+	case m.lines != nil && why(m.shown) != hasLines: // and else it is still being read
 		return m.say(text.Const("this file has no lines to render"))
 	case m.asSource().String() != "":
 		return m.say(m.asSource())

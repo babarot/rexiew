@@ -53,14 +53,18 @@ type baseMsg struct {
 
 type savedBaseMsg struct{ err error }
 
-// scopeOf is what the reader is to read for a view, and nil for one that it
-// does not know.
+// scopeOf is what the reader is to read for a view, and nil for one that compares
+// nothing.
 func scopeOf(v comment.View) changes.Scope {
 	switch v.Scope {
 	case comment.Uncommitted:
 		return changes.Uncommitted{}
 	case comment.Branch:
 		return changes.Branch{Base: v.Base}
+	case comment.LastTurn:
+		if v.From != "" {
+			return changes.Since{Tree: git.Tree(v.From)}
+		}
 	case comment.Commits:
 		return changes.Commits{From: v.From, To: v.To}
 	}
@@ -73,6 +77,8 @@ func (m *model) viewAt(s comment.Scope) (v comment.View, ok bool) {
 	switch s {
 	case comment.Branch:
 		return comment.View{Scope: s, Base: m.base}, m.base != ""
+	case comment.LastTurn:
+		return m.lastTurn(), true
 	case comment.Commits:
 		return m.picked, m.picked != comment.View{}
 	}
@@ -88,13 +94,12 @@ func (m *model) start() tea.Cmd {
 		m.view, m.toBranch = comment.View{Scope: comment.Branch}, true
 		return tea.Batch(cmds...)
 	case config.ScopeLastTurn:
-		cmds = append(cmds, m.noLastTurn())
+		// It is read once it is known what it began with.
+		m.view = comment.View{Scope: comment.LastTurn}
+		m.noteTurn()
+		return tea.Batch(cmds...)
 	}
 	return tea.Batch(append(cmds, m.nextUpdate())...)
-}
-
-func (m *model) noLastTurn() tea.Cmd {
-	return m.say(text.Const("not in this version yet: the last turn"))
 }
 
 // nextScope goes to the scope after this one. That of the commits is one of
@@ -104,6 +109,8 @@ func (m *model) nextScope() tea.Cmd {
 	case comment.Uncommitted:
 		return m.toScope(comment.Branch)
 	case comment.Branch:
+		return m.toScope(comment.LastTurn)
+	case comment.LastTurn:
 		if _, ok := m.viewAt(comment.Commits); ok {
 			return m.toScope(comment.Commits)
 		}
@@ -115,8 +122,6 @@ func (m *model) nextScope() tea.Cmd {
 func (m *model) toScope(s comment.Scope) tea.Cmd {
 	v, ok := m.viewAt(s)
 	switch {
-	case s == comment.LastTurn:
-		return m.noLastTurn()
 	case ok && s == comment.Branch:
 		return m.lookAtBranch()
 	case ok:
@@ -131,14 +136,22 @@ func (m *model) toScope(s comment.Scope) tea.Cmd {
 // look has the changes of another view read and shown. What is on the screen
 // goes at once: lines of one scope below the name of another would be taken for
 // what they are not. Its comments stay, wherever they are shown.
-func (m *model) look(v comment.View) tea.Cmd {
+//
+// In the Files tab it is done beside the screen, which stays as it is.
+func (m *model) look(v comment.View) (cmd tea.Cmd) {
 	if v.Scope != comment.Branch {
 		m.toBranch = false
 	}
 	if v == m.view {
 		return nil
 	}
-	if m.shown.Path != "" {
+	m.onChanges(func() { cmd = m.lookAt(v) })
+	return cmd
+}
+
+func (m *model) lookAt(v comment.View) tea.Cmd {
+	seen := m.tab == changesTab
+	if m.shown.Path != "" && seen {
 		m.places[m.shown.Path] = m.diff.Place()
 	}
 	m.kept[m.view.Scope] = m.places
@@ -151,26 +164,32 @@ func (m *model) look(v comment.View) tea.Cmd {
 	}
 	m.places = places
 
-	m.view, m.heading = v, false
-	m.target = target{}
+	m.view = v
+	m.state, m.err, m.byPath = nil, nil, nil
+	m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
+	m.list.SetUnknown()
+	if m.noTurn() {
+		m.list.SetFiles(nil)
+		m.looking.due = true
+	}
+	m.pending = nil
+	var next tea.Cmd
+	if s := scopeOf(v); s != nil {
+		m.reader.SetScope(s)
+		next = m.nextUpdate()
+	}
+	if !seen {
+		return next
+	}
+	m.target, m.heading, m.landing = target{}, false, spot{}
 	m.unask()
 	m.forget()
 	m.unrender()
-	m.state, m.err, m.byPath = nil, nil, nil
-	m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
 	m.diff.ClearChoice()
-	m.list.SetUnknown()
 	m.spin = 0
 	m.showNote()
 	m.countComments()
-
-	var cmds []tea.Cmd
-	m.reader.SetScope(scopeOf(v))
-	m.pending = nil
-	if !m.listening {
-		cmds = append(cmds, m.nextUpdate())
-	}
-	return tea.Batch(append(cmds, m.waitForSpinner())...)
+	return tea.Batch(next, m.waitForSpinner())
 }
 
 // askBase asks what the branch scope is to compare with: what was chosen in this
@@ -204,7 +223,7 @@ func (m *model) onBase(msg baseMsg) tea.Cmd {
 		return nil
 	}
 	m.toBranch = false
-	if m.writing() { // the lines it is about would go away under it
+	if m.writing() && m.tab == changesTab { // the lines it is about would go away under it
 		return m.say(text.Const("the branch scope waited for your comment: choose it again"))
 	}
 	if m.base == "" {

@@ -333,7 +333,7 @@ func TestNewList(t *testing.T) {
 			p := tree(t, before, 30, 20)
 			press(t, p, tt.on)
 			for tt.folder != "" && at(p) != tt.folder {
-				p.cursor = p.rowOfSpot(spot{folder: tt.folder}, finder{})
+				p.cursor = p.rowOfSpot(spot{folder: tt.folder}, Prepare(before).finder)
 			}
 			p.SetFiles(tt.now)
 			want(t, p, tt.name, tt.cursor, tt.shown)

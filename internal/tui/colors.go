@@ -85,7 +85,9 @@ func (m *model) retheme() tea.Cmd {
 	was := m.theme.Name
 	m.theme = t
 	m.diff.SetTheme(t)
-	m.list.SetTheme(t)
+	for _, l := range m.lists() {
+		l.SetTheme(t)
+	}
 	if k, ok := m.over.(*keysPopup); ok {
 		k.help.SetTheme(t)
 	}

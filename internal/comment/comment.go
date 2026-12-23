@@ -42,7 +42,9 @@ type View struct {
 	// Base is the branch compared with, in Branch only. It is its name: the
 	// commit it is at may change.
 	Base string
-	// From and To are the oldest and the newest commit, in Commits only.
+	// From and To are the oldest and the newest commit in Commits. In LastTurn
+	// From is the snapshot the turn began with, which tells one turn from
+	// another. They are empty in the others.
 	From, To string
 }
 

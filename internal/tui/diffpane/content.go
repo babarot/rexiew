@@ -39,6 +39,9 @@ type Content struct {
 	AsSource text.Line
 	// Comments are the comments on the file, by the rows of Diff.
 	Comments []Comment
+	// Whole tells that Diff is a file as it is and no comparison: a line has one
+	// number and no mark of a change, and stands in one column.
+	Whole bool
 	// Note is shown in place of the lines when its Head is not empty.
 	Note Note
 }
@@ -154,6 +157,9 @@ func (p *Pane) Title() []draw.Run {
 		about := run(text.Concat(text.Const("  "), aside), draw.Style{Ink: ink.Faint})
 		about.Bold = false
 		out = append(out, about)
+	}
+	if c.Whole {
+		return out
 	}
 	added := run(text.Concat(text.Const("  +"), text.Int(c.Diff.Added)), draw.Style{Ink: ink.Added})
 	deleted := run(text.Concat(text.Const(" -"), text.Int(c.Diff.Deleted)), draw.Style{Ink: ink.Deleted})
