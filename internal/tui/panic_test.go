@@ -23,24 +23,77 @@ import (
 
 const panicEnv = "REXIEW_TEST_PANIC"
 
-// panics is a reader that panics once the screen is there.
-type panics struct{ *reader }
+// panics is a reader that panics once there is a file called now in dir.
+type panics struct {
+	*reader
+	dir string
+}
 
-func (panics) Next(context.Context) (changes.Update, error) {
-	time.Sleep(200 * time.Millisecond)
-	panic("no luck")
+func (p panics) Next(context.Context) (changes.Update, error) {
+	for {
+		if _, err := os.Stat(filepath.Join(p.dir, "now")); err == nil {
+			panic("no luck")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// itself runs one test of this binary once more, in a terminal of its own.
+type itself struct {
+	t   *testing.T
+	cmd *exec.Cmd
+	pty *os.File
+	out bytes.Buffer
+}
+
+func runItself(t *testing.T, test string, rows uint16, env string) *itself {
+	t.Helper()
+	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
+	t.Cleanup(stop)
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+test+"$")
+	cmd.Env = append(os.Environ(), env, "TERM=xterm-256color")
+	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 100, Rows: rows})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return &itself{t: t, cmd: cmd, pty: f}
+}
+
+// until reads until s is written from now on.
+func (i *itself) until(s string) {
+	i.t.Helper()
+	b := make([]byte, 4096)
+	for from := i.out.Len(); !bytes.Contains(i.out.Bytes()[from:], []byte(s)); {
+		n, err := i.pty.Read(b)
+		i.out.Write(b[:n])
+		if err != nil {
+			i.t.Fatalf("no %q: %v\n%q", s, err, i.out.String())
+		}
+	}
+}
+
+// ends reads to the end, and gives all that was written.
+func (i *itself) ends() string {
+	i.t.Helper()
+	_, _ = io.Copy(&i.out, i.pty) // it ends with an error on Linux
+	if err := i.cmd.Wait(); err != nil {
+		i.t.Fatalf("%v:\n%q", err, i.out.String())
+	}
+	return i.out.String()
 }
 
 // TestPanic runs this test once more in a terminal of its own, where the
 // program panics: the terminal is given back, and Run returns.
 func TestPanic(t *testing.T) {
+	t.Parallel()
 	if path := os.Getenv(panicEnv); path != "" {
 		log, err := os.Create(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = log.Close() }()
-		r := panics{&reader{}}
+		r := panics{&reader{}, filepath.Dir(path)}
 		err = Run(t.Context(), Options{Settings: config.Default(), Config: newConf(t, config.Default(), nil), Changes: r, Refs: newRefs(), PRs: newHub(func() time.Duration { return 0 }), Releases: newShelf(t, t.TempDir(), func() time.Duration { return 0 }), Files: preparer{}, Store: &store{}, Comments: comment.Open(t.TempDir(), "/shop"), Worktree: &tree{},
 			Log: slog.New(slog.NewTextHandler(log, nil)), Out: os.Stdout, Env: os.Environ()})
 		if err == nil || errors.Is(err, context.Canceled) {
@@ -49,22 +102,13 @@ func TestPanic(t *testing.T) {
 		_, _ = io.WriteString(os.Stdout, "RETURNED")
 		return
 	}
-	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
-	defer stop()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestPanic$")
 	path := filepath.Join(t.TempDir(), "log")
-	cmd.Env = append(os.Environ(), panicEnv+"="+path, "TERM=xterm-256color")
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 100, Rows: 20})
-	if err != nil {
+	i := runItself(t, "TestPanic", 20, panicEnv+"="+path)
+	i.until("rexiew") // the screen is there
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "now"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = f.Close() }()
-	var out bytes.Buffer
-	_, _ = io.Copy(&out, f) // it ends with an error on Linux
-	if err := cmd.Wait(); err != nil {
-		t.Fatalf("%v:\n%q", err, out.String())
-	}
-	s := out.String()
+	s := i.ends()
 	if !strings.Contains(s, "RETURNED") {
 		t.Errorf("Run did not return: %q", s)
 	}
@@ -109,6 +153,7 @@ func (p panicsLater) Next(context.Context) (changes.Update, error) {
 // TestPanicKeepsDraft runs this test once more in a terminal of its own, where
 // the program panics while a comment is written.
 func TestPanicKeepsDraft(t *testing.T) {
+	t.Parallel()
 	log := slog.New(slog.DiscardHandler)
 	if dir := os.Getenv(draftEnv); dir != "" {
 		err := Run(t.Context(), Options{Settings: config.Default(), Config: newConf(t, config.Default(), nil), Changes: panicsLater{&reader{}, dir, new(bool)}, Refs: newRefs(), PRs: newHub(func() time.Duration { return 0 }), Releases: newShelf(t, t.TempDir(), func() time.Duration { return 0 }),
@@ -119,41 +164,18 @@ func TestPanicKeepsDraft(t *testing.T) {
 		}
 		return
 	}
-	ctx, stop := context.WithTimeout(t.Context(), 20*time.Second)
-	defer stop()
 	dir := t.TempDir()
-	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestPanicKeepsDraft$")
-	cmd.Env = append(os.Environ(), draftEnv+"="+dir, "TERM=xterm-256color")
-	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 100, Rows: 30})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var out bytes.Buffer
-	until := func(s string) {
-		t.Helper()
-		b := make([]byte, 4096)
-		for from := out.Len(); !bytes.Contains(out.Bytes()[from:], []byte(s)); {
-			n, err := f.Read(b)
-			out.Write(b[:n])
-			if err != nil {
-				t.Fatalf("no %q: %v\n%q", s, err, out.String())
-			}
-		}
-	}
-	until("README.md")
-	_, _ = io.WriteString(f, "c")
-	until("newline")
-	_, _ = io.WriteString(f, "\x1b[200~unfinished\x1b[201~") // pasted, so drawn in one go
-	until("unfinished")
+	i := runItself(t, "TestPanicKeepsDraft", 30, draftEnv+"="+dir)
+	i.until("README.md")
+	_, _ = io.WriteString(i.pty, "c")
+	i.until("newline")
+	_, _ = io.WriteString(i.pty, "\x1b[200~unfinished\x1b[201~") // pasted, so drawn in one go
+	i.until("unfinished")
 	if err := os.WriteFile(filepath.Join(dir, "now"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = io.Copy(&out, f) // it ends with an error on Linux
-	if err := cmd.Wait(); err != nil {
-		t.Fatalf("%v:\n%q", err, out.String())
-	}
-	r, err := comment.Open(dir, "/shop").Load(ctx)
+	i.ends()
+	r, err := comment.Open(dir, "/shop").Load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
