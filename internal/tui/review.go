@@ -46,7 +46,7 @@ type (
 	updateMsg struct{ changes.Update }
 	textMsg   struct {
 		request int
-		text    *changes.Text
+		prepared
 	}
 	colorsMsg struct {
 		request int
@@ -148,6 +148,7 @@ func (m *model) follow() tea.Cmd {
 	l, ok := m.list.Shown()
 	if !ok {
 		m.forget()
+		m.unrender()
 		m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
 		return nil
 	}
@@ -170,24 +171,25 @@ func (r *review) forget() {
 func (m *model) open(f changes.File) tea.Cmd {
 	m.forget()
 	m.chosen = f
-	if t, c := m.files.Ready(f); t != nil {
-		return m.show(f, t, c)
+	if p, c := m.readyOf(f); m.enough(f, p) {
+		return m.show(f, p, c)
 	}
-	if m.ready.text != nil && m.ready.file == f {
-		return m.show(f, m.ready.text, nil)
+	if m.ready.file == f && m.enough(f, m.ready.prepared) {
+		return m.show(f, m.ready.prepared, nil)
 	}
 	ctx, n := m.request()
-	prepare := m.jobs.run(func() tea.Msg {
-		t, err := m.files.Text(ctx, f)
+	prepare := m.prepare(f)
+	run := m.jobs.run(func() tea.Msg {
+		p, err := prepare(ctx)
 		if err != nil { // another file was asked for
 			return nil
 		}
-		return textMsg{n, t}
+		return textMsg{n, p}
 	})
 	if f.Path == m.shown.Path {
-		return prepare
+		return run
 	}
-	return tea.Batch(prepare, tea.Tick(patience, func(time.Time) tea.Msg { return slowMsg{n} }))
+	return tea.Batch(run, tea.Tick(patience, func(time.Time) tea.Msg { return slowMsg{n} }))
 }
 
 // request is the context and the number of what is asked for now.
@@ -204,7 +206,10 @@ func (m *model) onText(msg textMsg) tea.Cmd {
 	if msg.request != m.asked {
 		return nil
 	}
-	return m.show(m.chosen, msg.text, nil)
+	if !m.enough(m.chosen, msg.prepared) { // it is to be rendered since it was asked for
+		return m.open(m.chosen)
+	}
+	return m.show(m.chosen, msg.prepared, nil)
 }
 
 func (m *model) onColors(msg colorsMsg) {
@@ -220,6 +225,7 @@ func (m *model) onSlow(msg slowMsg) {
 		m.shown = changes.File{File: m.chosen.File}
 		m.shown.Old.ID, m.shown.New.ID = "", "" // it is there by its name only
 		m.lines = nil
+		m.unrender()
 		c := named(m.chosen)
 		c.Note = diffpane.Note{Head: text.Const("Loading the file…"), Tone: diffpane.Quiet}
 		m.diff.Show(c, at)
@@ -242,13 +248,22 @@ func (m *model) leave(f changes.File) diffpane.Place {
 
 // show puts a file on the screen, and asks for its colors when they are not
 // known: the text is what one waits for.
-func (m *model) show(f changes.File, t *changes.Text, c *changes.Colors) tea.Cmd {
+func (m *model) show(f changes.File, p prepared, c *changes.Colors) tea.Cmd {
 	at := m.leave(f)
-	m.shown, m.lines = f, t
-	put := content(f, t, c)
+	if f.Path != m.shown.Path {
+		m.toldSource = ""
+	}
+	m.shown, m.lines = f, p.text
+	put := content(f, p.text, c)
+	m.endRender()
+	if !m.renders(f) {
+		p.md = nil
+	}
+	blocks, code := m.blocks(p.md)
+	put.Rendered, put.AsSource = blocks, m.asSource()
 	put.Comments = m.boxes()
 	m.diff.Show(put, at)
-	arrived := m.arrive()
+	arrived := tea.Batch(m.arrive(), code, m.tellSource(f, false))
 	if c != nil {
 		return arrived
 	}

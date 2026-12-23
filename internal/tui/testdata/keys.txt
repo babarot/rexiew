@@ -16,7 +16,7 @@
 │       31 +         sum│   l right         scroll right; open a fold                              │                       │
 │   32  32       }      │   enter           comment on the lines chosen, or the line; open a fold  │                       │
 │   33  33       return │ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
-│   34  34   }          │ ▸ anywhere (28) ───────────────────────────────────────────────────────  │                       │
+│   34  34   }          │ ▸ anywhere (29) ───────────────────────────────────────────────────────  │                       │
 │       35 +            │ ▸ writing a comment (3) · only while writing ──────────────────────────  │                       │
 │       36 + // Remove t│ ▸ a popup (6) · only in a popup ───────────────────────────────────────  │                       │
 │       37 + // the cart│ ▸ this list (7) ───────────────────────────────────────────────────────  │                       │

@@ -114,7 +114,11 @@ func (h *Highlighter) Lines(ctx context.Context, name, src string) (Lines, error
 	if len(src) > maxBytes {
 		return nil, ErrTooLarge
 	}
-	lexer := h.find(name, src)
+	return h.read(ctx, h.find(name, src), src)
+}
+
+// read is Lines with a lexer, which is nil for a language that is not known.
+func (h *Highlighter) read(ctx context.Context, lexer chroma.Lexer, src string) (Lines, error) {
 	if lexer == nil {
 		return nil, nil
 	}

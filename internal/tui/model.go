@@ -44,6 +44,7 @@ type model struct {
 	over popup
 
 	review
+	rendering
 	scoping
 	comments
 	following
@@ -90,6 +91,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		review:   review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
 		scoping: scoping{refs: o.Refs, view: comment.View{Scope: comment.Uncommitted}, known: map[comment.View]picked{},
 			kept: map[comment.Scope]map[string]diffpane.Place{}},
+		rendering: rendering{rendered: o.Settings.Start.Markdown == config.MarkdownRendered},
 		comments:  comments{store: o.Comments, set: comment.NewSet(time.Now), lost: map[string]bool{}},
 		following: following{tree: o.Worktree},
 		out:       outgoing{agents: o.Agents, why: o.NoAgents, beside: o.Beside, root: o.Root, over: make(chan sent, 1)},
@@ -122,12 +124,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.ended {
 		return m, nil
 	}
-	cmd := tea.Batch(m.take(msg), m.bringIn(), m.lookElsewhere())
+	cmd := tea.Batch(m.take(msg), m.bringIn(), m.render(), m.lookElsewhere())
 	// What was taken in can have been what held keys were waiting for.
 	for len(m.held) > 0 && !m.waiting() {
 		key := m.held[0]
 		m.held = m.held[1:]
-		cmd = tea.Batch(cmd, m.pressHeld(key), m.bringIn(), m.lookElsewhere())
+		cmd = tea.Batch(cmd, m.pressHeld(key), m.bringIn(), m.render(), m.lookElsewhere())
 	}
 	m.arrange()
 	return m, cmd
@@ -209,6 +211,10 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		return m.onText(msg)
 	case colorsMsg:
 		m.onColors(msg)
+	case markdownMsg:
+		m.onMarkdown(msg)
+	case codeMsg:
+		m.onCode(msg)
 	case slowMsg:
 		m.onSlow(msg)
 	case spinMsg:

@@ -659,3 +659,12 @@ func TestMessage(t *testing.T) {
 		t.Error("a message at the limit is cut")
 	}
 }
+
+func TestCodeLine(t *testing.T) {
+	c := Code{Text: "a\n\nb"}
+	for n, want := range map[int]string{1: "a", 2: "", 3: "b", 4: "", 0: "a"} {
+		if got := c.Line(n); got != want {
+			t.Errorf("line %d is %q, want %q", n, got, want)
+		}
+	}
+}

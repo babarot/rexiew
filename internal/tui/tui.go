@@ -57,6 +57,12 @@ type Preparer interface {
 	Ready(f changes.File) (*changes.Text, *changes.Colors)
 	Text(ctx context.Context, f changes.File) (*changes.Text, error)
 	Colors(ctx context.Context, f changes.File) (*changes.Colors, error)
+
+	// These are the same for a Markdown file in blocks, and for the code in it.
+	ReadyMarkdown(f changes.File) *changes.Markdown
+	Markdown(ctx context.Context, f changes.File, t *changes.Text) (*changes.Markdown, error)
+	ReadyCode(m *changes.Markdown) (c *changes.Code, all bool)
+	Code(ctx context.Context, m *changes.Markdown) (*changes.Code, error)
 }
 
 // Store keeps the size of the list of files for the next time.

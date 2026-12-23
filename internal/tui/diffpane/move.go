@@ -11,8 +11,11 @@ import (
 // the new one of two.
 func (p *Pane) rowOf(i int32) int {
 	it := p.items[i]
-	if it.kind == pairItem && it.b >= 0 {
+	switch {
+	case it.kind == pairItem && it.b >= 0:
 		return int(it.b)
+	case it.kind == blockItem:
+		return p.stopIn(it)
 	}
 	return int(it.a)
 }
@@ -276,6 +279,7 @@ func (p *Pane) jump(rows int) {
 	if p.heightOf(j) > p.height {
 		p.within = to - p.tops[j]
 	}
+	p.moveIn()
 	p.follow(p.settings.ScrollOff)
 }
 
@@ -296,6 +300,7 @@ func (p *Pane) End() {
 	if h := p.heightOf(last); h > p.height {
 		p.within = h - 1
 	}
+	p.moveIn()
 	p.follow(p.settings.ScrollOff)
 }
 
@@ -306,6 +311,9 @@ func (p *Pane) NextChange() bool {
 		return false
 	}
 	i := p.nextChange(p.cursor)
+	if p.blocks != nil {
+		i = p.changeFrom(int(p.lineOf[p.cursor])+1, 1)
+	}
 	if i < 0 {
 		return false
 	}
@@ -328,6 +336,13 @@ func (p *Pane) nextChange(row int) int {
 func (p *Pane) PrevChange() bool {
 	if !p.ready() {
 		return false
+	}
+	if p.blocks != nil {
+		i := p.changeFrom(int(p.lineOf[p.cursor])-1, -1)
+		if i >= 0 {
+			p.goTo(i)
+		}
+		return i >= 0
 	}
 	from := p.cursor
 	if it := p.items[p.itemOf[from]]; it.kind == pairItem && it.a >= 0 {
@@ -413,6 +428,9 @@ const (
 // line back to the new one, and else scrolls to the right.
 func (p *Pane) Right() Step {
 	p.Dismiss()
+	if p.blocks != nil { // it always wraps
+		return Nothing
+	}
 	if p.OpenFold() {
 		return Went
 	}
@@ -432,6 +450,9 @@ func (p *Pane) Right() Step {
 // the two are side by side.
 func (p *Pane) Left() Step {
 	p.Dismiss()
+	if p.blocks != nil {
+		return Nothing
+	}
 	if p.across == 0 {
 		if s := p.CloseFold(); s != Nothing {
 			return s

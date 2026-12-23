@@ -42,7 +42,8 @@ func (p *Pane) Chosen() (Chosen, bool) {
 	}
 	if p.choice.how == ByCursor {
 		ok := p.on == "" && p.hidden(p.cursor) == nil
-		return Chosen{From: p.cursor, To: p.cursor, Lines: 1}, ok
+		from, to := p.reach(p.cursor)
+		return Chosen{From: from, To: to, Lines: to - from + 1}, ok
 	}
 	from, to, ok := p.chosen()
 	if !ok {
@@ -70,6 +71,8 @@ func (p *Pane) chosen() (from, to int, ok bool) {
 	default:
 		from, to = p.choice.from, p.choice.to
 	}
+	from, _ = p.reach(from)
+	_, to = p.reach(to)
 	for from <= to {
 		f := p.hidden(from)
 		if f == nil {
@@ -140,7 +143,8 @@ func (p *Pane) Add() Did {
 		return NothingHere
 	}
 	did := Choosing
-	switch in := some && p.cursor >= from && p.cursor <= to; {
+	at, _ := p.reach(p.cursor)
+	switch in := some && at >= from && at <= to; {
 	case !some:
 		p.setChoice(choice{how: Added, from: p.cursor, to: p.cursor})
 	case !in || p.choice.how == Stretched:
@@ -151,12 +155,12 @@ func (p *Pane) Add() Did {
 		// Side by side the rows of a line are not beside each other, so
 		// these go on until they are on another line.
 		here := p.lineOf[p.cursor]
-		if p.cursor == from {
+		if at == from {
 			for from <= to && p.lineOf[from] <= here {
 				from++
 			}
 		} else {
-			for to = p.cursor - 1; to >= from && p.lineOf[to] >= here; {
+			for to = at - 1; to >= from && p.lineOf[to] >= here; {
 				to--
 			}
 		}

@@ -149,6 +149,7 @@ type Place struct {
 	anchor         anchor
 	across         int
 	opened         []lines
+	rendered       bool
 }
 
 // Place is where the pane is, to come back to it: to the same file later, or
@@ -158,7 +159,7 @@ func (p *Pane) Place() Place {
 		return p.left
 	}
 	return Place{diff: p.content.Diff, cursor: p.cursor, within: p.within, on: p.on, across: p.across,
-		anchor: p.anchor(), opened: slices.Clone(p.opened)}
+		anchor: p.anchor(), opened: slices.Clone(p.opened), rendered: p.Rendered()}
 }
 
 // Show shows a file. For one read again, at is the Place from before: the
@@ -215,6 +216,9 @@ func (p *Pane) Show(c Content, at Place) {
 	}
 	p.checkComments()
 	p.build()
+	if at.rendered { // where every line is in sight
+		p.unfold(p.cursor)
+	}
 	p.restore(at.anchor)
 }
 
@@ -222,13 +226,16 @@ func (p *Pane) firstChange() int {
 	if len(p.content.Hunks) == 0 {
 		return 0
 	}
+	if p.blocks != nil {
+		return max(p.changeFrom(0, 1), 0)
+	}
 	return max(p.nextChange(-1), 0)
 }
 
 // Cursor is what the cursor is on.
 type Cursor struct {
-	// Row is the row in Diff.Rows, and the first of them on a fold. Side by
-	// side it is the one of the pair that was pressed, else the new one.
+	// Row is the row in Diff.Rows, and the first of them on a fold and on a
+	// block. Side by side it is the one of the pair that was pressed, else the new one.
 	Row int
 	// Old and New are its line numbers, and 0 on the side it is not on.
 	Old, New int
@@ -244,8 +251,9 @@ func (p *Pane) Cursor() (Cursor, bool) {
 	if !p.hasLines() {
 		return Cursor{}, false
 	}
-	r := p.content.Diff.Rows[p.cursor]
-	c := Cursor{Row: p.cursor, Old: r.Old, New: r.New, Comment: p.on}
+	row, _ := p.reach(p.cursor)
+	r := p.content.Diff.Rows[row]
+	c := Cursor{Row: row, Old: r.Old, New: r.New, Comment: p.on}
 	if it := p.items[p.itemOf[p.cursor]]; it.kind == foldItem {
 		c.Folded = int(it.b - it.a)
 	}

@@ -187,6 +187,9 @@ func (p *Pane) toPressed(row int, box string, within int) {
 	if h := p.heightOf(p.at()); h > p.height {
 		p.within = min(within, h-1)
 	}
+	if box == "" {
+		p.moveIn()
+	}
 	p.still(func() {
 		again := p.mouse.offered || p.asking != (question{})
 		p.settle()

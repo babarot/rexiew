@@ -155,6 +155,7 @@ func (m *model) look(v comment.View) tea.Cmd {
 	m.target = target{}
 	m.unask()
 	m.forget()
+	m.unrender()
 	m.state, m.err, m.byPath = nil, nil, nil
 	m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
 	m.diff.ClearChoice()

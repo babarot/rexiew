@@ -8,6 +8,7 @@ import (
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/diff"
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/mdrow"
 )
 
 // itemKind is what an item is.
@@ -19,10 +20,11 @@ const (
 	foldItem                  // the rows from a up to b
 	boxItem                   // the box of a comment, a in boxes
 	offerItem                 // the buttons below a line that was pressed
+	blockItem                 // a block of Markdown, a its first row and b in Rendered.Items
 )
 
-// item is what the cursor steps over: a line, two side by side, a fold, or the
-// box of a comment. Only on the buttons it cannot be.
+// item is what the cursor steps over: a line, two side by side, a fold, a block
+// or the box of a comment. Only on the buttons it cannot be.
 type item struct {
 	kind itemKind
 	a, b int32
@@ -58,6 +60,8 @@ type layout struct {
 	widest int
 	// long are the lines too long to be broken into rows for each frame.
 	long map[longKey]*shaped
+	// blocks are the rows of the blocks, and nil when lines are shown.
+	blocks *mdrow.Rows
 }
 
 type longKey struct {
@@ -96,6 +100,14 @@ func (p *Pane) build() {
 		return
 	}
 	room := p.width - 1 // the scrollbar's column
+	if r := p.content.Rendered; r != nil && len(r.Items) > 0 {
+		p.code[0] = max(room-blockLead, minBlock)
+		p.code[1] = p.code[0]
+		p.blocks = mdrow.Layout(r.Doc, p.code[0], true, p.pen)
+		p.placeBlocks()
+		p.finish()
+		return
+	}
 	p.split = p.settings.View == config.ViewSplit && !p.narrow && room >= MinSplitWidth
 	switch {
 	case p.split:
@@ -106,11 +118,16 @@ func (p *Pane) build() {
 		p.code[1] = p.code[0]
 	}
 	p.placeLines()
+	p.finish()
+	p.across = min(p.across, p.maxAcross())
+}
+
+// finish measures the lines or the blocks, and puts the boxes between them.
+func (p *Pane) finish() {
 	p.high = make([]int32, len(p.lines))
 	for i, it := range p.lines {
 		p.high[i] = int32(p.measure(it))
 	}
-	p.across = min(p.across, p.maxAcross())
 	p.makeBoxes()
 	p.place()
 }
@@ -280,6 +297,8 @@ func (p *Pane) measure(it item) int {
 			n = max(n, p.rowsOf(int(it.b), p.code[1]))
 		}
 		return n
+	case blockItem:
+		return p.measureBlock(it)
 	}
 	return 1
 }

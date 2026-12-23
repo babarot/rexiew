@@ -8,6 +8,7 @@ import (
 	"github.com/babarot/rexiew/internal/highlight"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/mdrow"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
@@ -113,6 +114,9 @@ func (p *Pane) draw(i, from, to int, zones []zone) ([]draw.Line, draw.Places, *d
 	case offerItem:
 		l, places := p.offerRow()
 		return []draw.Line{l}, places, nil
+	case blockItem:
+		rows, places := p.drawBlock(i, from, to, zones)
+		return rows, places, nil
 	}
 	cursor := p.at() == i
 	room, height := p.width-1, p.heightOf(i)
@@ -405,19 +409,7 @@ func (p *Pane) newSpans(row int, code string) *spans {
 	}
 	// The spans are places in the file, and tabs and what cannot be seen
 	// are shown longer than they are there.
-	at, shownAt := 0, 0
-	shown := func(to int) int {
-		to = min(max(to, 0), len(src))
-		for to > 0 && to < len(src) && src[to]&0xc0 == 0x80 { // not inside a character
-			to--
-		}
-		if to < at { // the two lists are gone through one after the other
-			at, shownAt = 0, 0
-		}
-		shownAt += len(p.shown(src[at:to]).String())
-		at = to
-		return shownAt
-	}
+	shown := highlight.Offsets(src, func(part string) int { return len(p.shown(part).String()) })
 	syntax := make([]highlight.Span, len(out.syntax))
 	for i, s := range out.syntax {
 		start := shown(s.Start)
@@ -461,7 +453,7 @@ func (c *paint) part(start, end int) draw.Line {
 			}
 		}
 		next = min(c.pen.Boundary(c.text, at, next), end)
-		style := ink(on.Inks, kind)
+		style := mdrow.CodeStyle(on.Inks, kind)
 		style.Ground = on.Ground
 		runs = append(runs, draw.Run{Text: c.text.Slice(at, next), Style: style})
 		at = next

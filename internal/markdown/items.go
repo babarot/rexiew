@@ -42,9 +42,16 @@ type Item struct {
 	// Markup that only says how text looks, white space and the numbers in a
 	// list are none of it.
 	Unseen bool
+	// OnlyLang tells that the languages of code are all that Unseen is about,
+	// in a block that was added. A caller that knows them as such can leave
+	// them out, or it would tell of every piece of code that is new.
+	OnlyLang bool
 	// Count is how many lines were removed, or changed and are hidden. Blank
 	// ones count only in a block.
 	Count int
+	// Lost is how many lines of a hidden block did not change themselves and
+	// were drawn before, as with all below a comment that is not closed.
+	Lost int
 	// First and Last are the lines in the new version, from 1. Where lines
 	// were removed both are the line before, or 0 at the top.
 	First, Last int
@@ -66,11 +73,11 @@ type Item struct {
 // Without a diff nothing has changed, and From and To are 0.
 func (d *Doc) Items(df *diff.Diff, old *Doc) []Item {
 	var c changed
-	var unseen map[int]bool
+	var unseen, more map[int]bool
 	if df != nil {
 		c = d.changes(df)
 		if old != nil {
-			unseen = d.unseenIn(df, old, &c)
+			unseen, more = d.unseenIn(df, old, &c)
 		}
 	}
 	out := make([]Item, 0, len(d.Blocks)+len(c.gone))
@@ -116,10 +123,14 @@ func (d *Doc) Items(df *diff.Diff, old *Doc) []Item {
 				it.Count = b.Last - b.First + 1
 			}
 			it.Unseen = it.Change != Same && !b.Empty(true) && (old == nil || unseen[i])
+			it.OnlyLang = it.Unseen && it.Change == Added && old != nil && !more[i]
 		}
 		it.Hidden = b.Empty(true) && it.Change != Same
-		if !it.Hidden {
+		switch {
+		case !it.Hidden:
 			it.Count = 0
+		case old != nil:
+			it.Lost = d.lost(b, df, old, &c)
 		}
 		if it.Hidden || !b.Empty(true) {
 			out = append(out, it)
@@ -127,6 +138,23 @@ func (d *Doc) Items(df *diff.Diff, old *Doc) []Item {
 	}
 	removed(len(d.starts) + 2)
 	return out
+}
+
+// lost counts the lines of b, of which nothing is seen, that are the same as
+// before and were seen in old.
+func (d *Doc) lost(b *Block, df *diff.Diff, old *Doc, c *changed) int {
+	n := 0
+	for line := b.First; line <= b.Last && line < len(c.rows); line++ {
+		row := df.Rows[c.rows[line]]
+		if row.Kind != diff.Same || isBlank(row.Text) {
+			continue
+		}
+		i := sort.Search(len(old.Blocks), func(i int) bool { return old.Blocks[i].Last >= row.Old })
+		if i < len(old.Blocks) && old.Blocks[i].First <= row.Old && !old.Blocks[i].Empty(true) {
+			n++
+		}
+	}
+	return n
 }
 
 // has reports whether the lines first to last are a block that is drawn as b.
@@ -193,8 +221,9 @@ func (d *Doc) changes(df *diff.Diff) changed {
 	return c
 }
 
-// unseenIn are the blocks in which something changed that is not drawn.
-func (d *Doc) unseenIn(df *diff.Diff, old *Doc, c *changed) map[int]bool {
+// unseenIn are the blocks in which something changed that is not drawn, and
+// more those where that is not only the language of code.
+func (d *Doc) unseenIn(df *diff.Diff, old *Doc, c *changed) (all, more map[int]bool) {
 	// Two are the same when they have the same text and start on the same
 	// line, or anywhere in one run of changes.
 	type key struct {
@@ -202,7 +231,7 @@ func (d *Doc) unseenIn(df *diff.Diff, old *Doc, c *changed) map[int]bool {
 		text string
 	}
 	if len(df.Rows) == 0 {
-		return nil
+		return nil, nil
 	}
 	runs := make([]int, len(df.Rows)) // the first row of the run each is in
 	// The line that is in the place of a deleted one. When there is none it is
@@ -241,10 +270,13 @@ func (d *Doc) unseenIn(df *diff.Diff, old *Doc, c *changed) map[int]bool {
 	for _, u := range old.unseen {
 		before[keyOf(old, u, rows[min(old.lineOf(u.from), len(rows)-1)])]++
 	}
-	out := map[int]bool{}
-	mark := func(line int) {
+	out, more := map[int]bool{}, map[int]bool{}
+	mark := func(line int, lang bool) {
 		if i := sort.Search(len(d.Blocks), func(i int) bool { return d.Blocks[i].Last >= line }); i < len(d.Blocks) && d.Blocks[i].First <= line {
 			out[i] = true
+			if !lang {
+				more[i] = true
+			}
 		}
 	}
 	for _, u := range d.unseen {
@@ -252,7 +284,7 @@ func (d *Doc) unseenIn(df *diff.Diff, old *Doc, c *changed) map[int]bool {
 		if k := keyOf(d, u, c.row(line)); before[k] > 0 {
 			before[k]--
 		} else {
-			mark(line)
+			mark(line, u.lang)
 		}
 	}
 	for _, u := range old.unseen {
@@ -263,17 +295,17 @@ func (d *Doc) unseenIn(df *diff.Diff, old *Doc, c *changed) map[int]bool {
 		}
 		before[k]--
 		if to[row] > 0 {
-			mark(to[row])
+			mark(to[row], false)
 			continue
 		}
 		// Taken out with nothing in its place. Between two blocks the lines
 		// are told as removed.
 		at := -to[row]
 		if i := sort.Search(len(d.Blocks), func(i int) bool { return d.Blocks[i].Last > at }); i < len(d.Blocks) && d.Blocks[i].First <= at {
-			out[i] = true
+			out[i], more[i] = true, true
 		}
 	}
-	return out
+	return out, more
 }
 
 // ItemAt is the item to go to for a line of the new version: the one it is

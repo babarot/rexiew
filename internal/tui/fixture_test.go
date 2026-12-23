@@ -268,6 +268,13 @@ func (p preparer) Colors(ctx context.Context, _ changes.File) (*changes.Colors, 
 	return nil, context.Cause(ctx)
 }
 
+// Code gives none either: what finds them starts a clock of its own, which a
+// bubble does not end with.
+func (p preparer) Code(ctx context.Context, _ *changes.Markdown) (*changes.Code, error) {
+	time.Sleep(p.wait())
+	return nil, context.Cause(ctx)
+}
+
 type store struct {
 	mu            sync.Mutex
 	columns, rows int

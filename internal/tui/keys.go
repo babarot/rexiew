@@ -244,6 +244,9 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 	case keymap.Wrap:
 		m.settings.Diff.Wrap = !m.settings.Diff.Wrap
 		m.diff.SetSettings(m.settings.Diff)
+		return m.inSource()
+	case keymap.Rendered:
+		return m.toggleRendered()
 	case keymap.Split:
 		return m.toggleSplit()
 	case keymap.ListHide, keymap.ListPosition, keymap.ListGrow, keymap.ListShrink:
@@ -377,6 +380,9 @@ func (m *model) toggleSplit() tea.Cmd {
 		d.View = config.ViewSplit
 	}
 	m.diff.SetSettings(*d)
+	if m.diff.Rendered() {
+		return m.inSource()
+	}
 	if d.View == config.ViewSplit && !m.diff.Split() {
 		return m.say(text.Concat(text.Const("split needs "), text.Int(diffpane.MinSplitWidth),
 			text.Const(" columns: showing unified")))
@@ -425,7 +431,7 @@ func (m *model) changeList(a keymap.Action) tea.Cmd {
 func (m *model) exists(a keymap.Action) bool {
 	switch a {
 	case keymap.Down, keymap.Up, keymap.PageDown, keymap.PageUp, keymap.HalfDown, keymap.HalfUp,
-		keymap.NextFile, keymap.PrevFile, keymap.Wrap, keymap.ListHide, keymap.Refresh,
+		keymap.NextFile, keymap.PrevFile, keymap.Wrap, keymap.Rendered, keymap.ListHide, keymap.Refresh,
 		keymap.NextChange, keymap.PrevChange, keymap.ScrollLeft, keymap.ScrollRight,
 		keymap.Enter, keymap.Escape, keymap.KeyList, keymap.Quit, keymap.Interrupt,
 		keymap.FoldSection, keymap.ScrollPage,

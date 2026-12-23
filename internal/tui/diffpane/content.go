@@ -8,7 +8,6 @@ import (
 	"github.com/babarot/rexiew/internal/highlight"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
-	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
 // Content is what the pane shows: one file.
@@ -32,6 +31,12 @@ type Content struct {
 	// Colors are the parts of the code of a row, and nil when they are not
 	// known. When they come later than the text, give them to SetColors.
 	Colors func(diff.Row) []highlight.Span
+	// Rendered is the file as Markdown, to be shown in place of the lines, and
+	// nil for one that is shown as it is.
+	Rendered *Rendered
+	// AsSource tells in words why the lines are shown of a file that was to be
+	// rendered.
+	AsSource text.Line
 	// Comments are the comments on the file, by the rows of Diff.
 	Comments []Comment
 	// Note is shown in place of the lines when its Head is not empty.
@@ -141,6 +146,15 @@ func (p *Pane) Title() []draw.Run {
 	if !p.hasLines() {
 		return out
 	}
+	aside := c.AsSource
+	if p.Rendered() {
+		aside = text.Const("rendered")
+	}
+	if aside.String() != "" {
+		about := run(text.Concat(text.Const("  "), aside), draw.Style{Ink: ink.Faint})
+		about.Bold = false
+		out = append(out, about)
+	}
 	added := run(text.Concat(text.Const("  +"), text.Int(c.Diff.Added)), draw.Style{Ink: ink.Added})
 	deleted := run(text.Concat(text.Const(" -"), text.Int(c.Diff.Deleted)), draw.Style{Ink: ink.Deleted})
 	if c.Deleted {
@@ -161,21 +175,4 @@ func foldLabel(f fold, narrow bool) text.Line {
 		s += fmt.Sprintf("  @@ -%d,%d +%d,%d @@", h.OldStart, h.OldLines, h.NewStart, h.NewLines)
 	}
 	return text.Code(s)
-}
-
-// ink is the color of a part of the code on a surface.
-func ink(in theme.Inks, k highlight.Kind) draw.Style {
-	switch k {
-	case highlight.Keyword:
-		return draw.Style{Ink: in.Code.Keyword}
-	case highlight.Type:
-		return draw.Style{Ink: in.Code.Type}
-	case highlight.Constant:
-		return draw.Style{Ink: in.Code.Constant}
-	case highlight.Function:
-		return draw.Style{Ink: in.Code.Function}
-	case highlight.Comment:
-		return draw.Style{Ink: in.Code.Comment, Italic: true}
-	}
-	return draw.Style{Ink: in.Text}
 }

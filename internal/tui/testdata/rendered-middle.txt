@@ -1,0 +1,40 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
+╭ AGENTS.md  rendered  +5 -5 ──────────────────────────────────────────────────────────────────╮ ╭ Changes (2) ────────────╮
+│     Shop                                                                                     │ │ M AGENTS.md       +5 -5 │
+│                                                                                              │ │ M cart.go        +14 -2 │
+│    A small shop that runs in the terminal.                                                   │ │                         │
+│                                                                                              │ │                         │
+│    ## Use                                                                                    │ │                         │
+│                                                                                              │ │                         │
+│▎ ▎ Start it in the folder of the shop. Then press any key, or q to leave. 日本語の説明もここ │ │                         │
+│  ▎ に書いてあります。                                                                        │ │                         │
+│                                                                                              │ │                         │
+│    • tea                                                                                     │ │                         │
+│    • coffee                                                                                  │ │                         │
+│  ▎ • cake                                                                                    │ │                         │
+│                                                                                              │ │                         │
+│  ▎   func main() { shop.Open() }                                                             │ │                         │
+│                                                                                              │ │                         │
+│    ## License                                                                                │ │                         │
+│                                                                                              │ │                         │
+│  ▎ − 2 lines removed                                                                         │ │                         │
+│                                                                                              │⋮│                         │
+│    ## Last words                                                                             │ │                         │
+│                                                                                              │ │                         │
+│    Write to us.                                                                              │ │                         │
+│                                                                                              │ │                         │
+│  ▎ ⚠ 1 changed line doesn't render · m to see                                                │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  m source  ↑↓ move  ? all keys  q quit                           

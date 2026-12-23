@@ -37,6 +37,7 @@ func TestSimulation(t *testing.T) {
 				o.Settings.Panes.Frame = pick(config.FrameRounded, config.FrameSquare, config.FrameNone)
 				o.Settings.FileList.Position = pick(config.PositionRight, config.PositionLeft, config.PositionTop, config.PositionBottom)
 				o.Settings.Diff.View = pick(config.ViewUnified, config.ViewSplit)
+				o.Settings.Start.Markdown = pick(config.MarkdownSource, config.MarkdownRendered)
 				o.Problems = mistakes(rnd.IntN(3))
 			}, func(w *world) {
 				w.rnd = rand.New(rand.NewPCG(seed, 2))
@@ -91,8 +92,50 @@ func TestSendSimulation(t *testing.T) {
 	}
 }
 
+// TestRenderedSimulation is TestSimulation with little else than Markdown files
+// that are written to while they are read and commented on, in both views.
+func TestRenderedSimulation(t *testing.T) {
+	t.Parallel()
+	var both, written atomic.Int64
+	t.Run("seeds", func(t *testing.T) {
+		for seed := range uint64(15) {
+			t.Run(fmt.Sprint(seed), func(t *testing.T) {
+				t.Parallel()
+				in(t, widths[seed%3], 30, nil, func(w *world) {
+					w.rnd = rand.New(rand.NewPCG(seed, 6))
+					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 5)), files: map[string]string{}, other: comment.NewSet(time.Now),
+						deleted: map[string]bool{}, sent: map[string]bool{}, reading: true}
+					for _, p := range simPaths {
+						w.tree.files[p] = simOld
+					}
+					w.read.first, w.read.again = s.first, s.again
+					w.guard = s.nothingLost
+					s.change()
+					w.settle()
+					views := map[bool]bool{}
+					for range 200 {
+						s.step()
+						if w.m.current() && len(w.m.boxes()) > 0 {
+							views[w.m.diff.Rendered()] = true
+						}
+					}
+					s.quiet()
+					if len(views) == 2 {
+						both.Add(1)
+					}
+					written.Add(int64(w.m.set.Len()))
+				})
+			})
+		}
+	})
+	if both.Load() < 8 || written.Load() < 25 {
+		t.Errorf("%d seeds had comments in both views, and %d were written: this tests little", both.Load(), written.Load())
+	}
+}
+
 type simulation struct {
 	sending bool            // little else than sends
+	reading bool            // little else than Markdown files in both views
 	deleted map[string]bool // the comments that the other rexiew deleted
 	*world
 	rnd   *rand.Rand
@@ -136,7 +179,7 @@ func (s *simulation) step() {
 		if n < 8 {
 			msg = tea.PasteMsg{Content: what + "\n長い行"}
 		}
-	case s.sending && n < 20:
+	case (s.sending || s.reading) && n < 20:
 		what = fmt.Sprintf("comment %d", s.rnd.IntN(1000))
 		for range s.rnd.IntN(8) {
 			s.take(keyPress("j"))
@@ -152,12 +195,20 @@ func (s *simulation) step() {
 		if s.sending {
 			keys = []string{"shift+tab", "G", "c", "enter", "s", "s", "s", "s", "s", "S", "1", "2", "j", "k", "f", "n", "C", "y", "esc", "esc"}
 		}
+		if s.reading {
+			keys = []string{"m", "m", "m", "m", "c", "c", "enter", "enter", "j", "j", "k", "G", "g", "]", "[", "n", "N", "v", "e", "d", "f", "ctrl+d", "ctrl+u", "esc", "shift+tab"}
+		}
 		k := keys[s.rnd.IntN(len(keys))]
 		what, msg = "key "+k, keyPress(k)
-	case s.sending && n < 60:
+	case (s.sending || s.reading) && n < 60:
 		d := time.Duration(s.rnd.IntN(6000)) * time.Millisecond
+		if s.reading {
+			d /= 10
+		}
 		what = "wait " + d.String()
 		defer s.pass(d)
+	case s.reading && n < 80:
+		what = s.change()
 	case s.sending && n < 72:
 		what = s.session()
 	case n < 55:
@@ -331,10 +382,16 @@ func (s *simulation) change() string {
 	default:
 		for range 1 + s.rnd.IntN(3) {
 			p := simPaths[s.rnd.IntN(len(simPaths))]
+			if s.reading {
+				p = []string{"b/c.md", "README.md"}[s.rnd.IntN(2)]
+			}
 			if s.rnd.IntN(4) == 0 {
 				delete(s.files, p)
 			} else {
 				s.files[p] = numbered("new", s.rnd.IntN(60)) + strings.Repeat("長い行 ", s.rnd.IntN(60)) + numbered("same", 30)
+				if changes.IsMarkdown(p) {
+					s.files[p] = s.blocks() + numbered("same", s.rnd.IntN(31)) + "\n" + s.blocks()
+				}
 			}
 		}
 	}
@@ -342,6 +399,16 @@ func (s *simulation) change() string {
 	s.state, s.err = state, nil
 	s.read.answers <- changes.Update{Scope: s.read.at(), State: state, Changed: true}
 	return fmt.Sprintf("%d files", len(state.Files))
+}
+
+// blocks are some blocks of Markdown.
+func (s *simulation) blocks() string {
+	var b strings.Builder
+	for range s.rnd.IntN(12) {
+		b.WriteString([]string{"# Title\n\n", "Words and `code`.\nMore of them.\n\n", "- a\n- b\n", "```go\nfunc a() {}\n\n\tb()\n```\n", "<!-- unseen -->\n",
+			"\n", "| a | b |\n|---|---|\n| 1 | 日本 |\n\n", "> said\n\n", strings.Repeat("長い行 ", 60) + "\n\n", "```\n" + numbered("code", 50) + "```\n"}[s.rnd.IntN(10)])
+	}
+	return b.String()
 }
 
 // session has other agents, or has rex fail or be slow.
@@ -452,6 +519,9 @@ func (s *simulation) quiet() {
 	if m.looking.due || m.looking.on {
 		s.t.Errorf("comments of other scopes still wait: due %v, on %v", m.looking.due, m.looking.on)
 	}
+	if md := m.renders(m.shown) && m.lines != nil; md != (m.md != nil) || (md && m.md.Why == nil) != m.diff.Rendered() || m.splitting {
+		s.t.Errorf("%s is to be rendered: %v, is: %v, is made ready: %v", m.shown.Path, md, m.diff.Rendered(), m.splitting)
+	}
 	s.keys("esc", "esc", "esc", "C") // which looks once more
 	s.pass(time.Second)
 	m.over = nil
@@ -557,6 +627,7 @@ func (s *simulation) saves() string {
 // having asked for it.
 func (s *simulation) nothingLost(msg tea.Msg) func() {
 	m := s.m
+	held := slices.Clone(m.held)
 	draft, wrote := m.diff.Writing()
 	wrote = wrote && m.diff.Changed() && strings.TrimSpace(draft.Text) != ""
 	var sent map[string]bool
@@ -587,7 +658,10 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 				gone++
 			}
 		}
-		if gone > 1 || gone == 1 && m.message.text.String() != "comment deleted" {
+		// A key that was held can have deleted it, and the next one ended the
+		// message.
+		pressed := slices.ContainsFunc(held[:len(held)-min(len(m.held), len(held))], func(k heldKey) bool { return k.name == "d" })
+		if gone > 1 || gone == 1 && m.message.text.String() != "comment deleted" && !pressed {
 			s.t.Fatalf("%d comments are gone after %T %v", gone, msg, msg)
 		}
 	}

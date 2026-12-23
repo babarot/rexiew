@@ -373,6 +373,14 @@ func (p *Pane) Here() (id string, ok bool) {
 	if it.kind == foldItem {
 		return "", false
 	}
+	if it.kind == blockItem {
+		at := int(p.itemOf[p.cursor])
+		i := slices.IndexFunc(p.boxes, func(b box) bool { return b.first <= at && at <= b.last })
+		if i < 0 {
+			return "", false
+		}
+		return p.boxes[i].ID, true
+	}
 	for _, b := range p.boxes {
 		if b.has(int(it.a)) || it.b >= 0 && b.has(int(it.b)) {
 			return b.ID, true

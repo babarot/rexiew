@@ -1,0 +1,50 @@
+╭ GUIDE.md  rendered  +5 -5 ───────────────────────────────────────────────────────────────────────────────────────────────╮
+│     Guide                                                                                                                │
+│                                                                                                                          │
+│    The cart keeps the items of a visitor, and adds up what they cost.                                                    │
+│                                                                                                                          │
+│    ## Install                                                                                                            │
+│                                                                                                                          │
+│▎ ▎ Run the script once. It asks for a name, and writes config.toml to the folder (https://example.com/folder). 名前は後  │
+│  ▎ から変えられるので、迷ったら空のままで進めてください。                                                                │
+│                                                                                                                          │
+│    • first                                                                                                               │
+│    • second                                                                                                              │
+│  ▎ • third, which is new                                                                                                 │
+│                                                                                                                          │
+│    ## Use                                                                                                                │
+│                                                                                                                          │
+│  ▎   func main() {                                                                                                       │
+│  ▎       run("cart", 2) // twice                                                                                         │
+│  ▎   }                                                                                                                   │
+│                                                                                                                          │
+│    Name │ Price                                                                                                          │
+│    ─────┼──────                                                                                                          │
+│    tea  │ 3                                                                                                              │
+│                                                                                                                          │
+│  ▎ − 2 lines removed                                                                                                     │
+│                                                                                                                          │
+│    ## Notes                                                                                                              │
+│                                                                                                                          │
+│    │ Ask when in doubt.                                                                                                  │
+│                                                                                                                          │
+│    The end.                                                                                                              │
+│                                                                                                                          │
+│  ▎ ⚠ 1 changed line doesn't render · m to see                                                                            │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+│                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

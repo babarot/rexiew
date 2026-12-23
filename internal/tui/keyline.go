@@ -86,7 +86,7 @@ func (m *model) hints() []hint {
 		if _, ok := m.diff.Chosen(); ok {
 			add(keymap.Comment, m.commentWords())
 		}
-		out = append(out, m.sendHint(in))
+		out = append(out, m.sendHint(in), m.renderHint(in))
 		add(keymap.ListHide, text.Const("files"))
 	default:
 		switch {
@@ -105,6 +105,9 @@ func (m *model) hints() []hint {
 			add(keymap.Comment, m.commentWords())
 		}
 		out = append(out, m.sendHint(in))
+		if in == keymap.InDiff {
+			out = append(out, m.renderHint(in))
+		}
 		// These give way to the mark of a diff that is not up to date.
 		if !m.behind() {
 			arrows(keymap.Up, keymap.Down, text.Const("move"))

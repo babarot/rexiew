@@ -1,0 +1,48 @@
+     Guide                                      ¦
+╭─ comment · GUIDE.md:1 ──────────────────────╮ ¦
+│ Say why.                                    │ ¦
+╰─ edit · delete ─────────────────────────────╯ ¦
+                                                ¦
+    The cart keeps the items of a visitor, and  ¦
+    adds up what they cost.                     ¦
+                                                ¦
+    ## Install                                  ¦
+                                                ¦
+  ▎ Run the script once. It asks for a name,    ¦
+  ▎ and writes config.toml to the folder        ¦
+  ▎ (https://example.com/folder). 名前は後から  ¦
+  ▎ 変えられるので、迷ったら空のままで進めてく  ¦
+  ▎ ださい。                                    ¦
+                                                ¦
+ ╭  • first                                     ¦
+ │  • second                                    ¦
+ ╰▎ • third, which is new                       ¦
+╭─ comment · GUIDE.md:1 ──────────────────────╮ ¦
+│ Say why.                                    │ ¦
+╰─ edit · delete ─────────────────────────────╯ ¦
+                                                ¦
+    ## Use                                      ¦
+                                                ¦
+  ▎   func main() {                             ¦
+  ▎       run("cart", 2) // twice               ¦
+  ▎   }                                         ¦
+                                                ¦
+    Name │ Price                                ¦
+    ─────┼──────                                ¦
+    tea  │ 3                                    ¦
+                                                ¦
+  ▎ − 2 lines removed                           ¦
+╭─ comment · GUIDE.md:1 ──────────────────────╮ ¦
+│ Say why.                                    │ ¦
+╰─ edit · delete ─────────────────────────────╯ ¦
+                                                ¦
+    ## Notes                                    ¦
+                                                ¦
+    │ Ask when in doubt.                        ¦
+                                                ¦
+    The end.                                    ¦
+                                                ¦
+  ▎ ⚠ 1 changed line doesn't render · m to see  ¦
+                                                ¦
+                                                ¦
+                                                ¦

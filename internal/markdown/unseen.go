@@ -17,6 +17,8 @@ type unseen struct {
 	// url is where a link definition goes, which stays when a link that is
 	// seen uses it.
 	url string
+	// lang tells that it is the language of a piece of code.
+	lang bool
 }
 
 // use is what of the text goes to an address by a definition.
@@ -141,7 +143,7 @@ func (b *builder) info(n *ast.CodeBlock, lang string) {
 	}
 	at := n.Info.Index()
 	end := at.Start + strings.IndexAny(string(b.text[at.Start:at.Stop])+" ", " \t")
-	b.leave(unseen{from: b.base + at.Start, to: b.base + end, stays: lang != ""})
+	b.leave(unseen{from: b.base + at.Start, to: b.base + end, stays: lang != "", lang: lang != ""})
 	b.leave(unseen{from: b.base + end, to: b.base + at.Stop})
 }
 

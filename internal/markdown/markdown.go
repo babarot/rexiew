@@ -102,6 +102,20 @@ type Code struct {
 	Text string
 }
 
+// Line is line n of the code, from 1, and empty when there is none.
+func (c Code) Line(n int) string {
+	rest := c.Text
+	for ; n > 1; n-- {
+		_, after, ok := strings.Cut(rest, "\n")
+		if !ok {
+			return ""
+		}
+		rest = after
+	}
+	line, _, _ := strings.Cut(rest, "\n")
+	return line
+}
+
 // Empty reports whether there is nothing to see of the block, as with a
 // comment or the definition of a link. Without open, that is so too when all
 // of it is folded. Such a block has no rows, and gets none for its Gap.

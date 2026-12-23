@@ -29,7 +29,7 @@ type following struct {
 	// ready is the text that was prepared along with it.
 	ready struct {
 		file changes.File
-		text *changes.Text
+		prepared
 	}
 }
 
@@ -40,7 +40,7 @@ type followedMsg struct {
 	revision int
 	places   comment.Places
 	file     changes.File
-	text     *changes.Text // nil when the file did not change
+	prepared // empty when the file did not change
 }
 
 // bringIn takes in what is pending. While a comment is written it waits, since
@@ -57,11 +57,11 @@ func (m *model) bringIn() tea.Cmd {
 		return nil // there is nothing to follow them in
 	}
 	f, changed := m.next(s)
-	var t *changes.Text
+	var p prepared
 	if changed {
-		t, _ = m.files.Ready(f)
+		p, _ = m.readyOf(f)
 	}
-	known := !changed || t != nil
+	known, prepare := !changed || m.enough(f, p), m.prepare(f)
 	if s == nil || !m.unplaced && known && (s == m.state || m.set.Len() == 0) {
 		return m.commit()
 	}
@@ -69,10 +69,10 @@ func (m *model) bringIn() tea.Cmd {
 	m.running = true
 	items, revision, view := m.set.List(nil), m.revision, m.view
 	return m.call(func(ctx context.Context) tea.Msg {
-		out := followedMsg{state: s, revision: revision, file: f, text: t}
+		out := followedMsg{state: s, revision: revision, file: f, prepared: p}
 		var err error
 		if !known {
-			if out.text, err = m.files.Text(ctx, f); err != nil {
+			if out.prepared, err = prepare(ctx); err != nil {
 				return nil // the program has ended
 			}
 		}
@@ -154,9 +154,9 @@ func (m *model) onFollowed(msg followedMsg) tea.Cmd {
 	fresh := m.pending != nil && s != m.state
 	var cmds []tea.Cmd
 	if m.pending != nil {
-		m.ready.file, m.ready.text = msg.file, msg.text
+		m.ready.file, m.ready.prepared = msg.file, msg.prepared
 		cmds = append(cmds, m.commit())
-		m.ready.file, m.ready.text = changes.File{}, nil
+		m.ready.file, m.ready.prepared = changes.File{}, prepared{}
 	}
 	m.showComments()
 	switch {
