@@ -1,0 +1,115 @@
+# Using rexiew
+
+Run `rexiew` in a Git repository, or open it with its key in Rex ([install.md](install.md)). The row at the bottom shows what can be done where you are, and `?` lists every key. The keys below are the defaults.
+
+## What to look at
+
+The header has three tabs:
+
+| Key | Tab | Shows |
+|---|---|---|
+| `1` | Changes | the files that changed, as diffs |
+| `2` | Files | every file of the working tree as it is now, those that Git ignores too |
+| `3` | PR | the pull request of the branch: its description, comments, reviews and checks |
+
+What the Changes tab compares is the scope. `shift+tab` goes to the next one:
+
+| Scope | Shows |
+|---|---|
+| uncommitted | what is not committed, new files among them |
+| branch | all since the branch left its base, committed or not. The base is the default branch of `origin`; `B` chooses another, which is kept for this worktree. |
+| last turn | what changed since the agent last began to work. This needs Rex, which tells when an agent begins. A turn that began before rexiew ran is not known. |
+| commits | one commit or several. `G` lists them, `v` there chooses a range, and `enter` shows it. `shift+tab` comes by here only after that. |
+
+The diff is read again by itself when files change. `r` reads it at once.
+
+In a diff:
+
+| Key | What it does |
+|---|---|
+| `]` `[` | next and previous change |
+| `f` `F` | next and previous file |
+| `enter` | open the lines that are folded, when the cursor is on them |
+| `:` | go to a line |
+| `ctrl+f` | find in this file |
+| `/` | search the names of all files, and what is in them |
+| `\|` | old and new side by side, in a pane of 135 columns or more |
+| `w` | wrap long lines, or cut them |
+| `m` | a Markdown file as it is rendered, or its source |
+| `e` | open the file at this line in your editor |
+| `z` `p` | hide the list of files; move it to another side |
+
+In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files.
+
+## Commenting
+
+`c` opens a box below the line of the cursor. For several lines press `v` and move, or drag over the line numbers, and then `c`. `enter` saves the comment, `shift+enter` starts a new line, and `esc` cancels.
+
+`n` and `N` go to the next and the previous comment, `e` on one edits it, and `d` pressed twice deletes it. `C` lists the comments of all files.
+
+A comment stays at its lines while the file around them changes. When the lines themselves are changed it stays in their place and is marked as stale, for the agent as well.
+
+`q` quits, and keeps the comments that are not sent for the next time. They belong to the worktree, and every rexiew in it shows the same ones. `Q` pressed twice quits and drops them.
+
+## Sending
+
+The header tells who gets the comments: `send → claude · cart`. An agent is found by the status it reports to Rex, as Claude Code does. `s` sends to
+
+1. the agent that rexiew was opened beside, if it works in this worktree
+2. or, when it was opened beside none, the only agent that works in this worktree
+
+In any other case you choose from a list. `S` always shows the list. rexiew never sends by itself to an agent of another worktree, or to one whose folder is not known. It also does not paste into an agent that waits for an answer.
+
+This is what the agent gets:
+
+````text
+These are review comments on your changes. Answer the questions, and change only what a comment asks for.
+
+Worktree: /home/you/src/shop
+
+1. cart/cart.go:27 (removed)
+   ```diff
+   -	return sum
+   ```
+   Does adding up more than one coupon make sense?
+
+2. cart/cart.go:33
+   ```diff
+   +	return sum - c.coupon
+   ```
+   A coupon over the total makes this negative.
+````
+
+`agent.review_prefix` puts other words in the place of the first sentence, or none when it is empty.
+
+The review is in the input of the agent then, and you press `enter` there. The pane of the agent gets the focus for that, unless `agent.focus_after_send` is off. What was sent is no longer among the comments. When sending fails, all of them stay, and rexiew tells why. When it tells you to look at the input of the agent first, a part of the review may be there already.
+
+`y` copies the same text to the clipboard. The comments stay unsent. That is the way to use rexiew outside of Rex, where there is no agent it could send to. With no comments left, `y` in the list that `C` opens copies the last review again.
+
+### Pressing enter for you
+
+With `agent.submit_after_send = true`, rexiew presses enter in the pane of the agent after the paste, so that the agent begins at once. The header then has `send + enter →`.
+
+An enter at the wrong moment says yes to a question of the agent, or sends what you were typing there. rexiew presses it only when all of this holds:
+
+- The agent is Claude Code. rexiew does not know what the input of others looks like.
+- It is at rest, both before the paste and after it.
+- Its input was empty before the paste.
+- Its input shows all of the review after the paste, and nothing else.
+- The review is short enough to be pasted in one part.
+
+It is pressed once and never again. If something does not hold, or cannot be read off the screen, the review stays in the input, and rexiew tells what it saw: `press enter there: its input had text before`.
+
+What is left is the moment between the last look and the enter. If the agent asks something in just that moment, the enter goes to the question. Leave the setting off when your agent may ask for permission to do things that you want to decide on yourself.
+
+## After the agent is done
+
+The diff shows the files as they are now. To see only what the agent did about your comments, go to the last turn with `shift+tab`. When a newer turn has begun while you read there, `● new turn` shows at the bottom, and `r` goes to it.
+
+## The pull request
+
+`3` shows the pull request of the branch that is checked out. On a comment there that is on a line of the code, `enter` goes to that line, and `c` begins a comment for the agent that quotes it. `o` opens what is chosen in the browser. rexiew only reads it, through the command of the host, which has to be installed and signed in: `gh` for GitHub, `glab` for GitLab and `az` for Azure DevOps. For a server of your own, set its host under `[forge]` in the [settings](settings.md).
+
+## Where things are kept
+
+Your comments, the size of the list of files and the log are in `~/.local/state/rexiew`, or in `$XDG_STATE_HOME/rexiew`. The log has no text of your comments or your files. `rexiew --debug` writes more to it.

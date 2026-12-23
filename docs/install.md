@@ -1,5 +1,7 @@
 # Adding rexiew to Rex
 
+This is for a rexiew that is installed already, see the [README](../README.md#install). With home-manager, go to [With Nix](#with-nix).
+
 ```sh
 rexiew install
 rex config reload
@@ -50,16 +52,57 @@ rex.layout.block{
 
 ## With Nix
 
-Files from the Nix store cannot be written, so `rexiew install` leaves them alone and says so. With home-manager, put the module in place with the path of the package filled in, and load it from the `init.lua` you manage:
+Files in the Nix store cannot be written, so `rexiew install` leaves them alone and says so. With home-manager, put them in place yourself. The package has the module, with its own path in it:
 
 ```nix
-xdg.configFile."rex/rexiew.lua".source =
-  pkgs.replaceVars "${rexiew.src}/internal/install/rexiew.lua" {
-    rexiew = lib.getExe rexiew;
+# flake.nix
+inputs.nur-packages.url = "github:babarot/nur-packages";
+```
+
+```nix
+# a module of home-manager; inputs has to be passed to it, as with extraSpecialArgs
+{ inputs, pkgs, ... }:
+let
+  rexiew = inputs.nur-packages.packages.${pkgs.stdenv.hostPlatform.system}.rexiew;
+in
+{
+  home.packages = [ rexiew ];
+
+  xdg.configFile."rex/rexiew.lua".source = "${rexiew}/share/rexiew/rexiew.lua";
+}
+```
+
+Then load it from the `init.lua` you manage. Without the line nothing opens, and there is no key:
+
+```lua
+require("rexiew").setup{}
+```
+
+When home-manager writes that file as well, the line goes in its text:
+
+```nix
+xdg.configFile."rex/init.lua".text = ''
+  require("rexiew").setup{ key = "shift+cmd+r", placement = "split" }
+'';
+```
+
+Run `rex config reload` after each switch to a new version, as the path in the module is another one then.
+
+### The settings of rexiew
+
+`config.toml` can come from Nix too:
+
+```nix
+xdg.configFile."rexiew/config.toml".source =
+  (pkgs.formats.toml { }).generate "rexiew-config.toml" {
+    diff.wrap = false;
+    keys.send = [ "s" "ctrl+s" ];
   };
 ```
 
-A `config.toml` in the store can be read but not saved to. To save settings from within rexiew, link to a file in your dotfiles instead:
+rexiew reads it, and follows it when a switch replaces it, but cannot save to it. When you press `s` in its settings, it shows the lines to put in your Nix configuration instead, and `y` copies them. They are TOML. Until they are in the file, the values last until rexiew quits.
+
+To save from within rexiew, link to a file in your dotfiles instead. What is saved ends up there, and Git shows it as a change:
 
 ```nix
 xdg.configFile."rexiew/config.toml".source =
