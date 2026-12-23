@@ -57,6 +57,7 @@ func forSizes(t *testing.T, change func(*Options), f func(w *world)) {
 }
 
 func TestWhatsNew(t *testing.T) {
+	t.Parallel()
 	forSizes(t, nil, func(w *world) {
 		w.keys("w") // wraps in the pane
 		w.wantNot("What's new")
@@ -133,6 +134,7 @@ func TestWhatsNewScrolls(t *testing.T) {
 // TestReleaseMarks tells in the list of keys, in the notes and in the row of keys
 // what is on this computer.
 func TestReleaseMarks(t *testing.T) {
+	t.Parallel()
 	const available = "rexiew v0.2.0 is available · ? w what's new"
 	const restart = "rexiew v0.2.0 is installed · restart to use it"
 	forSizes(t, nil, func(w *world) { // out
@@ -202,6 +204,7 @@ func TestReleaseMarks(t *testing.T) {
 
 // TestNotesFail has the notes be slow, fail and be read again.
 func TestNotesFail(t *testing.T) {
+	t.Parallel()
 	forSizes(t, nil, func(w *world) {
 		w.wait = 3 * time.Second
 		w.shelf.set(func() { w.shelf.notes, w.shelf.err = release.Notes{}, errors.New("dial tcp: no such host") })
@@ -251,6 +254,7 @@ func TestNotesFail(t *testing.T) {
 
 // TestNotesLinks opens a pull request with a second press, as every link.
 func TestNotesLinks(t *testing.T) {
+	t.Parallel()
 	const url = "https://github.com/babarot/rexiew/pull/58"
 	forSizes(t, nil, func(w *world) {
 		w.keys("?", "w")
@@ -330,6 +334,7 @@ func TestReleaseIsTold(t *testing.T) {
 
 // TestReleaseWaits tells of a release only where nothing else is said or asked.
 func TestReleaseWaits(t *testing.T) {
+	t.Parallel()
 	for name, tt := range map[string]struct {
 		begin func(w *world)
 		asks  string // what is to stay in sight
@@ -419,6 +424,7 @@ func (w *world) comment(s string) {
 // TestUpdateIsTold is the first start after an update, which comes before what is
 // said of any newer release.
 func TestUpdateIsTold(t *testing.T) {
+	t.Parallel()
 	updated := func(known string) func(*Options) {
 		return func(o *Options) {
 			s, ok := o.Releases.(*shelf)
@@ -486,6 +492,7 @@ func TestRestartIsTold(t *testing.T) {
 
 // TestLooks looks at the start and then each hour, and never makes anything wait.
 func TestLooks(t *testing.T) {
+	t.Parallel()
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
 		if w.shelf.looks != 1 {
@@ -576,6 +583,7 @@ func TestReleaseWithoutKey(t *testing.T) {
 // TestReleaseLeavesTheRest keeps the marks and the hints as they are, with room
 // for the release or without.
 func TestReleaseLeavesTheRest(t *testing.T) {
+	t.Parallel()
 	row := func(w *world) string {
 		rows := strings.Split(strings.TrimRight(w.text(), "\n"), "\n")
 		return strings.TrimRight(rows[len(rows)-1], " ")
@@ -603,6 +611,7 @@ func TestReleaseLeavesTheRest(t *testing.T) {
 // TestReleaseAfterSettings has a setting that is not saved be told of in the row
 // of keys, and a release beside it or after it is saved.
 func TestReleaseAfterSettings(t *testing.T) {
+	t.Parallel()
 	const mark = "● 1 setting not saved"
 	for width := 50; width < 200; width += 7 {
 		in(t, width, 40, nil, func(w *world) {
@@ -630,6 +639,7 @@ func TestReleaseAfterSettings(t *testing.T) {
 
 // TestReleaseCheck turns the look for releases on and off in the popup.
 func TestReleaseCheck(t *testing.T) {
+	t.Parallel()
 	in(t, 170, 40, func(o *Options) { o.Settings.Release.Check = false }, func(w *world) {
 		w.files(shop()...)
 		w.shelf.set(func() { w.shelf.latest = "0.2.0" })
@@ -657,6 +667,7 @@ func TestReleaseCheck(t *testing.T) {
 // TestSettingsKeyInLists has the key of the settings do nothing in the list of
 // keys and in the release notes, as every key that is for the screen behind.
 func TestSettingsKeyInLists(t *testing.T) {
+	t.Parallel()
 	forSizes(t, nil, func(w *world) {
 		w.keys("?", ",")
 		w.want("this list")

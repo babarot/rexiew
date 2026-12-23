@@ -45,6 +45,7 @@ func TestPRScreens(t *testing.T) {
 // TestPRStates tells why there is no pull request, each in its words. That there
 // is none is said only when it is known.
 func TestPRStates(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name  string
 		place error

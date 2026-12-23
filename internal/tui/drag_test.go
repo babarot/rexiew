@@ -68,6 +68,7 @@ func manyFiles(n int) []changes.File {
 
 // TestDragBars drags every scrollbar there is by its thumb.
 func TestDragBars(t *testing.T) {
+	t.Parallel()
 	bottom := func(o *Options) { o.Settings.FileList.Position = config.PositionBottom }
 	pull := func(w *world) {
 		pr := shopPR()
@@ -227,6 +228,7 @@ func (w *world) facing() (before, after, mark bool) {
 
 // TestDragGap drags the gap where the list can be, with every kind of frame.
 func TestDragGap(t *testing.T) {
+	t.Parallel()
 	for _, position := range []string{config.PositionRight, config.PositionLeft, config.PositionTop, config.PositionBottom} {
 		for _, frame := range []string{config.FrameRounded, config.FrameSquare, config.FrameNone} {
 			t.Run(position+" "+frame, func(t *testing.T) {
@@ -352,6 +354,7 @@ func TestGapPause(t *testing.T) {
 
 // TestLostRelease has whatever tells that the button is up end a drag.
 func TestLostRelease(t *testing.T) {
+	t.Parallel()
 	for name, ends := range map[string]func(w *world){
 		"the mouse moves without a button": func(w *world) { w.send(tea.MouseMotionMsg{X: 60, Y: 9}) },
 		"a key":                            func(w *world) { w.keys("j") },

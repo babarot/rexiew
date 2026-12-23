@@ -37,6 +37,7 @@ func TestKeyNames(t *testing.T) {
 }
 
 func TestFocus(t *testing.T) {
+	t.Parallel()
 	for _, position := range []string{config.PositionRight, config.PositionLeft, config.PositionTop, config.PositionBottom} {
 		for _, frame := range []string{config.FrameRounded, config.FrameNone} {
 			in(t, 170, 40, func(o *Options) { o.Settings.FileList.Position, o.Settings.Panes.Frame = position, frame }, func(w *world) {
@@ -311,6 +312,7 @@ func TestReboundKeys(t *testing.T) {
 
 // TestKeyList has the popup take the keys and the mouse while it is open.
 func TestKeyList(t *testing.T) {
+	t.Parallel()
 	for _, width := range []int{170, 50} {
 		in(t, width, 30, nil, func(w *world) {
 			w.files(shop()...)

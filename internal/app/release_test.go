@@ -114,6 +114,7 @@ func (p *program) gone(s string) {
 
 // TestProgramRelease finds a new release, reads its notes, and updates to it.
 func TestProgramRelease(t *testing.T) {
+	t.Parallel()
 	const isOut = "rexiew v0.5.0 is out · ? w what's new"
 	dir, home := repository(t), t.TempDir()
 	hub := newSite(t, "v0.5.0")
@@ -160,6 +161,7 @@ func TestProgramRelease(t *testing.T) {
 // TestProgramReleaseOff has nobody look, by the setting and by the environment.
 // The notes are read all the same, as that is asked for.
 func TestProgramReleaseOff(t *testing.T) {
+	t.Parallel()
 	for name, tt := range map[string]struct{ config, env string }{
 		"setting":     {"[release]\ncheck = false\n", "A=b"},
 		"environment": {"", "REXIEW_NO_UPDATE_CHECK=1"},
@@ -197,6 +199,7 @@ func TestProgramReleaseOff(t *testing.T) {
 
 // TestProgramReleaseTurned turns the look for releases on and off in the popup.
 func TestProgramReleaseTurned(t *testing.T) {
+	t.Parallel()
 	last := "," + strings.Repeat("j", 12) + "l" // changes the setting in the last row
 	home := t.TempDir()
 	at := filepath.Join(home, ".config", "rexiew")
@@ -242,6 +245,7 @@ func TestProgramReleaseTurned(t *testing.T) {
 
 // TestProgramReleaseSlow has GitHub not answer. Nothing waits for it.
 func TestProgramReleaseSlow(t *testing.T) {
+	t.Parallel()
 	hub := newSite(t, "v0.5.0")
 	hub.hangs = true
 	p := hub.runs(t, "0.4.0", repository(t), t.TempDir())
@@ -260,6 +264,7 @@ func TestProgramReleaseSlow(t *testing.T) {
 
 // TestProgramOffline has nobody answer at all.
 func TestProgramOffline(t *testing.T) {
+	t.Parallel()
 	hub := newSite(t, "v0.5.0")
 	hub.Close()
 	p := hub.runs(t, "0.4.0", repository(t), t.TempDir())
@@ -276,6 +281,7 @@ func TestProgramOffline(t *testing.T) {
 // TestProgramNoRelease is a build of one's own, which asks nobody and leads to
 // the page of the releases.
 func TestProgramNoRelease(t *testing.T) {
+	t.Parallel()
 	p := startProgram(t, repository(t), nil)
 	p.wants("greeting.go")
 	p.types("?")

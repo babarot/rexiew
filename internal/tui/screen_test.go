@@ -15,6 +15,7 @@ import (
 
 // TestScreens compares whole screens with those in testdata.
 func TestScreens(t *testing.T) {
+	t.Parallel()
 	cart := func(w *world) {
 		w.files(shop()...)
 		w.want("cart/cart.go")

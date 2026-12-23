@@ -73,6 +73,7 @@ func (w *world) cursorBlock() string {
 }
 
 func TestRenderedScreens(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name string
 		do   func(*world)
@@ -137,6 +138,7 @@ func TestRenderedKey(t *testing.T) {
 
 // TestRenderedComment writes in one view and changes in the other.
 func TestRenderedComment(t *testing.T) {
+	t.Parallel()
 	for _, width := range widths {
 		in(t, width, 40, startRendered, func(w *world) {
 			renderedShop(w)
@@ -360,6 +362,7 @@ func TestNoSourceBetween(t *testing.T) {
 // TestNotRendered shows the source where there is nothing else to show, and
 // tells why.
 func TestNotRendered(t *testing.T) {
+	t.Parallel()
 	large := strings.Repeat("Some words of a long text.\n\n", 512<<10/28+10)
 	for _, tt := range []struct {
 		name     string

@@ -212,6 +212,7 @@ func TestRefresh(t *testing.T) {
 // TestNotes has what stands in place of a file without lines, and the word for
 // it in the list.
 func TestNotes(t *testing.T) {
+	t.Parallel()
 	file := func(change func(*changes.File)) changes.File {
 		f := changed("a/b.dat", "old\n", "new\n")
 		change(&f)
