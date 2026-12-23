@@ -27,15 +27,16 @@ var layers = []layer{
 	{"internal/highlight", 0, nil, []string{"github.com/alecthomas/chroma/v3"}, "What the parts of source code are: keywords, comments and so on, whatever their colors"},
 	{"internal/logging", 0, nil, nil, "The slog logger, the log file and the attribute keys"},
 	{"internal/editor", 0, nil, nil, "The command that opens a file at a line in the editor of the user, whatever the file is called"},
+	{"internal/flock", 0, nil, nil, "The lock of a file, for what several rexiew must not do at the same moment"},
 	{"internal/match", 0, nil, nil, "Where the words one searches for are in a text, by one rule for every search"},
 	{"internal/near", 0, nil, nil, "The name closest to a mistyped one, for did-you-mean"},
-	{"internal/state", 0, nil, nil, "How the screen was left, kept for the next time"},
+	{"internal/state", 0, nil, nil, "How the screen was left, kept for the next time, and replacing a file whole"},
 	{"internal/text", 0, nil, nil, "Text that others wrote made fit to draw or to send, as types only it can make"},
 	{"internal/tui/theme", 0, nil, []string{"github.com/charmbracelet/x/ansi"}, "The built-in themes, and every color of the screen by what it means"},
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
 	{"internal/turn", 0, nil, nil, "When a turn of the agents begins and ends, and whether a snapshot shows how the files were when the last one began"},
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
-	{"internal/comment", 1, []string{"internal/diff"}, nil, "The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in"},
+	{"internal/comment", 1, []string{"internal/diff", "internal/flock"}, nil, "The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in"},
 	{"internal/markdown", 1, []string{"internal/diff", "internal/text"}, []string{"github.com/yuin/goldmark/v2"}, "Markdown as blocks that know their lines in the source: the rows of each as text that says what it is, and what changed in it"},
 	{"internal/tui/draw", 1, []string{"internal/text", "internal/tui/theme"}, []string{"github.com/charmbracelet/x/ansi"}, "What every pane draws with: lines of styled text cut by cells, frames, the scrollbar and the places to press"},
 	{"internal/tui/keymap", 1, []string{"internal/near"}, nil, "The actions, their keys, and which action a key press is in each pane"},
@@ -79,7 +80,7 @@ var reach = map[string][]string{
 	"net":      {},
 	"net/http": {},
 	"os/exec":  {"internal/run"},
-	"syscall":  {"internal/app", "internal/comment", "internal/gittest", "internal/run", "internal/watch"},
+	"syscall":  {"internal/app", "internal/flock", "internal/gittest", "internal/run", "internal/watch"},
 }
 
 const module = "github.com/babarot/rexiew"

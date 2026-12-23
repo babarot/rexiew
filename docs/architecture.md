@@ -11,15 +11,16 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/highlight` | What the parts of source code are: keywords, comments and so on, whatever their colors | - | `github.com/alecthomas/chroma/v3` |
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
 | 0 | `internal/editor` | The command that opens a file at a line in the editor of the user, whatever the file is called | - | - |
+| 0 | `internal/flock` | The lock of a file, for what several rexiew must not do at the same moment | - | - |
 | 0 | `internal/match` | Where the words one searches for are in a text, by one rule for every search | - | - |
 | 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
-| 0 | `internal/state` | How the screen was left, kept for the next time | - | - |
+| 0 | `internal/state` | How the screen was left, kept for the next time, and replacing a file whole | - | - |
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
 | 0 | `internal/tui/theme` | The built-in themes, and every color of the screen by what it means | - | `github.com/charmbracelet/x/ansi` |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/turn` | When a turn of the agents begins and ends, and whether a snapshot shows how the files were when the last one began | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
-| 1 | `internal/comment` | The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in | `internal/diff` | - |
+| 1 | `internal/comment` | The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in | `internal/diff`, `internal/flock` | - |
 | 1 | `internal/markdown` | Markdown as blocks that know their lines in the source: the rows of each as text that says what it is, and what changed in it | `internal/diff`, `internal/text` | `github.com/yuin/goldmark/v2` |
 | 1 | `internal/tui/draw` | What every pane draws with: lines of styled text cut by cells, frames, the scrollbar and the places to press | `internal/text`, `internal/tui/theme` | `github.com/charmbracelet/x/ansi` |
 | 1 | `internal/tui/keymap` | The actions, their keys, and which action a key press is in each pane | `internal/near` | - |
@@ -52,7 +53,7 @@ Standard library packages that reach outside the process:
 | `net` | none |
 | `net/http` | none |
 | `os/exec` | `internal/run` |
-| `syscall` | `internal/app`, `internal/comment`, `internal/gittest`, `internal/run`, `internal/watch` |
+| `syscall` | `internal/app`, `internal/flock`, `internal/gittest`, `internal/run`, `internal/watch` |
 <!-- layers:end -->
 
 ## Rules

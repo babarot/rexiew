@@ -111,13 +111,12 @@ func (s *Store) save(name string, n int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	doc, err := s.read()
-	// A link stays one: the file it leads to is what is replaced.
-	path := s.path
-	if to, err := filepath.EvalSymlinks(path); err == nil {
-		path = to
-	}
 	switch {
 	case errors.Is(err, errBroken):
+		path := s.path
+		if to, err := filepath.EvalSymlinks(path); err == nil {
+			path = to // the file itself is kept, not the link to it
+		}
 		if err := os.Link(path, path+".broken"); err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
@@ -132,11 +131,16 @@ func (s *Store) save(name string, n int) error {
 	if err != nil {
 		return err
 	}
-	return replace(path, append(b, '\n'))
+	return Replace(s.path, append(b, '\n'))
 }
 
-// replace writes a file whole, by a temporary one beside it.
-func replace(path string, b []byte) error {
+// Replace writes a file whole, by a temporary one beside it that is renamed, so
+// nobody reads half of it. A link stays one: the file it leads to is replaced.
+// The folder is made when it is not there.
+func Replace(path string, b []byte) error {
+	if to, err := filepath.EvalSymlinks(path); err == nil {
+		path = to
+	}
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
