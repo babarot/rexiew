@@ -253,7 +253,8 @@ func TestRandom(t *testing.T) {
 	for seed := range int64(1200) {
 		w := &world{r: rand.New(rand.NewSource(seed)), now: at(0), up: true, files: 1, trouble: seed%2 == 0}
 		const saved = "saved"
-		w.tr = New(root, saved)
+		w.tr = New(root)
+		w.tr.Saved(saved, time.Time{})
 		// All of it is seen from the start, so that no turn can pass unseen
 		// but in a time without a connection.
 		w.tell()
@@ -302,7 +303,7 @@ func TestRandomGoesOnWithoutAPlace(t *testing.T) {
 	waited := 0
 	for seed := range int64(800) {
 		w := &world{r: rand.New(rand.NewSource(seed)), now: at(0), up: true, files: 1}
-		w.tr = New(root, "")
+		w.tr = New(root)
 		w.tell()
 		for range 30 {
 			w.step()
@@ -342,7 +343,7 @@ func TestRandomGoesOnWithoutAPlace(t *testing.T) {
 func TestRandomFindsTheLastTurn(t *testing.T) {
 	for seed := range int64(1200) {
 		w := &world{r: rand.New(rand.NewSource(seed)), now: at(0), up: true, files: 1}
-		w.tr = New(root, "")
+		w.tr = New(root)
 		w.tell()
 		for range 12 {
 			w.turn()

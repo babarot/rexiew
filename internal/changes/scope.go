@@ -64,6 +64,20 @@ func (c Commits) trees(ctx context.Context, r repo) (trees, error) {
 
 func (Commits) revs() []string { return nil }
 
+// Since is the working tree against a snapshot of it that was taken before. The
+// error is git.ErrTreeGone once git has removed that.
+type Since struct{ Tree git.Tree }
+
+func (s Since) trees(ctx context.Context, r repo) (trees, error) {
+	from, err := r.WholeTree(ctx, s.Tree)
+	if err != nil {
+		return trees{}, err
+	}
+	return sinceTree(ctx, r, from)
+}
+
+func (Since) revs() []string { return nil }
+
 // sinceTree compares the working tree with from.
 func sinceTree(ctx context.Context, r repo, from git.Tree) (trees, error) {
 	to, err := r.Snapshot(ctx)

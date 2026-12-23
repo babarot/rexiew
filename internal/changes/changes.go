@@ -58,6 +58,7 @@ type repo interface {
 	MergeBaseTree(ctx context.Context, base string) (git.Tree, error)
 	HeadCommit(ctx context.Context) (git.Commit, error)
 	Snapshot(ctx context.Context) (git.Tree, error)
+	WholeTree(ctx context.Context, t git.Tree) (git.Tree, error)
 	Diff(ctx context.Context, from, to git.Tree) ([]git.File, error)
 }
 

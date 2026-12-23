@@ -17,6 +17,9 @@ import (
 type Update struct {
 	// Agents are the agents of the session in the order of the screen.
 	Agents []Agent
+	// At is when Rex told the first of what is different from the Update before.
+	// To find out more about an agent can take a while after that.
+	At time.Time
 	// Err is why Agents may be out of date or lack some, until an Update
 	// comes without it. The Watcher goes on by itself.
 	Err error
@@ -37,7 +40,8 @@ type Watcher struct {
 	turn  chan struct{}  // holds one while a Next runs, which guards these:
 	jobs  sync.WaitGroup // Close waits for those that were begun
 	last  Update
-	given bool // last was given
+	given bool      // last was given
+	heard time.Time // when Rex told the first thing that last does not have
 }
 
 var errClosed = errors.New("the watcher is closed")
@@ -88,7 +92,18 @@ func (w *Watcher) Next(ctx context.Context) (Update, error) {
 	}
 	for ctx.Err() == nil {
 		next, hold := w.begin()
+		// Before the look, so that an event right after it is told of too early
+		// and never too late.
+		if at := w.m.takeHeard(); w.heard.IsZero() {
+			w.heard = at
+		}
 		u, ok := w.look()
+		if ok && !hold {
+			if u.At = w.heard; u.At.IsZero() { // nothing told of it: it was found out
+				u.At = time.Now()
+			}
+			w.heard = time.Time{}
+		}
 		if ok && !hold && (!w.given || !u.same(w.last)) {
 			if u.Err != nil && message(u.Err) != message(w.last.Err) {
 				w.c.log.Warn("cannot follow the agents", logging.KeyError, u.Err, logging.KeyStderr, run.Stderr(u.Err))

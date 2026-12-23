@@ -42,7 +42,7 @@ func wantLast(t *testing.T, tr *Tracker, want Last) {
 // "a" taken.
 func begun(t *testing.T) *Tracker {
 	t.Helper()
-	tr := New(root, "")
+	tr := New(root)
 	want(t, "at rest", tr.Agents(at(0), agents(in(Idle))), Do{})
 	want(t, "at work", tr.Agents(at(10), agents(in(Working))), Do{Snapshot: 1, From: at(9)})
 	want(t, "the snapshot", tr.Taken(1, "a", false, nil), Do{})
@@ -131,7 +131,7 @@ func TestWhenATurnBegins(t *testing.T) {
 		}, 9},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			tr := New(root, "")
+			tr := New(root)
 			var do Do
 			for _, s := range tt.steps {
 				if s.lost {
@@ -199,7 +199,8 @@ func TestATurnThatChangesFiles(t *testing.T) {
 }
 
 func TestATurnThatChangesNothingKeepsTheOneBefore(t *testing.T) {
-	tr := New(root, "kept")
+	tr := New(root)
+	tr.Saved("kept", time.Time{})
 	wantLast(t, tr, Last{Known: Ready, Tree: "kept"})
 	tr.Agents(at(0), agents(in(Idle)))
 	want(t, "at work", tr.Agents(at(10), agents(in(Working))), Do{Snapshot: 1, From: at(9)})
@@ -227,7 +228,8 @@ func TestASnapshotThatCannotBeTrusted(t *testing.T) {
 		err   error
 	}{{"a write while it was taken", true, nil}, {"it failed", false, errGit}} {
 		t.Run(tt.name, func(t *testing.T) {
-			tr := New(root, "kept")
+			tr := New(root)
+			tr.Saved("kept", time.Time{})
 			tr.Agents(at(0), agents(in(Idle)))
 			tr.Agents(at(10), agents(in(Working)))
 			want(t, "the snapshot", tr.Taken(1, "a", tt.wrote, tt.err), Do{Changed: true})
@@ -242,7 +244,8 @@ func TestASnapshotThatCannotBeTrusted(t *testing.T) {
 }
 
 func TestATurnMissedWhileTheConnectionWasLost(t *testing.T) {
-	tr := New(root, "kept")
+	tr := New(root)
+	tr.Saved("kept", time.Time{})
 	tr.Agents(at(0), agents(in(Idle)))
 	tr.Lost()
 	want(t, "at work after it", tr.Agents(at(10), agents(in(Working))), Do{Changed: true})
@@ -251,7 +254,8 @@ func TestATurnMissedWhileTheConnectionWasLost(t *testing.T) {
 
 	// When rexiew starts beside an agent at work, the turn may be the one the
 	// saved snapshot is of.
-	tr = New(root, "kept")
+	tr = New(root)
+	tr.Saved("kept", time.Time{})
 	want(t, "at work when first seen", tr.Agents(at(0), agents(in(Working))), Do{})
 	wantLast(t, tr, Last{Known: Ready, Tree: "kept"})
 }
@@ -275,7 +279,8 @@ func TestATurnThatEndsBeforeItsSnapshotIsTold(t *testing.T) {
 		{"no write", false, "a", Last{Known: Ready, Tree: "kept"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			tr := New(root, "kept")
+			tr := New(root)
+			tr.Saved("kept", time.Time{})
 			tr.Agents(at(0), agents(in(Idle)))
 			tr.Agents(at(10), agents(in(Working)))
 			want(t, "the end", tr.Agents(at(11), nil), Do{})
@@ -317,7 +322,7 @@ func TestAnswersToNothing(t *testing.T) {
 }
 
 func TestAgentHere(t *testing.T) {
-	tr := New(root, "")
+	tr := New(root)
 	for _, tt := range []struct {
 		name   string
 		agents []Agent
@@ -334,4 +339,48 @@ func TestAgentHere(t *testing.T) {
 			t.Errorf("%s: got %v", tt.name, got)
 		}
 	}
+}
+
+// TestCurrent follows whether a turn that Last does not have may have changed
+// something.
+func TestCurrent(t *testing.T) {
+	tr := New(root)
+	want := func(what string, current, another bool) {
+		t.Helper()
+		if tr.Current() != current || tr.OfAnother() != another {
+			t.Errorf("%s: current is %v and of another run %v", what, tr.Current(), tr.OfAnother())
+		}
+	}
+	agent := func(s State) []Agent { return []Agent{{State: s, Folder: root, Root: root, RootKnown: true}} }
+	at := time.Now()
+	if !tr.Saved("one", at) || tr.Saved("one", at) || tr.Saved("", at) {
+		t.Error("Saved does not tell when Last is another one")
+	}
+	want("nothing told yet", false, true)
+	tr.Agents(at, agent(Working))
+	want("a turn that was on before", false, true)
+	tr.Agents(at, agent(Idle))
+	want("at rest", true, true)
+	tr.Lost()
+	want("the agents are lost", false, true)
+	tr.Agents(at, agent(Idle))
+	began := at.Add(time.Minute)
+	do := tr.Agents(began, agent(Working))
+	want("a turn began", false, true)
+	tr.Taken(do.Snapshot, "two", false, nil)
+	want("its start is known", false, true)
+	do = tr.Wrote()
+	tr.Compared(do.Compare, "three", nil)
+	want("it changed something", true, false)
+	if tr.Saved("four", at) || tr.Last().Tree != "two" || !tr.Began().Equal(began) {
+		t.Errorf("the last turn is %+v from %v", tr.Last(), tr.Began())
+	}
+	tr.Agents(at, agent(Idle))
+	want("it is over", true, false)
+	do = tr.Agents(began, agent(Working))
+	tr.Taken(do.Snapshot, "five", false, nil)
+	do = tr.Agents(at, agent(Idle))
+	want("one is over and not compared yet", false, false)
+	tr.Compared(do.Compare, "five", nil)
+	want("it changed nothing", true, false)
 }

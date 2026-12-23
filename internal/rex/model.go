@@ -37,6 +37,7 @@ type model struct {
 	blocks map[string]*block
 	roots  map[string]*root // by folder
 	clock  int              // goes up with every event of a block
+	heard  time.Time        // when the first event came since takeHeard
 }
 
 // block is what is known of one pane. An answer that was asked for before the
@@ -88,6 +89,15 @@ func (t *try) done(err error, rest time.Duration, l limits) {
 // newModel is a model that events may or may not come to.
 func newModel(self string, l limits) *model {
 	return &model{self: self, limits: l, stale: true, blocks: map[string]*block{}, roots: map[string]*root{}}
+}
+
+// takeHeard is when the first event came since it was last called, or zero.
+func (m *model) takeHeard() time.Time {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	at := m.heard
+	m.heard = time.Time{}
+	return at
 }
 
 // connect starts the model anew for a new connection, which drop ends.
@@ -142,6 +152,9 @@ func (m *model) apply(src []byte) bool {
 	defer m.mu.Unlock()
 	if m.session == "" {
 		m.session = e.Payload.Session
+	}
+	if m.heard.IsZero() {
+		m.heard = time.Now()
 	}
 	in := e.Payload.Event
 	switch in.Type {

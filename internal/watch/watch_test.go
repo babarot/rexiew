@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -701,6 +702,46 @@ func TestWritten(t *testing.T) {
 	}
 }
 
+// TestLooked wants a look that began after a time, sooner than the rest between
+// two.
+func TestLooked(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		f := &fake{places: git.Places{Files: []string{"/f"}}}
+		w := newWatcher(f, slog.New(slog.DiscardHandler))
+		w.stat = func(string, bool) (fs.FileInfo, error) {
+			time.Sleep(time.Second)
+			return nil, fs.ErrNotExist
+		}
+		ctx, stop := context.WithCancel(t.Context())
+		var next sync.WaitGroup
+		next.Go(func() {
+			for ctx.Err() == nil {
+				_, _ = w.Next(ctx)
+			}
+		})
+		time.Sleep(5 * time.Minute) // it rests half a minute between looks now
+		for _, wait := range []time.Duration{0, time.Second / 2, 10 * time.Second, 25 * time.Second} {
+			time.Sleep(wait)
+			at := time.Now()
+			if err := w.Looked(ctx, at); err != nil {
+				t.Fatal(err)
+			}
+			if took := time.Since(at); took > 3*time.Second {
+				t.Errorf("it took %v", took)
+			}
+			if w.last.at.Before(at) {
+				t.Errorf("the look began %v before", at.Sub(w.last.at))
+			}
+		}
+		stop()
+		next.Wait()
+		if err := w.Looked(ctx, time.Now()); !errors.Is(err, context.Canceled) {
+			t.Errorf("with no one in Next: %v", err)
+		}
+	})
+}
+
 // The commit is made now, long before the time asked about, so only the
 // commit itself can tell.
 func TestWrittenByACommitInANestedRepository(t *testing.T) {
@@ -780,4 +821,123 @@ func BenchmarkCheck(b *testing.B) {
 			}
 		})
 	}
+}
+
+// No one is in Next here, so an answer that waits for a check never comes.
+func TestWrittenSince(t *testing.T) {
+	t.Parallel()
+	dir := plain(t)
+	now := time.Now()
+	touch := func(name string, when time.Time) {
+		t.Helper()
+		if err := os.Chtimes(filepath.Join(dir, name), when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	touch("a.txt", now.Add(1000*time.Hour))
+	looking := func() *Watcher {
+		t.Helper()
+		w := New(open(t, dir, gittest.Env(t)), slog.New(slog.DiscardHandler))
+		for range 2 { // the first knows of nothing to compare with
+			if _, _, err := w.check(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return w
+	}
+	w := looking()
+	from := time.Now()
+	check := func(what string, want bool) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		if got, err := w.WrittenSince(ctx, from); got != want || err != nil {
+			t.Errorf("%s: WrittenSince = %v, %v; want %v", what, got, err, want)
+		}
+	}
+	check("nothing, and a file from the future", false)
+	gittest.Write(t, dir, "x.log", "ignored\n")
+	touch(".", now.Add(-time.Hour))
+	w = looking()
+	gittest.Write(t, dir, "x.log", "ignored once more\n")
+	check("an ignored file", false)
+	for _, name := range []string{"a.txt", "src", "src/b.txt"} {
+		fi, err := os.Stat(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		touch(name, from)
+		check(name, true)
+		touch(name, time.Now())
+		check(name+" once more", true)
+		touch(name, fi.ModTime())
+	}
+	check("all as it was", false)
+
+	// What was made since the last look is found without another one.
+	gittest.Write(t, dir, "made/deep/f", "x\n")
+	for _, name := range []string{"x.log", "made/deep/f", "made/deep", "made", "."} {
+		touch(name, now.Add(-time.Hour+time.Second))
+	}
+	check("a folder made before", false)
+	touch("made/deep/f", time.Now())
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if wrote, err := w.WrittenSince(ctx, from); wrote || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("a file in it: %v, %v without a look that tells whether it is ignored", wrote, err)
+	}
+}
+
+// TestWrittenSinceInANewFolder has a folder that no check knows of. A write to
+// a file in it does not show in any folder that is known.
+func TestWrittenSinceInANewFolder(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		dir := plain(t)
+		w := started(t, open(t, dir, gittest.Env(t)))
+		old, from := time.Now().Add(-time.Hour), time.Now()
+		add := func(name string, when time.Time) {
+			t.Helper()
+			old = old.Add(time.Minute) // each time the folder above is another
+			gittest.Write(t, dir, name+"/f", "x\n")
+			for path, at := range map[string]time.Time{name + "/f": when, name: old, ".": old} {
+				if err := os.Chtimes(filepath.Join(dir, path), at, at); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		ctx, stop := context.WithCancel(t.Context())
+		var next sync.WaitGroup
+		next.Go(func() {
+			for ctx.Err() == nil {
+				_, _ = w.Next(ctx)
+			}
+		})
+		gittest.Write(t, dir, "new.log", "ignored\n")
+		for path, at := range map[string]time.Time{"new.log": from, ".": old} {
+			if err := os.Chtimes(filepath.Join(dir, path), at, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+		if got, err := w.WrittenSince(ctx, from); got || err != nil {
+			t.Errorf("a new file that is ignored: %v, %v", got, err)
+		}
+		for _, want := range []bool{false, true} {
+			name, when := "before", old
+			if want {
+				name, when = "since", from
+			}
+			time.Sleep(10 * time.Millisecond) // the clock stands still during a check
+			add(name, when)
+			if got, err := w.WrittenSince(ctx, from); got != want || err != nil {
+				t.Errorf("a new folder with a file from %s: %v, %v", name, got, err)
+			}
+			if err := w.Looked(ctx, time.Now()); err != nil {
+				t.Error(err)
+			}
+		}
+		stop()
+		next.Wait()
+	})
 }

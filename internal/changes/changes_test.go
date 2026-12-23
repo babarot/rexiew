@@ -2,6 +2,7 @@ package changes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -168,5 +169,41 @@ func TestGoneAfterRefresh(t *testing.T) {
 	}
 	if u := next(t, r); listed(u.State) != "" {
 		t.Errorf("the file that is gone is still there:\n%s", listed(u.State))
+	}
+}
+
+func TestSince(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "repo")
+	gittest.Init(t, dir)
+	gittest.Write(t, dir, "a.txt", "one\n")
+	gittest.Commit(t, dir, "one")
+	gittest.Write(t, dir, "mine.txt", "from before the turn\n")
+	g := open(t, dir)
+	from, err := g.Snapshot(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gittest.Write(t, dir, "a.txt", "one\ntwo\n")
+	r := NewReader(g, Since{from}, quiet)
+	if u := next(t, r); u.Err != nil || listed(u.State) != "M a.txt +1 -0" {
+		t.Errorf("%v, %v", listed(u.State), u.Err)
+	}
+	gittest.Commit(t, dir, "two") // changes no file
+	r.Refresh()
+	if u := next(t, r); u.Err != nil || listed(u.State) != "M a.txt +1 -0" {
+		t.Errorf("after a commit: %v, %v", listed(u.State), u.Err)
+	}
+	gittest.Write(t, dir, "never.txt", "committed\n")
+	if from, err = g.Snapshot(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "never.txt")); err != nil {
+		t.Fatal(err)
+	}
+	gittest.Git(t, dir, "prune", "--expire=now")
+	r.SetScope(Since{from})
+	if u := next(t, r); !errors.Is(u.Err, git.ErrTreeGone) || u.State != nil {
+		t.Errorf("once git has removed it: %+v", u)
 	}
 }

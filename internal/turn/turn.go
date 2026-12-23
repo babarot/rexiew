@@ -25,10 +25,10 @@ type Do struct {
 	// once, and whether a file was written from From until the snapshot was
 	// done. The answer goes to Taken with this number.
 	//
-	// What was written can only be told once the watcher of the files has begun
-	// and ended a look after the snapshot was done: before that it does not
-	// know of a file that was made in the meantime. To ask it sooner is to take
-	// a snapshot for good that is not.
+	// A file has only the time of its last write. One written while the snapshot
+	// was taken and once more after it cannot be told from one written after it
+	// alone, so any write from From on is to count. To look right after the
+	// snapshot keeps those few that count for nothing.
 	Snapshot int
 	From     time.Time
 	// Compare, unless zero, asks for a snapshot, taken from now on, to compare
@@ -94,7 +94,14 @@ type Tracker struct {
 	starts, compares map[int]*run
 
 	last   Last
-	lastOf int // the number of the turn that last is about
+	began  time.Time // when the turn that last is about did, or zero
+	lastOf int       // the number of that turn
+	// another is that Saved told of it.
+	another bool
+	// gap is the number of the last turn that was on or over when the agents were
+	// lost, or 0 before they were seen first. A turn that nobody saw may have come
+	// after it.
+	gap int
 }
 
 // lookup is about the agents in one folder.
@@ -123,6 +130,7 @@ const (
 // run is a turn that was seen to begin.
 type run struct {
 	n     int
+	began time.Time
 	tree  string // the snapshot of its start; empty until it is taken
 	ended bool
 	// wrote is that files changed since the last comparison began.
@@ -132,13 +140,47 @@ type run struct {
 }
 
 // New makes a Tracker for the working tree whose top folder is root, a real
-// path. saved is the tree of the last turn from an earlier run, or empty.
-func New(root, saved string) *Tracker {
-	t := &Tracker{root: root, fresh: true, starts: map[int]*run{}, compares: map[int]*run{}, looked: map[string]lookup{}}
-	if saved != "" {
-		t.last = Last{Known: Ready, Tree: saved}
+// path.
+func New(root string) *Tracker {
+	return &Tracker{root: root, fresh: true, starts: map[int]*run{}, compares: map[int]*run{}, looked: map[string]lookup{}}
+}
+
+// Saved tells of the last turn that another run saw, with the tree it began
+// with. It is of no use when this one saw a turn since it follows the agents. It
+// reports whether Last is another one than before.
+func (t *Tracker) Saved(tree string, began time.Time) (changed bool) {
+	if t.Seen() || tree == "" {
+		return false
 	}
-	return t
+	l := Last{Known: Ready, Tree: tree}
+	changed = t.last != l
+	t.last, t.began, t.lastOf, t.another = l, began, t.gap, true
+	return changed
+}
+
+// Began is when the turn of Last did, and zero when that is not known.
+func (t *Tracker) Began() time.Time { return t.began }
+
+// OfAnother tells whether Last is what Saved told.
+func (t *Tracker) OfAnother() bool { return t.another }
+
+// Seen tells whether Last is about a turn that began since the agents are
+// followed without a gap, so that no other can have come after it unseen.
+func (t *Tracker) Seen() bool { return t.last.Known != None && t.lastOf > t.gap }
+
+// Unseen tells whether a turn may be on that was not seen to begin. After the
+// agents were lost in a turn, one that works may be in another by now.
+func (t *Tracker) Unseen() bool {
+	return t.fresh || t.phase != rest && t.phase != inTurn || t.now != nil && t.now.n <= t.gap
+}
+
+// Current tells whether no turn after that of Last can have changed anything
+// yet, as far as this Tracker followed the agents.
+func (t *Tracker) Current() bool {
+	if t.Unseen() || t.now != nil && !t.now.settled {
+		return false
+	}
+	return len(t.starts) == 0 && len(t.compares) == 0
 }
 
 // Last is the last turn as far as it is known.
@@ -154,7 +196,7 @@ func (t *Tracker) AgentHere() bool { return t.here }
 // Lost tells that the agents cannot be followed for now. What they do next may
 // have begun in the meantime.
 func (t *Tracker) Lost() {
-	t.fresh = true
+	t.fresh, t.gap = true, t.turns
 	t.left = time.Time{}
 	clear(t.looked)
 }
@@ -205,7 +247,7 @@ func (t *Tracker) Agents(now time.Time, agents []Agent) Do {
 		case t.phase == rest || t.phase == unsure:
 			t.phase = amid
 			t.turns++
-			return Do{Changed: t.settle(t.turns, Last{Known: Missed})}
+			return Do{Changed: t.settle(&run{n: t.turns, began: t.left}, Last{Known: Missed})}
 		case t.phase == unseen:
 			t.phase = amid
 		}
@@ -257,7 +299,7 @@ func (t *Tracker) lookUp(now time.Time, agents []Agent) (rest []Agent, reach loo
 func (t *Tracker) begin() Do {
 	t.phase = inTurn
 	t.turns++
-	t.now = &run{n: t.turns}
+	t.now = &run{n: t.turns, began: t.left}
 	t.jobs++
 	t.starts[t.jobs] = t.now
 	return Do{Snapshot: t.jobs, From: t.left.Add(-before)}
@@ -276,6 +318,7 @@ func (t *Tracker) end() Do {
 }
 
 func (t *Tracker) compare(r *run) Do {
+	delete(t.compares, r.comparing) // no answer to that one counts any more
 	t.jobs++
 	r.comparing, r.wrote = t.jobs, false
 	t.compares[t.jobs] = r
@@ -292,7 +335,7 @@ func (t *Tracker) Taken(job int, tree string, wrote bool, err error) Do {
 	delete(t.starts, job)
 	if err != nil || wrote || tree == "" {
 		r.settled = true
-		return Do{Changed: t.settle(r.n, Last{Known: Missed})}
+		return Do{Changed: t.settle(r, Last{Known: Missed})}
 	}
 	r.tree = tree
 	// A turn that is over by now may have written after its snapshot.
@@ -322,8 +365,8 @@ func (t *Tracker) Compared(job int, tree string, err error) Do {
 		return Do{}
 	}
 	delete(t.compares, job)
-	if r.comparing != job || r.settled {
-		return Do{} // the one at the end of the turn is under way, or was here
+	if r.settled {
+		return Do{}
 	}
 	r.comparing = 0
 	failed := err != nil || tree == ""
@@ -332,7 +375,7 @@ func (t *Tracker) Compared(job int, tree string, err error) Do {
 		// When it cannot be told whether the turn changed anything, it is
 		// still the last one, and its start is known.
 		r.settled = true
-		return Do{Changed: t.settle(r.n, Last{Known: Ready, Tree: r.tree})}
+		return Do{Changed: t.settle(r, Last{Known: Ready, Tree: r.tree})}
 	case r.ended:
 		r.settled = true
 	case failed:
@@ -343,13 +386,13 @@ func (t *Tracker) Compared(job int, tree string, err error) Do {
 	return Do{}
 }
 
-// settle makes l, which is about turn n, the last turn. The answers about an
+// settle makes l, which is about r, the last turn. The answers about an
 // earlier turn may come after those about a later one.
-func (t *Tracker) settle(n int, l Last) (changed bool) {
-	if n <= t.lastOf {
+func (t *Tracker) settle(r *run, l Last) (changed bool) {
+	if r.n <= t.lastOf {
 		return false
 	}
-	t.lastOf = n
+	t.lastOf, t.began, t.another = r.n, r.began, false
 	changed = t.last != l
 	t.last = l
 	return changed

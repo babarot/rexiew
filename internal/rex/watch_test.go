@@ -110,6 +110,34 @@ func TestWatch(t *testing.T) {
 	}
 }
 
+// The time of an Update is that of the first event it tells of, also when no one
+// waited or when more was asked before it could be told, and never that of one
+// from before.
+func TestWatchTellsWhen(t *testing.T) {
+	t.Parallel()
+	f := newFake(t)
+	ev := f.events(1)
+	f.view(tab("w1", "t", "b1:x"))
+	f.agent("b1", "pi", "idle", "/shop")
+	w := f.watch()
+	w.wants("b1 x t idle /shop /shop")
+	ev.send(statusEvent("b1", "pi", "idle")) // nothing new
+	w.quiet()
+
+	before := time.Now()
+	ev.send(statusEvent("b1", "pi", "working"))
+	eventually(t, "the event is there", func() bool {
+		w.w.m.mu.Lock()
+		defer w.w.m.mu.Unlock()
+		return !w.w.m.heard.IsZero()
+	})
+	after := time.Now()
+	time.Sleep(50 * time.Millisecond)
+	if u := w.next(); show(u.Agents) != "b1 x t working /shop /shop" || u.At.Before(before) || u.At.After(after) {
+		t.Errorf("%s, told %v after the event", show(u.Agents), u.At.Sub(before))
+	}
+}
+
 // A change to the tabs is asked for, however many events tell of it.
 func TestWatchAsksOnce(t *testing.T) {
 	t.Parallel()

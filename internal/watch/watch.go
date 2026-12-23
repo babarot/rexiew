@@ -58,8 +58,12 @@ type Watcher struct {
 	due   time.Time     // when the next check may start
 	retry time.Duration // the wait after the last failure; zero after a success
 
+	hurry chan struct{} // holds one when the next check is not to wait
+
 	mu   sync.Mutex
 	last *look // nil until a check succeeds; never changed once it is here
+	// looked is closed when last becomes another one.
+	looked chan struct{}
 }
 
 // repo is what a Watcher needs of a *git.Repo.
@@ -74,7 +78,7 @@ type repo interface {
 func New(r *git.Repo, log *slog.Logger, revs ...string) *Watcher { return newWatcher(r, log, revs...) }
 
 func newWatcher(r repo, log *slog.Logger, revs ...string) *Watcher {
-	return &Watcher{repo: r, log: log, stat: statPath, revs: revs}
+	return &Watcher{repo: r, log: log, stat: statPath, revs: revs, hurry: make(chan struct{}, 1), looked: make(chan struct{})}
 }
 
 // Next waits until something changed since the last call returned, and tells
@@ -90,7 +94,7 @@ func newWatcher(r repo, log *slog.Logger, revs ...string) *Watcher {
 // One call at a time.
 func (w *Watcher) Next(ctx context.Context) (Change, error) {
 	for {
-		if err := sleepUntil(ctx, w.due); err != nil {
+		if err := w.sleep(ctx); err != nil {
 			return Change{}, err
 		}
 		start := time.Now()
@@ -118,12 +122,14 @@ func rest(took time.Duration) time.Duration {
 	return min(max(restFactor*took, interval), maxRest)
 }
 
-func sleepUntil(ctx context.Context, due time.Time) error {
-	if d := time.Until(due); d > 0 {
+// sleep waits until the next check is due, or Looked asks for it.
+func (w *Watcher) sleep(ctx context.Context) error {
+	if d := time.Until(w.due); d > 0 {
 		t := time.NewTimer(d)
 		defer t.Stop()
 		select {
 		case <-t.C:
+		case <-w.hurry:
 		case <-ctx.Done():
 		}
 	}
@@ -170,6 +176,8 @@ func (w *Watcher) check(ctx context.Context) (ch Change, listing time.Duration, 
 	now.at = at
 	w.mu.Lock()
 	w.last = now
+	close(w.looked)
+	w.looked = make(chan struct{})
 	w.mu.Unlock()
 	return ch, listing, nil
 }
@@ -178,6 +186,31 @@ func (w *Watcher) lastLook() *look {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.last
+}
+
+// Looked waits until a check that began at at or later has succeeded, and has
+// Next make one now rather than after its rest. Whoever wants to know what was
+// written until some moment waits for that first: a file that was made since
+// the last check is not known to Written. It waits for ever while no one is in
+// Next. The error is for the end of ctx only, and is its cause.
+func (w *Watcher) Looked(ctx context.Context, at time.Time) error {
+	for {
+		w.mu.Lock()
+		last, looked := w.last, w.looked
+		w.mu.Unlock()
+		if last != nil && !last.at.Before(at) {
+			return nil
+		}
+		select {
+		case w.hurry <- struct{}{}:
+		default:
+		}
+		select {
+		case <-looked:
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		}
+	}
 }
 
 // Written tells whether a file or folder that counts was written at from, at
@@ -195,4 +228,44 @@ func (w *Watcher) Written(ctx context.Context, from, to time.Time) (bool, error)
 		return false, ErrNotReady
 	}
 	return w.written(ctx, last, from, to)
+}
+
+// WrittenSince tells whether a file or folder that counts was written at from
+// or later, up to now. A file that is written again and again has only the last
+// time, so there is no telling of a write before some later moment: whoever
+// wants to know that asks at that moment, and a write right after it counts as
+// well.
+//
+// It looks at once at all that the last check knew of, and at what is new in the
+// folders that changed since, so that the answer is about hardly more than the
+// moment it was asked. Only when it is not clear whether something new is
+// ignored, or there is very much of it, it waits for the next check, and for the
+// first when there was none. It waits for ever while no one is in Next.
+func (w *Watcher) WrittenSince(ctx context.Context, from time.Time) (bool, error) {
+	asked, last := time.Now(), w.lastLook()
+	if last == nil {
+		if err := w.Looked(ctx, time.Time{}); err != nil {
+			return false, err
+		}
+		asked, last = time.Now(), w.lastLook()
+	}
+	wrote, dirs, sure, err := w.writtenSince(ctx, last, from)
+	if err != nil || wrote {
+		return wrote, err
+	}
+	var paths map[string]bool
+	if sure {
+		paths, sure, err = w.unknownSince(ctx, last, dirs, from)
+		if err != nil || sure && len(paths) == 0 {
+			return false, err
+		}
+	}
+	if err := w.Looked(ctx, asked); err != nil {
+		return false, err
+	}
+	now := w.lastLook()
+	if sure {
+		return now.has(paths), nil
+	}
+	return w.newSince(ctx, now, last, from)
 }

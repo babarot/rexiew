@@ -105,6 +105,13 @@ func (w *world) CommitTree(_ context.Context, rev string) (git.Tree, error) {
 	return git.Tree(rev), nil
 }
 
+func (w *world) WholeTree(_ context.Context, t git.Tree) (git.Tree, error) {
+	if string(t) == w.lost {
+		return "", git.ErrTreeGone
+	}
+	return t, nil
+}
+
 func (w *world) HeadCommit(context.Context) (git.Commit, error) {
 	return git.Commit{ID: "1", Subject: w.head}, nil
 }
