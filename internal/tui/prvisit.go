@@ -252,7 +252,8 @@ func (m *model) reopened() {
 func (m *model) toFileOf(v visit) tea.Cmd {
 	held := m.held
 	m.leavePull()
-	m.over, m.inList = nil, false
+	m.closePopup()
+	m.inList = false
 	to := filesTab
 	if f, ok := m.byPath[v.path]; ok && m.state != nil && m.view.Scope != comment.Commits && why(f) == hasLines {
 		to = changesTab

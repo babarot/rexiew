@@ -318,7 +318,7 @@ func (m *model) arrangePull(l layout) {
 		p.SetListSize(in.w, in.h, false)
 	}
 	if m.over == popup(list) && (!l.narrow || m.pr.ready == nil) {
-		m.over = nil
+		m.closePopup()
 	}
 	p.SetListFocused(m.pr.open && m.listFocused() || m.over == popup(list))
 }
@@ -327,7 +327,7 @@ func (m *model) arrangePull(l layout) {
 type pullPopup struct{ m *model }
 
 func (m *model) openPullList() {
-	m.over = pullPopup{m}
+	m.openPopup(pullPopup{m})
 	m.arrange()
 	m.pr.pane.ToChosen()
 }
@@ -342,11 +342,11 @@ func (p pullPopup) do(a keymap.Action) tea.Cmd {
 	pane := p.m.pr.pane
 	switch a {
 	case keymap.Escape, keymap.Quit, keymap.ListHide:
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Enter:
 		return p.after(pane.Enter())
 	case keymap.Search, keymap.Find, keymap.GotoLine, keymap.BasePick, keymap.Comment: // what is typed next is for those
-		p.m.over = nil
+		p.m.closePopup()
 		return p.m.do(a)
 	case keymap.Fold:
 		pane.Fold()
@@ -361,7 +361,7 @@ func (p pullPopup) do(a keymap.Action) tea.Cmd {
 func (p pullPopup) after(did prpane.Did) tea.Cmd {
 	switch did {
 	case prpane.Showed, prpane.Again:
-		p.m.over = nil
+		p.m.closePopup()
 	case prpane.Waits:
 		return p.m.waitPress()
 	}

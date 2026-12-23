@@ -116,7 +116,7 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 	if m.over != nil {
 		p, ok := hit.Target.(popupPlace)
 		if !ok {
-			m.over = nil
+			m.closePopup()
 			return nil
 		}
 		hit.Target = p.target

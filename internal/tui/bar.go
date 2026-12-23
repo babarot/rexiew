@@ -261,7 +261,8 @@ func (b *bar) hints() []hint {
 func (m *model) goPlace(at spot) tea.Cmd {
 	pull := m.pr.open
 	m.leavePull()
-	m.over, m.inList = nil, false
+	m.closePopup()
+	m.inList = false
 	m.heading, m.target = false, target{}
 	shows := m.shows(at.path)
 	newer, gone := false, false

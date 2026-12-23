@@ -156,7 +156,7 @@ func (m *model) onAsked(msg askedMsg) tea.Cmd {
 	case len(c.Options) == 0:
 		m.out.leaving = false
 		if listed {
-			m.over = nil
+			m.closePopup()
 		}
 		if msg.Err != nil {
 			return m.say(m.orCopy(text.Concat(text.Const("cannot ask for the agents: "), text.Clean(msg.Err.Error()).Line())))

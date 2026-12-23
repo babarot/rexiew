@@ -71,7 +71,7 @@ type (
 func (m *model) openBases() tea.Cmd {
 	p := &basesPopup{m: m, filter: field.NewLine(maxFilter), now: time.Now()}
 	p.filter.SetPen(m.pen)
-	m.over = p
+	m.openPopup(p)
 	return m.call(func(ctx context.Context) tea.Msg {
 		bs, err := m.refs.Branches(ctx)
 		if err != nil {
@@ -186,7 +186,7 @@ func (p *basesPopup) do(a keymap.Action) tea.Cmd {
 			p.filter.SetText("")
 			return p.filtered()
 		}
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Enter:
 		return p.use()
 	default:
@@ -199,7 +199,7 @@ func (p *basesPopup) use() tea.Cmd {
 	if p.at >= len(p.rows) {
 		return nil
 	}
-	p.m.over = nil
+	p.m.closePopup()
 	return p.m.useBase(p.rows[p.at].name)
 }
 

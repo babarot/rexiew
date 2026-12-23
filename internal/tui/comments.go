@@ -316,7 +316,7 @@ func (m *model) countComments() {
 	m.list.SetComments(m.set.Count(m.seen()))
 	m.quotes()
 	if p, ok := m.over.(*commentsPopup); ok && !p.reload() {
-		m.over = nil
+		m.closePopup()
 	}
 }
 

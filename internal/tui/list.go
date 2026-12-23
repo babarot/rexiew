@@ -45,7 +45,7 @@ func (m *model) afterList(did listpane.Did, entered bool) tea.Cmd {
 	switch did {
 	case listpane.Showed:
 		if m.narrow() {
-			m.over = nil
+			m.closePopup()
 		} else if entered {
 			m.inList = false
 		}

@@ -589,7 +589,7 @@ func TestSearchStreams(t *testing.T) {
 		w.pass(8 * time.Second)
 		w.want("internal/tax")
 		// What a search before this one had on its way is for nobody.
-		if p := w.m.search; p != nil {
+		if p, ok := w.m.over.(*searchPopup); ok {
 			n := len(p.hits)
 			w.send(foundMsg{p: p, n: p.looks.n - 1, drop: t.Context(), found: foundPart{hits: p.hits[:1], ends: true}})
 			if len(p.hits) != n {

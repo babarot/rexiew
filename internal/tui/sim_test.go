@@ -682,7 +682,7 @@ func (s *simulation) quiet() {
 		// looked for when they are to be seen, in the list, as below.
 		s.keys("esc", "esc", "esc", "C")
 		s.pass(time.Second)
-		m.over = nil
+		m.closePopup()
 		s.placed()
 		s.sameInFile()
 		return
@@ -724,7 +724,7 @@ func (s *simulation) quiet() {
 	s.rendersRight()
 	s.keys("esc", "esc", "esc", "C") // which looks once more
 	s.pass(time.Second)
-	m.over = nil
+	m.closePopup()
 	s.placed()
 	s.sameInFile()
 	if m.state == nil || len(m.state.Files) == 0 {
@@ -741,7 +741,7 @@ func (s *simulation) quiet() {
 	}
 	// The pane has the file too, and not only the model.
 	s.send(tea.WindowSizeMsg{Width: 200, Height: 60})
-	m.over = nil
+	m.closePopup()
 	s.want(content(m.shown, &changes.Text{}, nil).Name.String())
 }
 

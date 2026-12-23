@@ -52,7 +52,7 @@ func (m *model) openComments() tea.Cmd {
 	}
 	m.looking.due = true // what they are compared with may have moved
 	p := &commentsPopup{m: m, items: m.set.List(m.list.Paths()), sends: m.out.history.Len()}
-	m.over = p
+	m.openPopup(p)
 	if m.current() {
 		c, _ := m.diff.Cursor()
 		for _, b := range m.page.Boxes { // from the top down
@@ -148,16 +148,16 @@ func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 		if asked != "" {
 			return p.m.say(text.Const("kept the comment"))
 		}
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Quit, keymap.Comments:
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Send, keymap.SendTo:
 		if len(p.items) > 0 {
-			p.m.over = nil
+			p.m.closePopup()
 		}
 		return p.m.startSend(a == keymap.SendTo)
 	case keymap.Copy:
-		p.m.over = nil
+		p.m.closePopup()
 		return p.m.copyComments()
 	case keymap.Enter:
 		return p.m.goTo(id, false)
@@ -433,7 +433,8 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 		return m.openTo(target{id, i.Place.Path, edit})
 	}
 	m.list.ShowFile(i.Place.Path)
-	m.over, m.inList = nil, false
+	m.closePopup()
+	m.inList = false
 	m.target = target{id, i.Place.Path, edit}
 	if cmd := m.follow(); cmd != nil {
 		return cmd
@@ -445,7 +446,8 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 func (m *model) headFor(v comment.View, t target) tea.Cmd {
 	held := m.held
 	m.leavePull()
-	m.over, m.inList = nil, false
+	m.closePopup()
+	m.inList = false
 	var cmds []tea.Cmd
 	if v.Scope == comment.Files {
 		cmds = append(cmds, m.switchTab(filesTab, spot{}))

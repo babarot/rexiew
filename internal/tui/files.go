@@ -357,7 +357,8 @@ func (m *model) inClosed(path string) bool {
 // from there.
 func (m *model) openTo(t target) tea.Cmd {
 	folder, _ := m.list.Closed(t.path)
-	m.over, m.inList = nil, false
+	m.closePopup()
+	m.inList = false
 	m.target, m.heading, m.all.opening = t, true, true
 	needed := append(m.commented(), t.path)
 	return m.call(func(ctx context.Context) tea.Msg {

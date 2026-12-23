@@ -13,7 +13,7 @@ import (
 )
 
 // popup is a box over the panes. While one is open it has all the keys and
-// the mouse. Whatever closes it sets model.over to nil.
+// the mouse.
 type popup interface {
 	// keys is where its keys are looked up, and hints what the row of keys
 	// tells of them.
@@ -28,6 +28,20 @@ type popup interface {
 	place(rows int) area
 	arrange(w, h int)
 	view() (title []draw.Run, lines []draw.Line, places draw.Places)
+}
+
+// openPopup has p in place of the popup that is open, and closePopup none. Nothing
+// else changes model.over.
+func (m *model) openPopup(p popup) {
+	m.closePopup()
+	m.over = p
+}
+
+func (m *model) closePopup() {
+	if p, ok := m.over.(*searchPopup); ok {
+		p.end()
+	}
+	m.over = nil
 }
 
 // writer is a popup that has a line to write in, which gets what is typed, or
@@ -122,7 +136,7 @@ func (m *model) clip(l draw.Line, from, to int) draw.Line {
 type filesPopup struct{ m *model }
 
 func (m *model) openFiles() {
-	m.over = filesPopup{m}
+	m.openPopup(filesPopup{m})
 	m.arrange()
 	m.list.ToShown()
 }
@@ -136,11 +150,11 @@ func (p filesPopup) hints() []hint {
 func (p filesPopup) do(a keymap.Action) tea.Cmd {
 	switch a {
 	case keymap.Escape, keymap.Quit, keymap.ListHide:
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Enter:
 		return p.m.afterList(p.m.list.Enter(), true)
 	case keymap.Search, keymap.Find, keymap.GotoLine, keymap.BasePick, keymap.Comment: // what is typed next is for those
-		p.m.over = nil
+		p.m.closePopup()
 		return p.m.do(a)
 	default:
 		move(p.m.list, a)
@@ -185,7 +199,7 @@ func (m *model) openKeys() {
 	}
 	p.help = keyhelp.New(m.theme, p.told())
 	p.help.SetPen(m.pen)
-	m.over = p
+	m.openPopup(p)
 }
 
 // told is what the list of keys is made from.
@@ -211,7 +225,7 @@ func (p *keysPopup) hints() []hint {
 func (p *keysPopup) do(a keymap.Action) tea.Cmd {
 	switch a {
 	case keymap.Escape, keymap.Quit, keymap.KeyList:
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Down:
 		p.help.Scroll(1)
 	case keymap.Up:

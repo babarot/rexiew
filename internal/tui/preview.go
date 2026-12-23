@@ -89,7 +89,7 @@ func (v *preview) load() tea.Cmd {
 func (m *model) onPreview(msg previewMsg) tea.Cmd {
 	v := msg.v
 	v.loading = false
-	if m.search == nil || m.search.preview != v || v.want.path == "" {
+	if p, ok := m.over.(*searchPopup); !ok || p.preview != v || v.want.path == "" {
 		return nil
 	}
 	if v.want.path != msg.entry.Path {

@@ -41,7 +41,7 @@ type agentsPopup struct {
 
 func (m *model) openAgents() *agentsPopup {
 	p := &agentsPopup{m: m}
-	m.over = p
+	m.openPopup(p)
 	return p
 }
 
@@ -73,7 +73,7 @@ func (p *agentsPopup) do(a keymap.Action) tea.Cmd {
 	p.free = false
 	switch a {
 	case keymap.Escape, keymap.Quit:
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Enter:
 		return p.pick(p.at)
 	default:
@@ -101,7 +101,7 @@ func (p *agentsPopup) pick(n int) tea.Cmd {
 	case p.early():
 		return p.m.say(text.Concat(text.Const("press again to send to "), p.choice.Options[n].Name()))
 	}
-	p.m.over = nil
+	p.m.closePopup()
 	return p.m.sendTo(p.choice.Options[n].Agent)
 }
 

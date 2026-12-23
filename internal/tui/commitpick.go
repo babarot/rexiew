@@ -53,7 +53,7 @@ type historyMsg struct {
 // be closed: then they are for nobody.
 func (m *model) openCommits() tea.Cmd {
 	p := &commitsPopup{m: m, base: m.base, now: time.Now()}
-	m.over = p
+	m.openPopup(p)
 	return m.call(func(ctx context.Context) tea.Msg {
 		h, err := m.refs.History(ctx, p.base)
 		if err != nil {
@@ -136,9 +136,9 @@ func (p *commitsPopup) do(a keymap.Action) tea.Cmd {
 			p.ranged = false
 			return nil
 		}
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Quit, keymap.CommitPick:
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Select:
 		if p.n > 0 {
 			p.ranged, p.end = !p.ranged, p.at
@@ -156,7 +156,7 @@ func (p *commitsPopup) open() tea.Cmd {
 		return nil
 	}
 	to, from := p.chosen()
-	p.m.over = nil
+	p.m.closePopup()
 	return p.m.useCommits(p.history.Commits[from], p.history.Commits[to], from-to+1)
 }
 

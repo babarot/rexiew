@@ -121,7 +121,6 @@ func (m *model) diffRows(l layout) area {
 // arrange gives the panes their sizes. It is done after every message, since
 // much can change them, and costs nothing when they stay.
 func (m *model) arrange() {
-	m.endSearch()
 	m.barStays()
 	l := m.layout()
 	in := m.diffRows(l)
@@ -144,7 +143,7 @@ func (m *model) arrange() {
 		in = m.inside(l.list, false)
 		m.list.SetSize(in.w, in.h, false)
 		if m.over == popup(files) {
-			m.over = nil // the list has a pane again
+			m.closePopup() // the list has a pane again
 		}
 	}
 	m.list.SetFocused(m.listFocused() || m.over == popup(files))

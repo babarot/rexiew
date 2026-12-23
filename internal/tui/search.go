@@ -39,7 +39,6 @@ const (
 // searching is the popup of the search and what it was closed with.
 type searching struct {
 	searcher Searcher
-	search   *searchPopup // the one that is open, or was a moment ago
 	last     searched
 }
 
@@ -121,10 +120,10 @@ type foundPart struct {
 }
 
 func (m *model) openSearch() tea.Cmd {
-	m.endSearch() // one that was closed by a key just before
+	m.closePopup() // one of these tells what this one begins with
 	p := &searchPopup{m: m, entry: newEntry(maxWords, m.last.words, m.pen), code: m.last.code, want: m.last.at}
 	p.preview = newPreview(m)
-	m.over, m.search = p, p
+	m.openPopup(p)
 	list := m.call(func(ctx context.Context) tea.Msg {
 		files, err := m.searcher.Listing(ctx, changes.MaxListed)
 		return allNamesMsg{p, files, err}
@@ -132,15 +131,10 @@ func (m *model) openSearch() tea.Cmd {
 	return tea.Batch(list, p.look())
 }
 
-// endSearch ends what the popup started once it is closed, whichever way that
-// was.
-func (m *model) endSearch() {
-	p := m.search
-	if p == nil || m.over == popup(p) {
-		return
-	}
-	m.search = nil
-	m.last = searched{p.code, p.text(), p.at}
+// end is for when the popup is closed: it ends what was started for it, and keeps
+// what the next one begins with.
+func (p *searchPopup) end() {
+	p.m.last = searched{p.code, p.text(), p.at}
 	p.looks.end()
 	p.preview.reads.end()
 }
@@ -378,7 +372,7 @@ func (p *searchPopup) do(a keymap.Action) tea.Cmd {
 	p.clicks.stop()
 	switch a {
 	case keymap.Escape:
-		p.m.over = nil
+		p.m.closePopup()
 	case keymap.Enter:
 		return p.open()
 	case keymap.Down:
