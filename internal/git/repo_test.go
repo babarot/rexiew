@@ -112,3 +112,29 @@ func TestOwnsUnknown(t *testing.T) {
 		t.Errorf("Owns(outside) = %v, %v; want false without asking git", got, err)
 	}
 }
+
+func TestWorktreeRoot(t *testing.T) {
+	t.Parallel()
+	r, dir := repo(t)
+	gittest.Write(t, dir, "sub/x", "x\n")
+	nested := filepath.Join(dir, "nested")
+	gittest.Init(t, nested)
+	link := filepath.Join(filepath.Dir(dir), "link")
+	symlink(t, dir, link)
+	env := append(gittest.Env(t), "GIT_DIR="+filepath.Join(dir, ".git"), "GIT_WORK_TREE="+dir)
+	for _, tt := range []struct{ dir, want string }{
+		{dir, r.Root()},
+		{filepath.Join(link, "sub"), r.Root()},
+		{nested, filepath.Join(r.Root(), "nested")},
+		{filepath.Dir(dir), ""},
+		{filepath.Join(dir, "gone"), ""},
+	} {
+		if got, err := WorktreeRoot(t.Context(), env, tt.dir); got != tt.want || err != nil {
+			t.Errorf("WorktreeRoot(%q) = %q, %v; want %q", tt.dir, got, err, tt.want)
+		}
+	}
+	broken, _ := fakeGit(t, `kill -9 $$`)
+	if got, err := WorktreeRoot(t.Context(), broken, dir); got != "" || err == nil {
+		t.Errorf("with a git that dies it is %q, %v; want an error", got, err)
+	}
+}

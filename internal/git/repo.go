@@ -155,19 +155,11 @@ func (r *Repo) Owns(ctx context.Context, dir string) (bool, error) {
 	if !r.Contains(dir) {
 		return false, nil
 	}
-	c := r.cmd("rev-parse", "--show-toplevel")
-	c.Args = append([]string{"-C", dir}, c.Args...)
-	// These name one repository whatever the folder is, which would make every
-	// folder belong to it.
-	c.Env = without(c.Env, "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")
-	out, err := run.Output(ctx, c)
-	if _, exited := run.ExitCode(err); exited {
-		return false, nil // git ran, and dir is in no working tree
-	}
-	if err != nil {
+	path, err := WorktreeRoot(ctx, r.env, dir)
+	if path == "" {
 		return false, err
 	}
-	top, err := os.Stat(strings.TrimSuffix(string(out), "\n"))
+	top, err := os.Stat(path)
 	if err != nil {
 		return false, err
 	}
@@ -176,6 +168,28 @@ func (r *Repo) Owns(ctx context.Context, dir string) (bool, error) {
 		return false, err
 	}
 	return os.SameFile(top, root), nil
+}
+
+// WorktreeRoot is the top folder of the working tree that dir is in, by asking
+// git there, as a real path like the one of Repo.Root. It is empty when dir is
+// in none. An error means that it is not known. env is the whole environment
+// git runs in.
+func WorktreeRoot(ctx context.Context, env []string, dir string) (string, error) {
+	out, err := run.Output(ctx, run.Cmd{
+		Name: "git",
+		Args: []string{"-C", dir, "rev-parse", "--show-toplevel"},
+		// These name one repository whatever the folder is, which would make
+		// every folder belong to it.
+		Env:  without(env, "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"),
+		What: "git rev-parse",
+	})
+	if _, exited := run.ExitCode(err); exited {
+		return "", nil // git ran, and dir is in no working tree
+	}
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(strings.TrimSuffix(string(out), "\n"))
 }
 
 // without is env with none of the variables named keys.
