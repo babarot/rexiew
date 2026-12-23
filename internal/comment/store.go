@@ -29,6 +29,7 @@ const (
 	tmpStart = ".tmp-"
 	ending   = ".json"
 	badMark  = ".bad"
+	sendMark = ".sending"
 )
 
 // ErrNewer is the error for a file that a newer rexiew wrote. It is left as it
@@ -74,8 +75,8 @@ type Store struct {
 
 // changed is a comment as one Set changes it.
 type changed struct {
-	set *Set
-	id  string
+	by *owner
+	id string
 }
 
 // Result is what is in the file after a call. Give every one to Set.Take, also
@@ -87,7 +88,7 @@ type Result struct {
 
 	n        int
 	comments []Comment
-	saved    map[string]int
+	saved    map[string]change
 	// lost is the number of the last Result that came after a file was set
 	// aside: a comment that is not in that one was not deleted by anyone.
 	lost int
@@ -202,10 +203,10 @@ func (s *Store) exchange(ctx context.Context, c Changes) (r Result, err error) {
 			return r, err
 		}
 	}
-	saved := make(map[string]int, len(c.byID))
+	saved := make(map[string]change, len(c.byID))
 	for id, ch := range c.byID {
-		saved[id] = ch.n
-		key := changed{c.of, id}
+		saved[id] = ch
+		key := changed{ch.by, id}
 		s.done[key] = max(s.done[key], ch.n)
 	}
 	r = s.result(d, saved)
@@ -214,7 +215,7 @@ func (s *Store) exchange(ctx context.Context, c Changes) (r Result, err error) {
 }
 
 // result remembers what is in the file, and tells it.
-func (s *Store) result(d *document, saved map[string]int) Result {
+func (s *Store) result(d *document, saved map[string]change) Result {
 	s.n++
 	s.failed = ""
 	r := Result{n: s.n, saved: saved, comments: make([]Comment, len(d.records))}
@@ -513,7 +514,7 @@ func (d *document) apply(c Changes, done map[changed]int) bool {
 	ids := slices.SortedFunc(maps.Keys(c.byID), func(a, b string) int { return c.byID[a].n - c.byID[b].n })
 	for _, id := range ids {
 		ch := c.byID[id]
-		if ch.n <= done[changed{c.of, id}] {
+		if ch.n <= done[changed{ch.by, id}] {
 			continue
 		}
 		at := slices.IndexFunc(d.records, func(r record) bool { return r.comment.ID == id })

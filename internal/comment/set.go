@@ -17,6 +17,7 @@ import (
 // must be of one Store, as their order is known only there. A Store can have
 // several Sets.
 type Set struct {
+	me    *owner
 	now   func() time.Time
 	items map[string]*Item
 
@@ -26,9 +27,14 @@ type Set struct {
 	latest  Result
 }
 
+// owner tells one Set from another: each numbers its changes itself. It is not
+// the Set, so that a Store that remembers it does not keep that in memory.
+type owner struct{ _ byte }
+
 // change is what the user did with a comment.
 type change struct {
 	n       int
+	by      *owner
 	comment Comment // as it is to be, or as it was when it was deleted
 	deleted bool
 	// seen are the versions of the comment the user has seen since it was last
@@ -41,7 +47,21 @@ type change struct {
 // NewSet makes an empty Set. now is the clock, which is time.Now but for
 // tests.
 func NewSet(now func() time.Time) *Set {
-	return &Set{now: now, items: map[string]*Item{}, unsaved: map[string]change{}}
+	return &Set{me: new(owner), now: now, items: map[string]*Item{}, unsaved: map[string]change{}}
+}
+
+// Copy is for a send, which goes on while the user changes s: it can be used by
+// another goroutine, and what is done to one is not done to the other. What was
+// not saved yet can be saved from either, and is only written once. Give s the
+// Results of the copy too.
+func (s *Set) Copy() *Set {
+	c := NewSet(s.now)
+	c.unsaved, c.last, c.latest = maps.Clone(s.unsaved), s.last, s.latest
+	for id, i := range s.items {
+		at := *i
+		c.items[id] = &at
+	}
+	return c
 }
 
 // Len is how many comments there are, those that no view shows now included.
@@ -198,7 +218,7 @@ func (s *Set) Save(d Draft, text string) (Item, Outcome) {
 func (s *Set) changed(c Comment, deleted bool) {
 	s.last++
 	ch := s.unsaved[c.ID]
-	ch.n, ch.comment, ch.deleted = s.last, c, deleted
+	ch.n, ch.by, ch.comment, ch.deleted = s.last, s.me, c, deleted
 	s.unsaved[c.ID] = ch
 }
 
@@ -224,6 +244,16 @@ func (s *Set) Delete(id string) bool {
 	return ok
 }
 
+// DeleteUnchanged deletes those of the comments that are still as they are
+// given. One that was rewritten since stays.
+func (s *Set) DeleteUnchanged(comments []Comment) {
+	for _, c := range comments {
+		if i, ok := s.items[c.ID]; ok && i.same(c) {
+			s.Delete(c.ID)
+		}
+	}
+}
+
 // Clear deletes all comments.
 func (s *Set) Clear() {
 	for id := range s.items {
@@ -232,15 +262,12 @@ func (s *Set) Clear() {
 }
 
 // Changes are for Store.Save.
-type Changes struct {
-	byID map[string]change
-	of   *Set // only to tell one from another: each numbers its changes itself
-}
+type Changes struct{ byID map[string]change }
 
 // Unsaved is what the user changed and no Result had yet. ok is false when
 // there is nothing.
 func (s *Set) Unsaved() (c Changes, ok bool) {
-	return Changes{maps.Clone(s.unsaved), s}, len(s.unsaved) > 0
+	return Changes{maps.Clone(s.unsaved)}, len(s.unsaved) > 0
 }
 
 // Take brings in what is in the file now. What the user changed since is not
@@ -254,8 +281,9 @@ func (s *Set) Unsaved() (c Changes, ok bool) {
 // same time. One that came with an error is to be given too: it does nothing
 // unless the file was lost.
 func (s *Set) Take(r Result) (follow bool) {
-	for id, n := range r.saved {
-		if s.unsaved[id].n == n {
+	for id, saved := range r.saved {
+		// The number alone could be that of a change another Set made.
+		if ch, ok := s.unsaved[id]; ok && ch.n == saved.n && ch.by == saved.by {
 			delete(s.unsaved, id)
 		}
 	}

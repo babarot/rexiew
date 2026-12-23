@@ -42,6 +42,14 @@ func (c Code) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
 // LogValue leaves the code out.
 func (c Code) LogValue() slog.Value { return slog.StringValue(c.String()) }
 
+func (l CodeLine) String() string { return "a line of code" }
+
+// MarshalText leaves the code out.
+func (l CodeLine) MarshalText() ([]byte, error) { return []byte(l.String()), nil }
+
+// LogValue leaves the code out.
+func (l CodeLine) LogValue() slog.Value { return slog.StringValue(l.String()) }
+
 func (v Version) String() string {
 	switch {
 	case !v.There:
@@ -59,6 +67,11 @@ func (v Version) MarshalText() ([]byte, error) { return []byte(v.String()), nil 
 func (v Version) LogValue() slog.Value { return slog.StringValue(v.String()) }
 
 func counted(n int) slog.Value { return slog.StringValue(fmt.Sprintf("%d comments", n)) }
+
+func (r Result) String() string { return r.LogValue().String() }
+
+// MarshalText leaves the text out.
+func (r Result) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
 
 // LogValue is how many comments there are.
 func (r Result) LogValue() slog.Value { return counted(len(r.comments)) }
