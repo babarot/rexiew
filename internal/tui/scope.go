@@ -186,7 +186,7 @@ func (m *model) lookAt(v comment.View) tea.Cmd {
 	m.forget()
 	m.unrender()
 	m.diff.ClearChoice()
-	m.spin = 0
+	m.spin.step = 0
 	m.showNote()
 	m.countComments()
 	return tea.Batch(next, m.waitForSpinner())

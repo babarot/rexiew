@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"maps"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -28,8 +27,9 @@ type review struct {
 	asked int
 	drop  context.CancelFunc // ends what is asked for
 
-	spin  int // steps of the spinner, 0 while it is not shown yet
-	spins int // the number of the last wait it is for
+	slow timer // for the file that was asked for
+
+	spin spinner
 	// listening tells that the reader is asked for the next Update.
 	listening bool
 }
@@ -44,15 +44,6 @@ type (
 		request int
 		colors  *changes.Colors
 	}
-	slowMsg struct{ request int }
-	spinMsg struct{ wait int }
-)
-
-const (
-	// patience is how long nothing is said about something that takes time.
-	// Most of it is over sooner, and would only flicker.
-	patience   = 200 * time.Millisecond
-	spinnerGap = 100 * time.Millisecond
 )
 
 // loading reports that what the tab shows is not known yet.
@@ -178,6 +169,7 @@ func (m *model) setFiles(s *changes.State) tea.Cmd {
 // forget drops what is asked for.
 func (r *review) forget() {
 	r.asked++
+	r.slow.stop()
 	if r.drop != nil {
 		r.drop()
 		r.drop = nil
@@ -236,8 +228,8 @@ func (m *model) onColors(msg colorsMsg) {
 }
 
 // onSlow tells that the file takes its time, in place of the one before.
-func (m *model) onSlow(msg slowMsg) {
-	if msg.request == m.asked && m.shown.Path != m.chosen.Path {
+func (m *model) onSlow() {
+	if m.shown.Path != m.chosen.Path {
 		at := m.leave(m.chosen)
 		m.shown = changes.File{File: m.chosen.File}
 		m.shown.Old.ID, m.shown.New.ID = "", "" // it is there by its name only
@@ -303,22 +295,7 @@ func (m *model) put(f changes.File, p prepared, c *changes.Colors, at diffpane.P
 
 // waitForSpinner starts the spinner when the first read of a scope takes long.
 func (m *model) waitForSpinner() tea.Cmd {
-	m.spins++
-	return m.nextSpin(patience)
-}
-
-func (m *model) nextSpin(after time.Duration) tea.Cmd {
-	n := m.spins
-	return tea.Tick(after, func(time.Time) tea.Msg { return spinMsg{n} })
-}
-
-func (m *model) onSpin(msg spinMsg) tea.Cmd {
-	if !m.loading() || msg.wait != m.spins {
-		return nil
-	}
-	m.spin++
-	m.showNote()
-	return m.nextSpin(spinnerGap)
+	return m.spin.turn(patience, m.loading, m.showNote)
 }
 
 // showNote says in place of a file why there is none.

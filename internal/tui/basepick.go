@@ -171,8 +171,6 @@ func (m *model) onRevision(msg revisionMsg) {
 	}
 }
 
-func (p *basesPopup) picks() *pickList { return &p.pickList }
-
 func (p *basesPopup) keys() keymap.Place { return keymap.InFilter }
 
 func (p *basesPopup) hints() []hint {
@@ -236,10 +234,11 @@ func (p *basesPopup) press(h draw.Hit) (tea.Cmd, bool) {
 		if t.n >= len(p.rows) {
 			break
 		}
-		if p.tap(t.n) {
-			return p.use(), false
+		cmd, second := p.tap(t.n)
+		if second {
+			cmd = p.use()
 		}
-		return p.m.waitTap(p.taps), false
+		return cmd, false
 	}
 	p.tapped = -1
 	return nil, false

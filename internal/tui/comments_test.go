@@ -345,7 +345,7 @@ func TestChoose(t *testing.T) {
 			t.Fatalf("the lines do not go on:\n%s", w.text())
 		}
 		before := w.text()
-		w.send(dragMsg{w.m.drags - 1}) // of a drag that is over
+		w.send(timeUpMsg{&w.m.dragOn, w.m.dragOn.n - 1, w.m.dragLines}) // of a drag that is over
 		if w.text() != before {
 			t.Error("an old timer moves the lines")
 		}

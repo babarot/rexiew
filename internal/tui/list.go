@@ -15,8 +15,6 @@ import (
 // that opens a file.
 const tapTime = 2500 * time.Millisecond
 
-type tapOverMsg struct{ tap int }
-
 // listed is a file for the list.
 func listed(f changes.File) listpane.File {
 	out := listpane.File{Path: f.Path, OldPath: f.OldPath, Added: f.Added, Deleted: f.Deleted}
@@ -52,9 +50,16 @@ func (m *model) afterList(did listpane.Did, entered bool) tea.Cmd {
 			m.inList = false
 		}
 	case listpane.Waits:
-		m.tap++
-		n := m.tap
-		return tea.Tick(tapTime, func(time.Time) tea.Msg { return tapOverMsg{n} })
+		return m.waitPress()
 	}
 	return m.follow()
+}
+
+// waitPress ends the time for the second press on a row.
+func (m *model) waitPress() tea.Cmd {
+	return m.tap.after(tapTime, func() tea.Cmd {
+		m.list.StopWaiting()
+		m.pr.pane.StopWaiting()
+		return nil
+	})
 }

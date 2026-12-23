@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -571,8 +570,10 @@ func (m *model) forgetGone() {
 
 // slowly says that the file that was asked for takes its time, once it does.
 func (m *model) slowly() tea.Cmd {
-	n := m.asked
-	return tea.Tick(patience, func(time.Time) tea.Msg { return slowMsg{n} })
+	return m.slow.after(patience, func() tea.Cmd {
+		m.onSlow()
+		return nil
+	})
 }
 
 // whole is a file as it is, for the pane, or why it has no lines.

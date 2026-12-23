@@ -39,25 +39,17 @@ func (q question) answeredBy(a keymap.Action) bool {
 	return false
 }
 
-type askOverMsg struct{ n int }
-
-// ask waits for the second time. The number tells the timer of this wait from
-// those before.
+// ask waits for the second time.
 func (m *model) ask(q question) tea.Cmd {
 	m.asking, m.askedBy = q, m.pressNo
-	m.asks++
-	n := m.asks
-	return tea.Tick(askTime, func(time.Time) tea.Msg { return askOverMsg{n} })
-}
-
-func (m *model) onAskOver(msg askOverMsg) {
-	if msg.n == m.asks {
+	return m.askOver.after(askTime, func() tea.Cmd {
 		m.asking = noQuestion
 		m.diff.EndWait()
 		if p, ok := m.over.(*commentsPopup); ok {
 			p.asked = ""
 		}
-	}
+		return nil
+	})
 }
 
 // unask ends the wait, as every other key and press does.
@@ -324,20 +316,10 @@ func (m *model) dragLines() tea.Cmd {
 		return nil
 	}
 	l := m.layout()
-	if !m.diff.Drag(m.drag.y-m.inside(l.diff, l.narrow).y) || m.drag.ticking {
+	if !m.diff.Drag(m.drag.y-m.inside(l.diff, l.narrow).y) || m.dragOn.runs {
 		return nil
 	}
-	m.drag.ticking = true
-	n := m.drags
-	return tea.Tick(dragGap, func(time.Time) tea.Msg { return dragMsg{n} })
-}
-
-func (m *model) onDragOn(msg dragMsg) tea.Cmd {
-	if msg.n != m.drags || !m.drag.ticking {
-		return nil
-	}
-	m.drag.ticking = false
-	return m.dragLines()
+	return m.dragOn.after(dragGap, m.dragLines)
 }
 
 // quitDropping deletes all comments and quits, when it is asked for twice.
@@ -345,7 +327,7 @@ func (m *model) quitDropping() tea.Cmd {
 	if m.set.Len() > 0 && m.asking != askQuit {
 		m.unask()
 		m.asking, m.askedBy = askQuit, m.pressNo
-		m.asks++ // no time ends this one
+		m.askOver.stop() // no time ends this one
 		return nil
 	}
 	m.set.Clear()

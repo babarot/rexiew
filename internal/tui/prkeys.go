@@ -363,9 +363,7 @@ func (p pullPopup) after(did prpane.Did) tea.Cmd {
 	case prpane.Showed, prpane.Again:
 		p.m.over = nil
 	case prpane.Waits:
-		p.m.tap++
-		n := p.m.tap
-		return tea.Tick(tapTime, func(time.Time) tea.Msg { return tapOverMsg{n} })
+		return p.m.waitPress()
 	}
 	return nil
 }

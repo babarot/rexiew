@@ -81,7 +81,8 @@ type searchPopup struct {
 	want  int
 	going bool
 
-	tapped, taps int // as in pickList
+	tapped int   // as in pickList
+	again  timer // for the second click
 
 	width, room, below int
 	preview            *preview
@@ -105,10 +106,6 @@ type (
 		from  <-chan foundPart
 		drop  context.Context
 		found foundPart
-	}
-	searchTapOverMsg struct {
-		p    *searchPopup
-		taps int
 	}
 	// modePlace switches between the files and the code.
 	modePlace struct{ code bool }
@@ -458,17 +455,12 @@ func (p *searchPopup) press(h draw.Hit) (tea.Cmd, bool) {
 		}
 		cmd := p.choose(t.n)
 		p.tapped = t.n
-		p.taps++
-		n := p.taps
-		return tea.Batch(cmd, tea.Tick(askTime, func(time.Time) tea.Msg { return searchTapOverMsg{p, n} })), false
+		return tea.Batch(cmd, p.again.after(askTime, func() tea.Cmd {
+			p.tapped = -1
+			return nil
+		})), false
 	}
 	return nil, false
-}
-
-func (m *model) onSearchTapOver(msg searchTapOverMsg) {
-	if msg.p.taps == msg.taps {
-		msg.p.tapped = -1
-	}
 }
 
 // wheel scrolls the file when the mouse is over it, and else goes through what

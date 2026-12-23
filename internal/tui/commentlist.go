@@ -4,7 +4,6 @@ import (
 	"image/color"
 	"slices"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -34,14 +33,12 @@ type commentsPopup struct {
 	// asked is the one that is to be deleted when that is asked for again, and
 	// tapped the one that was clicked, to go to with the second click.
 	asked, tapped string
-	taps          int // the number of the last first click
+	again         timer // for the second click
 
 	width, height int
 	top           int
 	free          bool // the wheel moved the rows
 }
-
-type commentTapOverMsg struct{ n int }
 
 // listedTarget is a comment in the list.
 type listedTarget struct{ id string }
@@ -200,15 +197,10 @@ func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 		return p.m.goTo(t.id, false), false
 	}
 	p.tapped = t.id
-	p.taps++
-	n := p.taps
-	return tea.Tick(askTime, func(time.Time) tea.Msg { return commentTapOverMsg{n} }), false
-}
-
-func (m *model) onCommentTapOver(msg commentTapOverMsg) {
-	if p, ok := m.over.(*commentsPopup); ok && p.taps == msg.n {
+	return p.again.after(askTime, func() tea.Cmd {
 		p.tapped = ""
-	}
+		return nil
+	}), false
 }
 
 func (p *commentsPopup) scroll(n int) {

@@ -99,8 +99,6 @@ func (p *commitsPopup) chosen() (to, from int) {
 	return min(p.at, p.end), max(p.at, p.end)
 }
 
-func (p *commitsPopup) picks() *pickList { return &p.pickList }
-
 func (p *commitsPopup) keys() keymap.Place { return keymap.InCommits }
 
 func (p *commitsPopup) hints() []hint {
@@ -169,10 +167,11 @@ func (p *commitsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 		p.tapped = -1
 		return nil, false
 	}
-	if p.tap(t.n) {
-		return p.open(), false
+	cmd, second := p.tap(t.n)
+	if second {
+		cmd = p.open()
 	}
-	return p.m.waitTap(p.taps), false
+	return cmd, false
 }
 
 func (p *commitsPopup) place(rows int) area {

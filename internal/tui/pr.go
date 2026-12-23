@@ -56,15 +56,14 @@ type pulls struct {
 	opened bool // it was, at some time
 	inList bool // the list has the focus
 
-	ticks    int  // the number of the last wait for the time to read again
-	spin     int  // steps of the spinner, 0 while it is not shown yet
-	spinning bool // it is waited for
-	asked    bool // by the user, who is told what came of it
+	tick  timer // for when to read again
+	spin  spinner
+	asked bool // by the user, who is told what came of it
 
 	visit *visit
 	// reopens tells that the target is a comment that quotes a thread already.
 	reopens bool
-	waits   int // the number of the last wait for one
+	limit   timer // for the one that is waited for
 	visits  int
 }
 
@@ -80,9 +79,7 @@ type (
 		ready *prpane.Ready
 		err   error
 	}
-	pullTickMsg struct{ n int }
-	pullSpinMsg struct{}
-	browsedMsg  struct {
+	browsedMsg struct {
 		what text.Line
 		err  error
 	}
@@ -188,7 +185,7 @@ func (m *model) onPulled(msg pulledMsg) tea.Cmd {
 // tickPull has the pull request read again when it is time to, for as long as it
 // is on the screen.
 func (m *model) tickPull() tea.Cmd {
-	m.pr.ticks++ // the wait before is for nothing now
+	m.pr.tick.stop() // the wait before is for nothing now
 	s, next := m.pr.next.Tick(time.Now(), m.pr.open)
 	if s != (forge.Step{}) {
 		return m.follows(s)
@@ -196,15 +193,7 @@ func (m *model) tickPull() tea.Cmd {
 	if next.IsZero() {
 		return nil
 	}
-	n := m.pr.ticks
-	return tea.Tick(time.Until(next), func(time.Time) tea.Msg { return pullTickMsg{n} })
-}
-
-func (m *model) onPullTick(msg pullTickMsg) tea.Cmd {
-	if msg.n != m.pr.ticks {
-		return nil
-	}
-	return m.tickPull()
+	return m.pr.tick.after(time.Until(next), m.tickPull)
 }
 
 // showPull has the panes show what is known now.
@@ -222,26 +211,19 @@ func (m *model) showPull() tea.Cmd {
 	var cmd tea.Cmd
 	switch {
 	case !st.Loading || !m.pr.open:
-		m.pr.spin = 0
-	case !m.pr.spinning:
-		m.pr.spinning = true
-		cmd = tea.Tick(patience, func(time.Time) tea.Msg { return pullSpinMsg{} })
+		m.pr.spin.step = 0
+	case !m.pr.spin.runs:
+		cmd = m.pr.spin.turn(patience, func() bool { return m.pr.open && m.pr.next.Status().Loading }, m.showPullNote)
 	}
-	if n, ok := m.pullNote(); ok {
-		m.pr.blank.Show(diffpane.Content{Note: n}, diffpane.Place{})
-	}
+	m.showPullNote()
 	return cmd
 }
 
-func (m *model) onPullSpin() tea.Cmd {
-	m.pr.spinning = false
-	if !m.pr.open || !m.pr.next.Status().Loading {
-		return nil
+// showPullNote says in place of a pull request why there is none.
+func (m *model) showPullNote() {
+	if n, ok := m.pullNote(); ok {
+		m.pr.blank.Show(diffpane.Content{Note: n}, diffpane.Place{})
 	}
-	m.pr.spin++
-	m.pr.spinning = true
-	_ = m.showPull()
-	return tea.Tick(spinnerGap, func(time.Time) tea.Msg { return pullSpinMsg{} })
 }
 
 // tellPull says that the pull request was read again when the user asked for
@@ -283,19 +265,16 @@ func (m *model) pullBehind() bool {
 
 // pullNote is why there is no pull request to show, and false when there is one.
 func (m *model) pullNote() (diffpane.Note, bool) {
-	const spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 	st := m.pr.next.Status()
 	none, isNone := errors.AsType[*forge.NoPRError](st.Err)
 	program, isProgram := errors.AsType[*forge.ProgramError](st.Err)
 	switch {
 	case st.PR != nil:
 		return diffpane.Note{}, false
-	case st.Loading && m.pr.spin == 0:
+	case st.Loading && m.pr.spin.step == 0:
 		return diffpane.Note{}, true
 	case st.Loading:
-		steps := []rune(spinner)
-		mark := text.Code(string(steps[(m.pr.spin-1)%len(steps)]))
-		return diffpane.Note{Head: text.Concat(mark, text.Const(" Loading the pull request…")), Tone: diffpane.Quiet}, true
+		return diffpane.Note{Head: text.Concat(m.pr.spin.mark(), text.Const(" Loading the pull request…")), Tone: diffpane.Quiet}, true
 	case isNone:
 		n := diffpane.Note{Head: text.Const("No pull request for this branch")}
 		if len(none.Repositories) > 0 {
@@ -352,8 +331,8 @@ func (m *model) openPull() tea.Cmd {
 func (m *model) leavePull() {
 	m.pr.open = false
 	m.pr.asked = false
-	m.pr.ticks++
-	m.pr.spin = 0
+	m.pr.tick.stop()
+	m.pr.spin.step = 0
 }
 
 // browse opens an address in the browser of the user.

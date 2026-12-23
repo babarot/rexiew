@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"time"
-
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/text"
@@ -20,15 +18,11 @@ type pickList struct {
 	free bool // the wheel moved them
 	// tapped is the row that was clicked, which the next click uses, or -1.
 	tapped int
-	taps   int // the number of the last first click
+	again  timer // for the second click
 }
 
-// pickTarget is a row of such a list, and pickMsg the end of the time for the
-// second click on one.
-type (
-	pickTarget     struct{ n int }
-	pickTapOverMsg struct{ taps int }
-)
+// pickTarget is a row of such a list.
+type pickTarget struct{ n int }
 
 func (l *pickList) Down(n int) { l.goTo(l.at + n) }
 
@@ -73,30 +67,19 @@ func (l *pickList) size(rows int) {
 	l.fit()
 }
 
-// tap is a click on row n, and reports whether it is the second one there.
-func (l *pickList) tap(n int) (again bool) {
+// tap is a click on row n, and reports whether it is the second one there. After
+// the first one, the command ends the time for that.
+func (l *pickList) tap(n int) (cmd tea.Cmd, second bool) {
 	if l.tapped == n {
 		l.tapped = -1
-		return true
+		return nil, true
 	}
 	l.goTo(n)
 	l.tapped = n
-	l.taps++
-	return false
-}
-
-// waitTap ends the time for the second click.
-func (m *model) waitTap(taps int) tea.Cmd {
-	return tea.Tick(askTime, func(time.Time) tea.Msg { return pickTapOverMsg{taps} })
-}
-
-// picker is a popup with such a list.
-type picker interface{ picks() *pickList }
-
-func (m *model) onPickTapOver(msg pickTapOverMsg) {
-	if p, ok := m.over.(picker); ok && p.picks().taps == msg.taps {
-		p.picks().tapped = -1
-	}
+	return l.again.after(askTime, func() tea.Cmd {
+		l.tapped = -1
+		return nil
+	}), false
 }
 
 // viewPicks draws the rows in sight, the first of them at row y of the popup.

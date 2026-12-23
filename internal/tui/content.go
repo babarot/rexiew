@@ -105,17 +105,15 @@ func (m *model) nothingChanged() diffpane.Note {
 
 // note is why there is no file to show, and false when there is one.
 func (m *model) note() (diffpane.Note, bool) {
-	const spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 	switch {
-	case m.loading() && m.spin == 0:
+	case m.loading() && m.spin.step == 0:
 		return diffpane.Note{}, true
 	case m.loading():
-		steps, what := []rune(spinner), text.Const(" Loading changes…")
+		what := text.Const(" Loading changes…")
 		if m.tab == filesTab {
 			what = text.Const(" Loading files…")
 		}
-		mark := text.Code(string(steps[(m.spin-1)%len(steps)]))
-		return diffpane.Note{Head: text.Concat(mark, what), Tone: diffpane.Quiet}, true
+		return diffpane.Note{Head: text.Concat(m.spin.mark(), what), Tone: diffpane.Quiet}, true
 	case m.tab == filesTab:
 		return m.filesNote()
 	case m.noTurn():

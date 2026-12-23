@@ -37,11 +37,10 @@ type outgoing struct {
 	asked  int
 	// since is what model.touched was when the send was asked for.
 	since int
-	// running tells that the comments are on their way, and sends is the
-	// number of the last send.
+	// running tells that the comments are on their way.
 	running bool
 	to      send.Agent // who they are on their way to
-	sends   int
+	slow    timer
 	// over has what came of a send. It is not in a message, since nobody takes
 	// those in once the program ends.
 	over chan sent
@@ -72,9 +71,8 @@ type (
 		n int
 		AgentsUpdate
 	}
-	sentMsg     struct{}
-	slowSendMsg struct{ n int }
-	focusedMsg  struct{ err error }
+	sentMsg    struct{}
+	focusedMsg struct{ err error }
 )
 
 const (
@@ -129,16 +127,12 @@ func (m *model) askAgents() tea.Cmd {
 
 // tellWhenSlow says that a send goes on when it is not over soon.
 func (m *model) tellWhenSlow() tea.Cmd {
-	m.out.sends++
-	n := m.out.sends
-	return tea.Tick(patience, func(time.Time) tea.Msg { return slowSendMsg{n} })
-}
-
-func (m *model) onSlowSend(msg slowSendMsg) tea.Cmd {
-	if msg.n != m.out.sends || !m.out.busy() || m.message.shown() {
-		return nil
-	}
-	return m.say(text.Concat(text.Const("sending "), m.count(m.set.Len()), text.Const("…")))
+	return m.out.slow.after(patience, func() tea.Cmd {
+		if !m.out.busy() || m.message.shown() {
+			return nil
+		}
+		return m.say(text.Concat(text.Const("sending "), m.count(m.set.Len()), text.Const("…")))
+	})
 }
 
 func (m *model) count(n int) text.Line {

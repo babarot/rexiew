@@ -36,15 +36,13 @@ type agentsPopup struct {
 	// for the list again.
 	typing bool
 
-	tapped int // the one that was clicked, and is sent to by the second click; or -1
-	taps   int // the number of the last first click
+	tapped int   // the one that was clicked, and is sent to by the second click; or -1
+	again  timer // for the second click
 
 	width, height int
 	top           int
 	free          bool // the wheel moved the rows
 }
-
-type agentTapOverMsg struct{ n int }
 
 // agentTarget is an agent in the list.
 type agentTarget struct{ n int }
@@ -149,15 +147,10 @@ func (p *agentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 		return p.pick(t.n), false
 	}
 	p.at, p.tapped = t.n, t.n
-	p.taps++
-	n := p.taps
-	return tea.Tick(askTime, func(time.Time) tea.Msg { return agentTapOverMsg{n} }), false
-}
-
-func (m *model) onAgentTapOver(msg agentTapOverMsg) {
-	if p, ok := m.over.(*agentsPopup); ok && p.taps == msg.n {
+	return p.again.after(askTime, func() tea.Cmd {
 		p.tapped = -1
-	}
+		return nil
+	}), false
 }
 
 func (p *agentsPopup) scroll(n int) {

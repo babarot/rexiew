@@ -44,7 +44,6 @@ type (
 		visit
 		err error
 	}
-	waitOverMsg struct{ n int }
 )
 
 const (
@@ -226,21 +225,16 @@ func (m *model) endVisit() {
 	m.pr.visit, m.pr.reopens = nil, false
 }
 
-// limitWait has a comment that is not open in time given up.
+// limitWait gives up a comment that is not open in time, as when its file cannot
+// be read: until then all keys are for it.
 func (m *model) limitWait() tea.Cmd {
-	m.pr.waits++
-	n := m.pr.waits
-	return tea.Tick(visitLimit, func(time.Time) tea.Msg { return waitOverMsg{n} })
-}
-
-// onWaitOver gives up a comment whose file does not come, as when it cannot be
-// read: until then all keys are for it.
-func (m *model) onWaitOver(msg waitOverMsg) tea.Cmd {
-	if !m.begins() || msg.n != m.pr.waits {
-		return nil
-	}
-	m.target, m.heading = target{}, false
-	return m.giveUp(text.Const("the lines of this comment could not be shown in time"))
+	return m.pr.limit.after(visitLimit, func() tea.Cmd {
+		if !m.begins() {
+			return nil
+		}
+		m.target, m.heading = target{}, false
+		return m.giveUp(text.Const("the lines of this comment could not be shown in time"))
+	})
 }
 
 // reopened ends the wait for a comment that is there already, once it is open or

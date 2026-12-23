@@ -59,11 +59,11 @@ type model struct {
 	out     outgoing
 	message message
 	drag    drag
-	drags   int       // the number of the last press that can drag
+	dragOn  timer     // goes on with the lines while the mouse is past the edge
 	pressed time.Time // when the diff was pressed last
 
-	asking question
-	asks   int // the number of the last question
+	asking  question
+	askOver timer
 	// askedBy is the key press that asked it, which cannot answer it too.
 	askedBy int
 	presses int // the number of the last key press
@@ -80,7 +80,7 @@ type model struct {
 	inList bool
 	size   listSize
 
-	tap int // the number of the last first press of two
+	tap timer // for the second press in a list of a narrow screen
 
 	// held are the keys pressed while there was nothing for them to act on
 	// yet.
@@ -167,8 +167,9 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.drag = drag{}
-		m.drags++
+		m.letGo()
+	case timeUpMsg:
+		return onTimeUp(msg)
 	case tea.KeyPressMsg:
 		return m.onKey(msg.Key())
 	case tea.PasteMsg:
@@ -195,16 +196,12 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onRevision(msg)
 	case historyMsg:
 		m.onHistory(msg)
-	case pickTapOverMsg:
-		m.onPickTapOver(msg)
 	case allNamesMsg:
 		return m.onAllNames(msg)
 	case filesMsg:
 		return m.onFiles(msg)
 	case foundMsg:
 		return m.onFound(msg)
-	case searchTapOverMsg:
-		m.onSearchTapOver(msg)
 	case previewMsg:
 		return m.onPreview(msg)
 	case previewColorsMsg:
@@ -232,38 +229,22 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		return m.onAgents(msg)
 	case askedMsg:
 		return m.onAsked(msg)
-	case slowSendMsg:
-		return m.onSlowSend(msg)
 	case sentMsg:
 		return m.onSent()
 	case focusedMsg:
 		return m.onFocused(msg)
 	case copiedMsg:
 		return m.onCopied(msg)
-	case agentTapOverMsg:
-		m.onAgentTapOver(msg)
-	case commentTapOverMsg:
-		m.onCommentTapOver(msg)
-	case askOverMsg:
-		m.onAskOver(msg)
-	case dragMsg:
-		return m.onDragOn(msg)
 	case refsMsg:
 		return m.onRefs()
 	case placedMsg:
 		return m.onPlaced(msg)
 	case pulledMsg:
 		return m.onPulled(msg)
-	case pullTickMsg:
-		return m.onPullTick(msg)
-	case pullSpinMsg:
-		return m.onPullSpin()
 	case browsedMsg:
 		return m.onBrowsed(msg)
 	case tracedMsg:
 		return m.onTraced(msg)
-	case waitOverMsg:
-		return m.onWaitOver(msg)
 	case turnMsg:
 		return m.onTurn(msg)
 	case allMsg:
@@ -284,19 +265,6 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onMarkdown(msg)
 	case codeMsg:
 		m.onCode(msg)
-	case slowMsg:
-		m.onSlow(msg)
-	case spinMsg:
-		return m.onSpin(msg)
-	case messageOverMsg:
-		if msg.id == m.message.id {
-			m.hush()
-		}
-	case tapOverMsg:
-		if msg.tap == m.tap {
-			m.list.StopWaiting()
-			m.pr.pane.StopWaiting()
-		}
 	case savedMsg:
 		return m.onSaved(msg)
 

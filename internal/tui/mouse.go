@@ -37,8 +37,6 @@ const (
 	dragGap = 50 * time.Millisecond
 )
 
-type dragMsg struct{ n int }
-
 // drag is what the mouse holds while its button is down: the gap between the
 // panes, the scrollbar that bar presses again for each row, or lines of the
 // diff.
@@ -48,14 +46,18 @@ type drag struct {
 	hit       draw.Hit // where the scrollbar was pressed
 	top, rows int      // where it starts on the screen, and how high it is
 
-	lines   bool
-	y       int  // the row of the screen the mouse is in
-	ticking bool // the lines go on by themselves
+	lines bool
+	y     int // the row of the screen the mouse is in
+}
+
+// letGo ends a drag.
+func (m *model) letGo() {
+	m.drag = drag{}
+	m.dragOn.stop()
 }
 
 func (m *model) onClick(e tea.Mouse) tea.Cmd {
-	m.drag = drag{}
-	m.drags++
+	m.letGo()
 	m.endVisit()
 	if e.Button != tea.MouseLeft {
 		return nil
@@ -192,7 +194,7 @@ func (m *model) onDrag(e tea.Mouse) tea.Cmd {
 }
 
 func (m *model) onRelease() tea.Cmd {
-	m.drag = drag{}
+	m.letGo()
 	if m.over == nil {
 		m.diff.Release()
 	}

@@ -115,7 +115,7 @@ func (m *model) switchTab(t tab, at spot) tea.Cmd {
 	m.tab = t
 	m.desk, m.away = m.away, m.desk
 	m.landing = at
-	m.spin = 0
+	m.spin.step = 0
 	var cmd tea.Cmd
 	if t == filesTab {
 		// Those not followed yet since one came from there stay astray.
