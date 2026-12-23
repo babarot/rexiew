@@ -162,6 +162,13 @@ func TestEditorBeside(t *testing.T) {
 	}
 	p.types("je")
 	p.waitsForFile(vi)
+	// What is typed before rexiew learns that the editor ended was meant for the
+	// editor, and is dropped. It asks for the colors of the terminal then.
+	for until := time.Now().Add(patience); strings.Count(p.written(), "\x1b[?2031h") < 2; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(until) {
+			t.Fatalf("the screen did not come back:\n%s", p.screen())
+		}
+	}
 	p.types("q")
 	p.ends()
 
