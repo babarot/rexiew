@@ -31,6 +31,7 @@ var layers = []layer{
 	{"internal/text", 0, nil, nil, "Text that others wrote made fit to draw or to send, as types only it can make"},
 	{"internal/tui/theme", 0, nil, []string{"github.com/charmbracelet/x/ansi"}, "The built-in themes, and every color of the screen by what it means"},
 	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
+	{"internal/turn", 0, nil, nil, "When a turn of the agents begins and ends, and whether a snapshot shows how the files were when the last one began"},
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
 	{"internal/comment", 1, []string{"internal/diff"}, nil, "The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in"},
 	{"internal/markdown", 1, []string{"internal/diff", "internal/text"}, []string{"github.com/yuin/goldmark/v2"}, "Markdown as blocks that know their lines in the source: the rows of each as text that says what it is, and what changed in it"},

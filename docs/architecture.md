@@ -15,6 +15,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
 | 0 | `internal/tui/theme` | The built-in themes, and every color of the screen by what it means | - | `github.com/charmbracelet/x/ansi` |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
+| 0 | `internal/turn` | When a turn of the agents begins and ends, and whether a snapshot shows how the files were when the last one began | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
 | 1 | `internal/comment` | The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in | `internal/diff` | - |
 | 1 | `internal/markdown` | Markdown as blocks that know their lines in the source: the rows of each as text that says what it is, and what changed in it | `internal/diff`, `internal/text` | `github.com/yuin/goldmark/v2` |
