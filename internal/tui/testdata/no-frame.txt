@@ -27,4 +27,4 @@
        41 +             c.items = append(c.items[:i], c.items[i+1:]...)     ││                      
        42 +             return true                                         ││                      
        43 +         }                                                       ↓│                      
- tab list pane  ↑↓ move  ? all keys  q quit                                                         
+ ● 0 unsent comments  tab list pane  c comment  ↑↓ move  ? all keys  q quit                         

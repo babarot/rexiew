@@ -7,7 +7,7 @@
 │                   the same table: "c" is also keys.diff.edit; c is used  │
 │                   config.toml: keys.diff.coment: not an action; c is     │
 │                   used (did you mean keys.diff.comment?)                 │
-│   e               edit the comment, else open the editor                 │
+│   e               edit the comment on the line                           │
 │                   config.toml: keys.diff.edit: its key is taken in the   │
 │                   same table: "c" is also keys.diff.comment; e is used   │
 │   d               delete the comment the cursor is on                    │
@@ -21,7 +21,7 @@
 │   ctrl+shift+v                                                           │
 │   alt+v                                                                  │
 │   space           select the line and go down                            │
-│   h left          scroll left; fold opened lines                         │
+│   h left          scroll left; fold; old side                            │
 │                   config.toml: keys.diff.scroll-left: "ctl+h" is not a   │
 │                   key; h and left are used                               │
 │   l right         scroll right; open a fold                              │

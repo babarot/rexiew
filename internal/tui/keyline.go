@@ -5,19 +5,21 @@ import (
 	"slices"
 
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 )
 
-// hint tells what a key does, and does it when it is pressed. A mark is a hint
-// of something wrong.
+// hint tells what a key does, and does it when it is pressed. A mark is not
+// about a key: it tells how things are, in a color of its own.
 type hint struct {
 	key, what text.Line
 	target    any // nil when it stands for several keys
-	mark      bool
+	mark      color.Color
 }
 
-// marks are what stays wrong until something is done about it.
+// marks are what stays wrong until something is done about it, and how many
+// comments there are to be sent.
 func (m *model) marks() []hint {
 	var out []hint
 	dot := text.Const("●")
@@ -26,10 +28,14 @@ func (m *model) marks() []hint {
 		if n == 1 {
 			errs = text.Const(" error")
 		}
-		out = append(out, hint{dot, text.Concat(text.Const("config: "), text.Int(n), errs), configPlace{}, true})
+		out = append(out, hint{dot, text.Concat(text.Const("config: "), text.Int(n), errs), configPlace{}, m.theme.Plain.Deleted})
 	}
 	if m.behind() {
-		out = append(out, hint{dot, text.Const("not up to date"), keymap.Refresh, true})
+		out = append(out, hint{dot, text.Const("not up to date"), keymap.Refresh, m.theme.Plain.Deleted})
+	}
+	if m.loaded && !m.narrow() { // a narrow screen tells it for its file
+		out = append(out, hint{dot, plural(m.set.Len(), text.Const(" unsent comment"), text.Const(" unsent comments")),
+			nil, m.theme.Plain.Comment})
 	}
 	return out
 }
@@ -58,12 +64,20 @@ func (m *model) hints() []hint {
 		}
 	}
 	_, blank := m.note()
+	if in == keymap.InDiff && !blank {
+		if hs := m.linesHints(); hs != nil {
+			return hs
+		}
+	}
 	switch c, _ := m.diff.Cursor(); {
 	case blank:
 		if m.state == nil && m.err != nil {
 			add(keymap.Refresh, text.Const("try again"))
 		}
 	case m.narrow():
+		if _, ok := m.diff.Chosen(); ok {
+			add(keymap.Comment, m.commentWords())
+		}
 		add(keymap.ListHide, text.Const("files"))
 	default:
 		switch {
@@ -74,6 +88,9 @@ func (m *model) hints() []hint {
 		}
 		if in == keymap.InDiff && c.Folded > 0 {
 			add(keymap.Enter, text.Const("open"))
+		}
+		if _, ok := m.diff.Chosen(); ok && in == keymap.InDiff {
+			add(keymap.Comment, m.commentWords())
 		}
 		// These give way to the mark of a diff that is not up to date.
 		if !m.behind() {
@@ -94,6 +111,65 @@ func (m *model) hints() []hint {
 	return out
 }
 
+// commentWords tell what the key for a comment does on the cursor's line.
+func (m *model) commentWords() text.Line {
+	if c, ok := m.diff.Chosen(); ok && m.current() {
+		if b, there := m.page.At(c.From, c.To); there && !m.lost[b.ID] {
+			return text.Const("edit comment")
+		}
+	}
+	return text.Const("comment")
+}
+
+// writingHints are the keys while a comment is written. On a narrow screen the
+// buttons of the box do what the others do.
+func (m *model) writingHints() []hint {
+	in := keymap.InText
+	line := m.hint(keymap.NewLine, in, text.Const("newline"))
+	if m.narrow() {
+		return []hint{line}
+	}
+	return []hint{m.hint(keymap.Enter, in, text.Const("save")), line, m.hint(keymap.Escape, in, text.Const("cancel"))}
+}
+
+// linesHints are the keys while lines are chosen or the cursor is on a comment,
+// and nil when neither is.
+func (m *model) linesHints() []hint {
+	in := keymap.InDiff
+	c, _ := m.diff.Cursor()
+	chosen, _ := m.diff.Chosen()
+	escape := func(what text.Line) hint { return m.hint(keymap.Escape, in, what) }
+	moves := hint{key: text.Clean(m.moveKeys(keymap.Up, keymap.Down, in)).Line(), what: text.Const("move")}
+	if moves.key.String() == "" {
+		moves = hint{}
+	}
+	switch {
+	case m.asking == askDelete:
+		return []hint{m.hint(keymap.Delete, in, text.Const("delete")), escape(text.Const("keep"))}
+	case c.Comment != "" && m.narrow(): // the buttons of the box do the rest
+		return []hint{moves}
+	case c.Comment != "":
+		return []hint{m.hint(keymap.Enter, in, text.Const("edit")), m.hint(keymap.Delete, in, text.Const("delete")),
+			moves, m.hint(keymap.KeyList, in, text.Const("all keys"))}
+	case chosen.How == diffpane.ByCursor:
+		return nil
+	}
+	n := plural(chosen.Lines, text.Const(" line"), text.Const(" lines"))
+	comment := m.hint(keymap.Comment, in, text.Concat(text.Const("comment on "), n))
+	switch chosen.How {
+	case diffpane.Stretched:
+		var stretch hint
+		k := m.settings.Keys
+		if a, b := k.Hint(keymap.Down, in), k.Hint(keymap.Up, in); a != "" && b != "" {
+			stretch = hint{key: text.Clean(a + "/" + b).Line(), what: text.Const("stretch")}
+		}
+		return []hint{stretch, comment, m.hint(keymap.Select, in, text.Const("clear")), escape(text.Const("clear"))}
+	case diffpane.Added:
+		return []hint{m.hint(keymap.SelectDown, in, text.Const("add line")), comment, escape(text.Const("clear"))}
+	}
+	return []hint{comment, escape(text.Const("clear"))}
+}
+
 // moveKeys are the keys that go back and on. The arrows are told when they do,
 // since they say by themselves what they are for.
 func (m *model) moveKeys(back, on keymap.Action, in keymap.Place) string {
@@ -112,9 +188,17 @@ func (m *model) moveKeys(back, on keymap.Action, in keymap.Place) string {
 
 // row is what the keys tell: of the popup, else the marks and the hints.
 func (m *model) row() []hint {
-	hs := append(m.marks(), m.hints()...)
-	if m.over != nil {
+	var hs []hint
+	switch {
+	case m.over != nil:
 		hs = m.over.hints()
+	case m.writing():
+		hs = m.writingHints()
+	case m.asking == askQuit:
+		drop := text.Concat(text.Const("drop "), plural(m.set.Len(), text.Const(" comment"), text.Const(" comments")), text.Const(" and quit"))
+		hs = []hint{m.hint(keymap.QuitDiscard, keymap.InDiff, drop), m.hint(keymap.Escape, keymap.InDiff, text.Const("keep"))}
+	default:
+		hs = append(m.marks(), m.hints()...)
 	}
 	return slices.DeleteFunc(hs, func(h hint) bool { return h.what.String() == "" })
 }
@@ -126,8 +210,8 @@ func (m *model) labels(h hint) []draw.Label {
 		return draw.Label{Run: draw.Run{Text: t, Style: draw.Style{Ink: c, Ground: ink.Ground, Bold: bold}}, Target: h.target}
 	}
 	what := text.Concat(text.Const(" "), h.what)
-	if h.mark {
-		return []draw.Label{run(text.Concat(h.key, what), ink.Deleted, true)}
+	if h.mark != nil {
+		return []draw.Label{run(text.Concat(h.key, what), h.mark, true)}
 	}
 	return []draw.Label{run(h.key, ink.Text, true), run(what, ink.Faint, false)}
 }

@@ -3,29 +3,29 @@
 │                                 rexiew v0.1.0  │
 │                                                │
 │ ▾ the diff pane ─────────────────────────────  │
+│   c               comment on the line, or on   │
+│                   the selection                │
+│   e               edit the comment on the      │
+│                   line                         │
+│   d               delete the comment the       │
+│                   cursor is on                 │
 │   ]               next change                  │
 │   [               previous change              │
-│   h left          scroll left; fold opened     │
-│                   lines                        │
+│   n               next comment                 │
+│   N               previous comment             │
+│   v               select lines (j/k stretch)   │
+│   space           select the line and go down  │
+│   h left          scroll left; fold; old side  │
 │   l right         scroll right; open a fold    │
-│   enter           open a fold                  │
+│   enter           comment on the lines         │
+│                   chosen, or the line; open a  │
+│                   fold                         │
 │ ▸ the file list (2) · not on a narrow screen   │
-│ ▸ anywhere (15) ─────────────────────────────  │
+│ ▸ anywhere (17) ─────────────────────────────  │
+│ ▸ writing a comment (3) · only while writing   │
 │ ▸ a popup (3) · only in a popup ─────────────  │
 │ ▸ this list (7) ─────────────────────────────  │
-│ ▸ mouse (5) ─────────────────────────────────  │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
-│                                                │
+│ ▸ mouse (8) ─────────────────────────────────  │
 │                                                │
 │                                                │
 │                                                │

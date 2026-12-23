@@ -1,0 +1,346 @@
+package tui
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/comment"
+	"github.com/babarot/rexiew/internal/git"
+	"github.com/babarot/rexiew/internal/logging"
+	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/diffpane"
+)
+
+// comments is what is known of the review comments: the set of them, and how
+// far the file they are kept in is behind it.
+type comments struct {
+	store Comments
+	set   *comment.Set
+	// page is the comments of the file on the screen, as the pane has them.
+	page *comment.Page
+	// draft is what the pane writes in, while it does.
+	draft comment.Draft
+	// revision counts what changes where comments are, so that a Follow of
+	// those before it is known to be out of date.
+	revision int
+	// lost are the comments whose lines were not looked for yet. They are not
+	// shown until then.
+	lost map[string]bool
+
+	// saving tells that a save is going on: one at a time. retrying tells that
+	// one is to come after a failure.
+	saving, retrying bool
+	told             string // the last failure the user was told of
+	loaded           bool
+	// back tells that there were comments at the start, which is still to be
+	// told.
+	back bool
+
+	// target is the comment to go to once its file is on the screen.
+	target target
+}
+
+// target is a comment on the way to it.
+type target struct {
+	id, path string
+	edit     bool
+}
+
+type (
+	loadedMsg struct {
+		result comment.Result
+		err    error
+	}
+	nextCommentsMsg  loadedMsg // another rexiew changed the file
+	savedCommentsMsg loadedMsg
+	retryMsg         struct{}
+	cleanMsg         struct{}
+)
+
+const (
+	// saveRetry is how long after a failure a save is tried again.
+	saveRetry = 30 * time.Second
+	// cleanAfter is when files of worktrees that are gone are looked for. It
+	// is not to slow down the start.
+	cleanAfter = time.Minute
+	// lastSave is how long the save at the end can take. The terminal is
+	// given back by then, but its shell waits.
+	lastSave = 5 * time.Second
+)
+
+// view is what the changes on the screen are compared with.
+var view = comment.View{Scope: comment.Uncommitted}
+
+// load reads the comments that were kept.
+func (m *model) load() tea.Cmd {
+	return tea.Batch(m.call(func(ctx context.Context) tea.Msg {
+		r, err := m.store.Load(ctx)
+		return loadedMsg{r, err}
+	}), tea.Tick(cleanAfter, func(time.Time) tea.Msg { return cleanMsg{} }))
+}
+
+// call runs f beside the screen. What it gives once the program has ended is
+// for nobody.
+func (m *model) call(f func(ctx context.Context) tea.Msg) tea.Cmd {
+	return m.jobs.run(func() tea.Msg {
+		msg := f(m.jobs.ctx)
+		if m.jobs.ctx.Err() != nil {
+			return nil
+		}
+		return msg
+	})
+}
+
+func (m *model) onLoaded(msg loadedMsg) tea.Cmd {
+	m.loaded = true
+	m.back = msg.result.Len() > 0
+	return tea.Batch(m.takeComments(msg.result), m.tell(msg.err, readFailed), m.saveComments(), m.nextComments())
+}
+
+// nextComments waits for another rexiew to change the comments.
+func (m *model) nextComments() tea.Cmd {
+	return m.call(func(ctx context.Context) tea.Msg {
+		r, err := m.store.Next(ctx)
+		return nextCommentsMsg{r, err}
+	})
+}
+
+func (m *model) onNextComments(msg nextCommentsMsg) tea.Cmd {
+	return tea.Batch(m.takeComments(msg.result), m.tell(msg.err, readFailed), m.saveComments(), m.nextComments())
+}
+
+// takeComments brings in what is in the file.
+func (m *model) takeComments(r comment.Result) tea.Cmd {
+	was := map[string]*comment.Code{}
+	for _, i := range m.set.List(nil) {
+		was[i.ID] = i.Code
+	}
+	if m.set.Take(r) {
+		m.revision++
+		m.unplaced = true
+		for _, i := range m.set.List(nil) {
+			if was[i.ID] != i.Code {
+				m.lost[i.ID] = true
+			}
+		}
+	}
+	m.showComments()
+	if r.Bad == "" {
+		return nil
+	}
+	m.log.Warn("the comments could not be read and were set aside", "file", r.Bad)
+	return m.say(text.Concat(text.Const("the comments could not be read: kept as "), text.Name(r.Bad)))
+}
+
+// saveComments writes what is not in the file yet, after the save that is going
+// on.
+func (m *model) saveComments() tea.Cmd {
+	if m.saving {
+		return nil
+	}
+	c, ok := m.set.Unsaved()
+	if !ok {
+		return nil
+	}
+	m.saving = true
+	return m.call(func(ctx context.Context) tea.Msg {
+		r, err := m.store.Save(ctx, c)
+		return savedCommentsMsg{r, err}
+	})
+}
+
+func (m *model) onSavedComments(msg savedCommentsMsg) tea.Cmd {
+	m.saving = false
+	took := m.takeComments(msg.result)
+	if msg.err == nil {
+		m.told = ""
+		return tea.Batch(took, m.saveComments())
+	}
+	cmds := []tea.Cmd{took, m.tell(msg.err, saveFailed)}
+	if !m.retrying {
+		m.retrying = true
+		cmds = append(cmds, tea.Tick(saveRetry, func(time.Time) tea.Msg { return retryMsg{} }))
+	}
+	return tea.Batch(cmds...)
+}
+
+var (
+	readFailed = text.Const("could not read the comments: ")
+	saveFailed = text.Const("could not save the comments: ")
+)
+
+// tell says why the comments could not be read or saved. The same failure is
+// told once: it comes again with every try.
+func (m *model) tell(err error, what text.Line) tea.Cmd {
+	if err == nil {
+		return nil
+	}
+	m.log.Warn("the file of the comments", logging.KeyError, err)
+	why := err.Error()
+	if errors.Is(err, comment.ErrNewer) {
+		why = comment.ErrNewer.Error()
+	}
+	if m.told == why {
+		return nil
+	}
+	m.told = why
+	if errors.Is(err, comment.ErrNewer) {
+		return m.say(text.Const("a newer rexiew keeps the comments here: those of this one are not saved"))
+	}
+	return m.say(text.Concat(what, text.Clean(why).Line()))
+}
+
+// clean removes what is kept for worktrees that are gone.
+func (m *model) clean() tea.Cmd {
+	return m.jobs.run(func() tea.Msg {
+		if err := m.store.Clean(m.jobs.ctx, time.Now()); err != nil && m.jobs.ctx.Err() == nil {
+			m.log.Warn("cannot remove old comments", logging.KeyError, err)
+		}
+		return nil
+	})
+}
+
+// keepWhenDone saves the comments as soon as ctx ends, which is when the end is
+// asked for from outside. The event loop can be stuck by then, in writing to a
+// terminal that nobody reads. The function it gives waits for that, or has it
+// not happen any more.
+func (m *model) keepWhenDone(ctx context.Context) (wait func()) {
+	saved := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(saved)
+		defer logPanic(m.log)
+		if err := m.keepAll(ctx); err != nil {
+			m.log.Warn("cannot save the comments yet", logging.KeyError, err)
+		}
+	})
+	return func() {
+		if !stop() {
+			<-saved
+		}
+	}
+}
+
+// finish is for the end, when the event loop is over. The comments do not wait
+// for what still runs: none of it has the set of them.
+func (m *model) finish(ctx context.Context) error {
+	m.jobs.cancel()
+	err := m.keepAll(ctx)
+	m.jobs.stop()
+	if serr := m.size.flush(); serr != nil {
+		m.log.Warn("cannot keep the size of the list", logging.KeyError, serr)
+	}
+	return err
+}
+
+// keepAll saves what is not saved yet, what is being written included. The
+// model does nothing more from then on. A second call waits for the first and
+// saves what that one could not, if anything. ctx may have ended.
+func (m *model) keepAll(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.ended {
+		m.ended = true
+		if c, ok := m.diff.Writing(); ok && m.diff.Changed() {
+			m.set.Save(m.draft, c.Text)
+		}
+	}
+	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), lastSave)
+	defer done()
+	// Twice, for when the file turns out to be broken: all is to be saved
+	// then, and not only what was new.
+	for range 2 {
+		c, ok := m.set.Unsaved()
+		if !ok {
+			return nil
+		}
+		r, err := m.store.Save(ctx, c)
+		m.set.Take(r)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// current reports whether the lines on the screen are those of the changes as
+// they were last read. Only then do comments have a place on them.
+func (m *model) current() bool {
+	return m.lines != nil && m.shown.Path != "" && m.chosen == m.shown && m.byPath[m.shown.Path] == m.shown
+}
+
+// boxes are the comments of the file on the screen, for the pane.
+func (m *model) boxes() []diffpane.Comment {
+	m.page = m.set.Page(view, commented(m.shown), m.lines.Rows)
+	out := make([]diffpane.Comment, 0, len(m.page.Boxes))
+	for _, b := range m.page.Boxes {
+		if !m.lost[b.ID] {
+			out = append(out, diffpane.Comment{ID: b.ID, From: b.From, To: b.To, Where: where(m.shown.Path, b.Place.Range), Text: b.Text, Stale: b.Place.Stale})
+		}
+	}
+	return out
+}
+
+// placing tells that a comment is there, on lines that are still to be looked
+// for: it cannot be opened yet, and nothing else be written in its place.
+func (m *model) placing() tea.Cmd {
+	return m.say(text.Const("a comment here is just being placed: try again"))
+}
+
+// showComments draws the comments as they are now. The lines on the screen
+// that are not those of now keep what they have until they are.
+func (m *model) showComments() {
+	m.countComments()
+	if m.current() {
+		m.diff.SetComments(m.boxes())
+	}
+}
+
+// countComments tells the lists how many comments there are.
+func (m *model) countComments() {
+	m.list.SetComments(m.set.Count(view))
+	if p, ok := m.over.(*commentsPopup); ok && !p.reload() {
+		m.over = nil
+	}
+}
+
+// commented is a file for the comments.
+func commented(f changes.File) comment.File {
+	version := func(v git.Version) comment.Version {
+		if v == (git.Version{}) {
+			return comment.Version{}
+		}
+		return comment.Version{There: true, Unread: f.Skip != git.NotSkipped, Text: v.Text}
+	}
+	return comment.File{Path: f.Path, From: f.OldPath, Old: version(f.Old), New: version(f.New)}
+}
+
+// where is the lines of a comment in words, as in cart.go:38-46.
+func where(path string, r comment.Range) text.Line {
+	return text.Concat(text.Name(path[strings.LastIndexByte(path, '/')+1:]), text.Const(":"), linesOf(r))
+}
+
+func linesOf(r comment.Range) text.Line {
+	l := r.New
+	var removed text.Line
+	if l.None() {
+		l, removed = r.Old, text.Const(" (removed)")
+	}
+	out := text.Int(l.Start)
+	if l.End != l.Start {
+		out = text.Concat(out, text.Const("-"), text.Int(l.End))
+	}
+	return text.Concat(out, removed)
+}
+
+// plural is n of something, with the word for one or for more.
+func plural(n int, one, more text.Line) text.Line {
+	if n == 1 {
+		more = one
+	}
+	return text.Concat(text.Int(n), more)
+}

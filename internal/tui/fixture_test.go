@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"io"
+	"io/fs"
 	"log/slog"
 	"math/rand/v2"
 	"os"
@@ -20,6 +21,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/highlight"
@@ -97,12 +99,17 @@ func changed(path, old, now string) changes.File {
 	} else {
 		f.New = versionOf(now)
 	}
+	t := textOf(f)
+	f.Added, f.Deleted = t.Added, t.Deleted
+	return f
+}
+
+func textOf(f changes.File) *changes.Text {
 	t, err := changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)).Text(context.Background(), f)
 	if err != nil {
 		panic(err)
 	}
-	f.Added, f.Deleted = t.Added, t.Deleted
-	return f
+	return t
 }
 
 // shop is a repository with changes in several folders.
@@ -202,6 +209,66 @@ func (s *store) SaveListHeight(n int) error {
 	return nil
 }
 
+// notes are the comments in a real file, which a test can make fail or slow.
+type notes struct {
+	*comment.Store
+	other *comment.Store // the same file, as another rexiew has it
+
+	mu    sync.Mutex
+	err   error
+	wait  time.Duration
+	saves int
+	most  int // how many saves there were at one time
+	now   int
+	clean []time.Time // when Clean was called
+}
+
+func (n *notes) Clean(ctx context.Context, now time.Time) error {
+	n.mu.Lock()
+	n.clean = append(n.clean, time.Now())
+	n.mu.Unlock()
+	return n.Store.Clean(ctx, now)
+}
+
+func (n *notes) Save(ctx context.Context, c comment.Changes) (comment.Result, error) {
+	n.mu.Lock()
+	n.saves++
+	n.now++
+	n.most = max(n.most, n.now)
+	wait, err := n.wait, n.err
+	n.mu.Unlock()
+	defer func() {
+		n.mu.Lock()
+		n.now--
+		n.mu.Unlock()
+	}()
+	select {
+	case <-time.After(wait):
+	case <-ctx.Done():
+		return comment.Result{}, context.Cause(ctx)
+	}
+	if err != nil {
+		return comment.Result{}, err
+	}
+	return n.Store.Save(ctx, c)
+}
+
+// tree is the files of the working tree that did not change, by path.
+type tree struct {
+	mu    sync.Mutex
+	files map[string]string
+}
+
+func (t *tree) ReadFile(path string) (git.Content, git.Skip, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	s, ok := t.files[path]
+	if !ok {
+		return git.Content{}, git.NotSkipped, fs.ErrNotExist
+	}
+	return git.Content{Text: s}, git.NotSkipped, nil
+}
+
 // world runs a model as Bubble Tea does, in the bubble of synctest: its time
 // passes only when the test lets it.
 type world struct {
@@ -210,9 +277,13 @@ type world struct {
 	msgs  chan tea.Msg
 	read  *reader
 	store *store
+	notes *notes
+	tree  *tree
 	quit  bool
 	wait  time.Duration // of the preparer
 	rnd   *rand.Rand    // when set, the waits are random
+	// guard is called before each message, and what it gives after it.
+	guard func(tea.Msg) func()
 }
 
 // in runs f with a screen of w by h, inside a bubble. The changes are not read
@@ -228,8 +299,10 @@ func in(t *testing.T, w, h int, change func(*Options), f func(w *world)) {
 }
 
 func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
-	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100)}, store: &store{}}
-	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
+	dir := t.TempDir()
+	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100)}, store: &store{},
+		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}}
+	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Comments: x.notes, Worktree: x.tree, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
 		Files: preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration {
 			if x.rnd != nil {
 				x.read.mu.Lock()
@@ -297,8 +370,13 @@ func (w *world) take(msg tea.Msg) {
 		w.quit = true
 		return
 	}
+	after := func() {}
+	if w.guard != nil {
+		after = w.guard(msg)
+	}
 	_, cmd := w.m.Update(msg)
 	w.run(cmd)
+	after()
 	w.check()
 }
 
@@ -309,9 +387,18 @@ func (w *world) pass(d time.Duration) {
 	w.settle()
 }
 
-// check fails when the screen is not exactly as large as the terminal.
+// check fails when the screen is not exactly as large as the terminal, or a
+// comment is on other lines than it was written on.
 func (w *world) check() {
 	w.t.Helper()
+	if m := w.m; m.current() {
+		for _, b := range m.boxes() {
+			i, _ := m.set.Get(b.ID)
+			if got, want := m.lines.Rows[b.From].Text, i.Code.Rows[0].Text; !b.Stale && got != want {
+				w.t.Fatalf("a comment on %q is on %q", want, got)
+			}
+		}
+	}
 	p := w.m.screen()
 	if len(p.lines) != w.m.height {
 		w.t.Fatalf("%d rows on a screen of %dx%d", len(p.lines), w.m.width, w.m.height)
@@ -342,6 +429,7 @@ func keyPress(name string) tea.KeyPressMsg {
 	special := map[string]tea.Key{
 		"enter": {Code: tea.KeyEnter}, "esc": {Code: tea.KeyEscape}, "tab": {Code: tea.KeyTab},
 		"shift+tab": {Code: tea.KeyTab, Mod: tea.ModShift}, "space": {Code: tea.KeySpace, Text: " "},
+		"shift+enter": {Code: tea.KeyEnter, Mod: tea.ModShift}, "backspace": {Code: tea.KeyBackspace},
 		"up": {Code: tea.KeyUp}, "down": {Code: tea.KeyDown}, "left": {Code: tea.KeyLeft}, "right": {Code: tea.KeyRight},
 		"pgup": {Code: tea.KeyPgUp}, "pgdown": {Code: tea.KeyPgDown},
 	}

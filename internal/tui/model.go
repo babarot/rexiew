@@ -3,11 +3,14 @@ package tui
 import (
 	"context"
 	"log/slog"
+	"sync"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
@@ -17,6 +20,12 @@ import (
 
 // model is the state of the screen.
 type model struct {
+	// mu is held by whoever has the model, and all in it that is for one
+	// goroutine. That is the event loop until ended is set, and then the one
+	// that saves the comments for the last time.
+	mu    sync.Mutex
+	ended bool
+
 	log      *slog.Logger
 	jobs     *jobs
 	settings config.Settings
@@ -34,8 +43,19 @@ type model struct {
 	over popup
 
 	review
+	comments
+	following
 	message message
 	drag    drag
+	drags   int       // the number of the last press that can drag
+	pressed time.Time // when the diff was pressed last
+
+	asking question
+	asks   int // the number of the last question
+	// askedBy is the key press that asked it, which cannot answer it too.
+	askedBy int
+	presses int // the number of the last key press
+	pressNo int // of the one that is being done
 
 	// position is where the list is, and hidden that it is not shown.
 	position string
@@ -49,18 +69,20 @@ type model struct {
 
 	// held are the keys pressed while there was nothing for them to act on
 	// yet.
-	held []string
+	held []heldKey
 }
 
 func newModel(ctx context.Context, o Options) (*model, error) {
 	m := &model{
-		log:      o.Log,
-		jobs:     newJobs(ctx, o.Log),
-		settings: o.Settings,
-		problems: o.Problems,
-		version:  o.Version,
-		position: o.Settings.FileList.Position,
-		review:   review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
+		log:       o.Log,
+		jobs:      newJobs(ctx, o.Log),
+		settings:  o.Settings,
+		problems:  o.Problems,
+		version:   o.Version,
+		position:  o.Settings.FileList.Position,
+		review:    review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
+		comments:  comments{store: o.Comments, set: comment.NewSet(time.Now), lost: map[string]bool{}},
+		following: following{tree: o.Worktree},
 		size: listSize{store: o.Store, columns: o.Kept.ListWidth, rows: o.Kept.ListHeight,
 			set: o.Settings.FileList.Width},
 	}
@@ -76,18 +98,23 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.next(), waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.nextUpdate(), m.load(), waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	defer logPanic(m.log)
-	cmd := m.take(msg)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ended {
+		return m, nil
+	}
+	cmd := tea.Batch(m.take(msg), m.bringIn())
 	// What was taken in can have been what held keys were waiting for.
 	for len(m.held) > 0 && !m.waiting() {
 		key := m.held[0]
 		m.held = m.held[1:]
-		cmd = tea.Batch(cmd, m.press(key))
+		cmd = tea.Batch(cmd, m.pressKey(key), m.bringIn())
 	}
 	m.arrange()
 	return m, cmd
@@ -98,19 +125,41 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		m.drag = drag{}
+		m.drags++
 	case tea.KeyPressMsg:
 		return m.onKey(msg.Key())
+	case tea.PasteMsg:
+		return m.onPaste(msg.Content)
 	case tea.MouseClickMsg:
 		return m.onClick(msg.Mouse())
 	case tea.MouseMotionMsg:
-		m.onDrag(msg.Mouse())
+		return m.onDrag(msg.Mouse())
 	case tea.MouseReleaseMsg:
 		return m.onRelease()
 	case tea.MouseWheelMsg:
 		m.onWheel(msg.Mouse())
 
 	case updateMsg:
-		return tea.Batch(m.onUpdate(msg.Update), m.next())
+		m.pending = &msg.Update
+	case followedMsg:
+		return m.onFollowed(msg)
+	case loadedMsg:
+		return m.onLoaded(msg)
+	case nextCommentsMsg:
+		return m.onNextComments(msg)
+	case savedCommentsMsg:
+		return m.onSavedComments(msg)
+	case retryMsg:
+		m.retrying = false
+		return m.saveComments()
+	case cleanMsg:
+		return m.clean()
+	case commentTapOverMsg:
+		m.onCommentTapOver(msg)
+	case askOverMsg:
+		m.onAskOver(msg)
+	case dragMsg:
+		return m.onDragOn(msg)
 	case textMsg:
 		return m.onText(msg)
 	case colorsMsg:
@@ -164,7 +213,13 @@ func (m *model) setPen(p draw.Pen) {
 // View is the screen as the terminal is to show it.
 func (m *model) View() tea.View {
 	defer logPanic(m.log)
-	v := tea.NewView(m.screen().String())
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := m.screen()
+	v := tea.NewView(p.String())
+	if p.cursor != nil {
+		v.Cursor = tea.NewCursor(p.cursor.X, p.cursor.Y)
+	}
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	// Without this a terminal may tell of ? as shift and /.

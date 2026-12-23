@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/highlight"
@@ -97,6 +98,8 @@ func show(ctx context.Context, environ []string, log *slog.Logger, out io.Writer
 		Store:    store,
 		Changes:  changes.NewReader(repo, log),
 		Files:    changes.NewPreparer(highlight.New(), log),
+		Comments: comment.Open(stateDir, repo.Root()),
+		Worktree: repo,
 		Log:      log,
 		Out:      out,
 		Env:      environ,

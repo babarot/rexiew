@@ -76,6 +76,17 @@ func (p *Pane) NextFile() bool { return p.stepFile(1) }
 // PrevFile is NextFile the other way.
 func (p *Pane) PrevFile() bool { return p.stepFile(-1) }
 
+// ShowFile shows the file with a path, with the cursor as after NextFile, and
+// reports whether it is in the list.
+func (p *Pane) ShowFile(path string) bool {
+	i, ok := p.find(path)
+	if ok {
+		p.shown = i
+		p.ToShown()
+	}
+	return ok
+}
+
 func (p *Pane) stepFile(d int) bool {
 	n := len(p.files)
 	if n == 0 {

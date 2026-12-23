@@ -102,6 +102,9 @@ const (
 	// InText is a box to write in. A key that would write a character is no
 	// action there, so only the fixed keys are read, without q, ? and tab.
 	InText
+	// InComments is the list of the comments. It is a popup that also reads
+	// the keys that change and delete a comment in the diff.
+	InComments
 )
 
 // Def is an action the config file can bind.
@@ -156,7 +159,7 @@ func Defs() []Def {
 		{WhatsNew, Keys, true, []string{"w"}, "what's new: the release notes"},
 
 		{Comment, KeysDiff, false, []string{"c"}, "comment on the line, or on the selection"},
-		{Edit, KeysDiff, false, []string{"e"}, "edit the comment, else open the editor"},
+		{Edit, KeysDiff, false, []string{"e"}, "edit the comment on the line"},
 		{Delete, KeysDiff, false, []string{"d"}, "delete the comment the cursor is on"},
 		{NextChange, KeysDiff, false, []string{"]"}, "next change"},
 		{PrevChange, KeysDiff, false, []string{"["}, "previous change"},
@@ -166,7 +169,7 @@ func Defs() []Def {
 		{Find, KeysDiff, false, []string{"ctrl+f"}, "find in this file"},
 		{Select, KeysDiff, false, []string{"v"}, "select lines (j/k stretch)"},
 		{SelectDown, KeysDiff, false, []string{"space"}, "select the line and go down"},
-		{ScrollLeft, KeysDiff, false, []string{"h", "left"}, "scroll left; fold opened lines"},
+		{ScrollLeft, KeysDiff, false, []string{"h", "left"}, "scroll left; fold; old side"},
 		{ScrollRight, KeysDiff, false, []string{"l", "right"}, "scroll right; open a fold"},
 
 		{Fold, KeysList, false, []string{"h", "left"}, "fold the folder"},

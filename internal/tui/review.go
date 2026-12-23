@@ -27,10 +27,12 @@ type review struct {
 	// while the lines of the chosen one are being prepared: until then the
 	// pane keeps what it has, so that nothing flickers.
 	chosen, shown changes.File
-	// request is the number of the last file asked for. An answer to an
+	// lines is what the pane has of the file shown, or nil.
+	lines *changes.Text
+	// asked is the number of the last file asked for. An answer to an
 	// earlier one is dropped.
-	request int
-	drop    context.CancelFunc // ends what is asked for
+	asked int
+	drop  context.CancelFunc // ends what is asked for
 	// places are where one was in each file.
 	places map[string]diffpane.Place
 
@@ -68,9 +70,9 @@ func (m *model) waiting() bool {
 	return m.loading() || m.chosen.Path != m.shown.Path
 }
 
-// next waits for what the reader tells next. It is called once at the start,
+// nextUpdate waits for what the reader tells next. It is called once at the start,
 // and again when the last answer was taken in.
-func (m *model) next() tea.Cmd {
+func (m *model) nextUpdate() tea.Cmd {
 	return m.jobs.run(func() tea.Msg {
 		u, err := m.reader.Next(m.jobs.ctx)
 		if err != nil { // the program has ended
@@ -127,7 +129,7 @@ func (m *model) follow() tea.Cmd {
 	l, ok := m.list.Shown()
 	if !ok {
 		m.forget()
-		m.chosen, m.shown = changes.File{}, changes.File{}
+		m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
 		return nil
 	}
 	if f := m.byPath[l.Path]; f != m.chosen {
@@ -138,7 +140,7 @@ func (m *model) follow() tea.Cmd {
 
 // forget drops what is asked for.
 func (r *review) forget() {
-	r.request++
+	r.asked++
 	if r.drop != nil {
 		r.drop()
 		r.drop = nil
@@ -152,7 +154,10 @@ func (m *model) open(f changes.File) tea.Cmd {
 	if t, c := m.files.Ready(f); t != nil {
 		return m.show(f, t, c)
 	}
-	ctx, n := m.ask()
+	if m.ready.text != nil && m.ready.file == f {
+		return m.show(f, m.ready.text, nil)
+	}
+	ctx, n := m.request()
 	prepare := m.jobs.run(func() tea.Msg {
 		t, err := m.files.Text(ctx, f)
 		if err != nil { // another file was asked for
@@ -166,35 +171,36 @@ func (m *model) open(f changes.File) tea.Cmd {
 	return tea.Batch(prepare, tea.Tick(patience, func(time.Time) tea.Msg { return slowMsg{n} }))
 }
 
-// ask is the context and the number of what is asked for now.
-func (m *model) ask() (context.Context, int) {
+// request is the context and the number of what is asked for now.
+func (m *model) request() (context.Context, int) {
 	if m.drop != nil {
 		m.drop()
 	}
 	ctx, drop := context.WithCancel(m.jobs.ctx)
 	m.drop = drop
-	return ctx, m.request
+	return ctx, m.asked
 }
 
 func (m *model) onText(msg textMsg) tea.Cmd {
-	if msg.request != m.request {
+	if msg.request != m.asked {
 		return nil
 	}
 	return m.show(m.chosen, msg.text, nil)
 }
 
 func (m *model) onColors(msg colorsMsg) {
-	if msg.request == m.request {
+	if msg.request == m.asked {
 		m.diff.SetColors(msg.colors.Row)
 	}
 }
 
 // onSlow tells that the file takes its time, in place of the one before.
 func (m *model) onSlow(msg slowMsg) {
-	if msg.request == m.request && m.shown.Path != m.chosen.Path {
+	if msg.request == m.asked && m.shown.Path != m.chosen.Path {
 		at := m.leave(m.chosen)
 		m.shown = changes.File{File: m.chosen.File}
 		m.shown.Old.ID, m.shown.New.ID = "", "" // it is there by its name only
+		m.lines = nil
 		c := named(m.chosen)
 		c.Note = diffpane.Note{Head: text.Const("Loading the file…"), Tone: diffpane.Quiet}
 		m.diff.Show(c, at)
@@ -219,19 +225,22 @@ func (m *model) leave(f changes.File) diffpane.Place {
 // known: the text is what one waits for.
 func (m *model) show(f changes.File, t *changes.Text, c *changes.Colors) tea.Cmd {
 	at := m.leave(f)
-	m.shown = f
-	m.diff.Show(content(f, t, c), at)
+	m.shown, m.lines = f, t
+	put := content(f, t, c)
+	put.Comments = m.boxes()
+	m.diff.Show(put, at)
+	arrived := m.arrive()
 	if c != nil {
-		return nil
+		return arrived
 	}
-	ctx, n := m.ask()
-	return m.jobs.run(func() tea.Msg {
+	ctx, n := m.request()
+	return tea.Batch(arrived, m.jobs.run(func() tea.Msg {
 		c, err := m.files.Colors(ctx, f)
 		if err != nil {
 			return nil
 		}
 		return colorsMsg{n, c}
-	})
+	}))
 }
 
 // waitForSpinner starts the spinner when the first read takes long.

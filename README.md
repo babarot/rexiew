@@ -3,7 +3,7 @@
 Review diffs in a [Rex](https://www.superlogical.com/rex) pane and send your comments to the coding agent beside it.
 
 > [!NOTE]
-> rexiew is being written. For now it shows what is not committed in a repository and follows the changes; comments cannot be written yet. The first release will be v0.1.0.
+> rexiew is being written. For now it shows what is not committed in a repository and follows the changes, and keeps the comments you write; they cannot be sent yet. The first release will be v0.1.0.
 
 ## Trying it
 

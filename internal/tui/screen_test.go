@@ -116,8 +116,8 @@ func TestMessage(t *testing.T) {
 		w.files(shop()...)
 		say := func() {
 			t.Helper()
-			w.keys("c")
-			w.want("not in this version yet: comment on the line")
+			w.keys("B")
+			w.want("not in this version yet: the branch the branch")
 			w.wantNot("q quit")
 		}
 		say()
@@ -143,7 +143,7 @@ func TestMessage(t *testing.T) {
 	in(t, 50, 50, nil, func(w *world) {
 		w.files(shop()...)
 		_, before := w.at("return false")
-		w.keys("c")
+		w.keys("B")
 		if _, y := w.at("return false"); y != before {
 			t.Errorf("the message moved the diff from row %d to %d", before, y)
 		}

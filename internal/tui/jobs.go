@@ -62,11 +62,17 @@ func logPanic(log *slog.Logger) {
 	panic(r)
 }
 
-// stop ends the calls and waits for them to return.
-func (j *jobs) stop() {
+// cancel ends the calls, and has no more begin. They can take a while to
+// return.
+func (j *jobs) cancel() {
 	j.mu.Lock()
 	j.stopped = true
 	j.mu.Unlock()
 	j.end()
+}
+
+// stop is cancel, and waits for the calls to return.
+func (j *jobs) stop() {
+	j.cancel()
 	j.running.Wait()
 }

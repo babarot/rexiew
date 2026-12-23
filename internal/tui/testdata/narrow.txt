@@ -53,4 +53,4 @@
                                                   
                                                   
                                                   
- z files · ? keys · q quit                        
+ c comment · z files · ? keys · q quit            

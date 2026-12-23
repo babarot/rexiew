@@ -1,0 +1,40 @@
+ uncommitted      ‹ 1 Changes ›               1/3 
+ ‹  cart/cart.go  ›                     ●2 +16 -2 
+    …  ⋯ 17 lines  @@ -21,14 +23,26 @@           ↑
+   23   // line 21                               │
+   24   // line 22                               │
+   25   // line 23                               │
+   24 - // Total adds up the prices of the items.│
+   26 + // Total adds up the price times the     █
+        quantity of each item.                   █
+   27   func (c *Cart) Total() (int, error) {    █
+   28     if len(c.items) == 0 {                 █
+   29       return 0, ErrEmpty                   █
+   30     }                                      █
+   31     sum := 0                               █
+╭─ comment · cart.go:31 ────────────────────────╮█
+│ note 1                                        │█
+╰─ edit · delete ───────────────────────────────╯█
+   32     for _, it := range c.items {           █
+   31 -     sum += it.Price                      █
+   33 +     sum += it.Price * it.Qty             █
+   34     }                                      █
+   35     return sum, nil                        █
+   36   }                                        █
+   37 +                                          █
+   38 + // Remove takes the item with the SKU    █
+        out of the cart. It reports whether      █
+   39 + // the cart had the item.                █
+   40 + func (c *Cart) Remove(sku string) bool { █
+   41 +   for i, it := range c.items {           █
+▎  42 +     if it.SKU == sku {                   █
+╭─ comment · cart.go:42 ────────────────────────╮█
+│ note 2                                        │█
+╰─ edit · delete ───────────────────────────────╯█
+   43 +       c.items = append(c.items[:i],      █
+        c.items[i+1:]...)                        █
+   44 +       return true                        █
+   45 +     }                                    █
+   46 +   }                                      │
+   47 +   return false                           ↓
+ c edit comment · z files · ? keys · q quit       

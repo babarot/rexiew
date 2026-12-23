@@ -17,6 +17,7 @@ import (
 type picture struct {
 	lines  []draw.Line
 	places draw.Places
+	cursor *draw.Point // of the terminal, or nil
 }
 
 // add adds the places of a part that starts at column x and row y, each target
@@ -69,6 +70,10 @@ func (m *model) screen() picture {
 	}
 	if m.over != nil {
 		p = m.lay(p)
+		p.cursor = nil
+	}
+	if p.cursor != nil && p.cursor.Y >= m.height {
+		p.cursor = nil
 	}
 	return p
 }
@@ -80,6 +85,9 @@ func (m *model) panes(p *picture, l layout) {
 	at := m.inside(l.diff, l.narrow)
 	p.places = append(p.places, draw.Place{X: l.diff.x, Y: l.diff.y, W: l.diff.w, H: l.diff.h, Target: diffPlace{}})
 	p.add(v.Places, at.x, at.y, func(t any) any { return diffPlace{t} })
+	if v.Cursor != nil {
+		p.cursor = &draw.Point{X: at.x + v.Cursor.X, Y: at.y + v.Cursor.Y}
+	}
 	if l.list.empty() {
 		p.lines = append(p.lines, diff...)
 		return

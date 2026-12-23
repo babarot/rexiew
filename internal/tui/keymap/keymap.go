@@ -65,6 +65,8 @@ func (d Def) own(in Place) bool {
 		return d.Table == KeysList
 	case InKeyList:
 		return d.InKeyList
+	case InComments:
+		return d.Action == Edit || d.Action == Delete
 	}
 	return false
 }

@@ -4,7 +4,7 @@
 │ ▾ the diff pane ───────────────────────────────────────────────────────  │
 │   ]               next change                                            │
 │   [               previous change                                        │
-│   h left          scroll left; fold opened lines                         │
+│   h left          scroll left; fold; old side                            │
 │   l right         scroll right; open a fold                              │
 │   enter           open a fold                                            │
 │ ▾ the file list · not in this pane ────────────────────────────────────  │

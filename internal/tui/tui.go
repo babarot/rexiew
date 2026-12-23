@@ -13,11 +13,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/state"
 )
@@ -42,6 +45,20 @@ type Store interface {
 	SaveListHeight(rows int) error
 }
 
+// Comments is the file the comments of the worktree are kept in, which other
+// rexiew can write to as well. Every method can block.
+type Comments interface {
+	Load(ctx context.Context) (comment.Result, error)
+	Save(ctx context.Context, c comment.Changes) (comment.Result, error)
+	Next(ctx context.Context) (comment.Result, error)
+	Clean(ctx context.Context, now time.Time) error
+}
+
+// Worktree reads a file that did not change, for the comments on it.
+type Worktree interface {
+	ReadFile(path string) (git.Content, git.Skip, error)
+}
+
 // Options are what the program is made of.
 type Options struct {
 	Settings config.Settings
@@ -56,6 +73,9 @@ type Options struct {
 	Changes Reader
 	Files   Preparer
 
+	Comments Comments
+	Worktree Worktree
+
 	Log *slog.Logger
 	// Out is the terminal, and Env the environment, which tells what the
 	// terminal can do.
@@ -64,26 +84,30 @@ type Options struct {
 }
 
 // Run shows the screen until the user quits or ctx ends, neither of which is
-// an error. When it returns, the terminal is as it was before and nothing it
-// started is still running.
+// an error. When it returns, the terminal is as it was before, nothing it
+// started is still running, and the comments are saved, the one being written
+// included. That they could not be saved is an error.
 func Run(ctx context.Context, o Options) error {
 	m, err := newModel(ctx, o)
 	if err != nil {
 		return err
 	}
 	// Signals end ctx, so that there is one way to stop.
+	outside := m.keepWhenDone(ctx)
 	_, err = tea.NewProgram(m, tea.WithContext(ctx), tea.WithEnvironment(o.Env),
 		tea.WithOutput(o.Out), tea.WithoutSignalHandler()).Run()
 	_, _ = io.WriteString(o.Out, stopListening)
-	m.jobs.stop()
-	if serr := m.size.flush(); serr != nil {
-		o.Log.Warn("cannot keep the size of the list", logging.KeyError, serr)
+	outside()
+	kerr := m.finish(ctx)
+	if kerr != nil {
+		o.Log.Error("cannot save the comments", logging.KeyError, kerr)
+		kerr = fmt.Errorf("the last comments could not be saved: %w", kerr)
 	}
 	switch {
 	case errors.Is(err, tea.ErrProgramPanic):
-		return fmt.Errorf("a bug in rexiew stopped it: %w", err)
+		err = fmt.Errorf("a bug in rexiew stopped it: %w", err)
 	case ctx.Err() != nil:
-		return nil
+		err = nil
 	}
-	return err
+	return errors.Join(err, kerr)
 }

@@ -192,7 +192,13 @@ func TestScroll(t *testing.T) {
 			if got := w.cursorLine(); !strings.Contains(got, "old 9") {
 				t.Errorf("the cursor is on %q", got)
 			}
-			if a, b := strings.ReplaceAll(w.text(), "▎", " "), strings.ReplaceAll(before, "▎", " "); a != b {
+			// Only what can be done with it comes below it.
+			upTo := func(s string) string {
+				before, _, _ := strings.Cut(strings.ReplaceAll(s, "▎", " "), "old 9 ")
+				return before
+			}
+			w.want("+ comment")
+			if a, b := upTo(w.text()), upTo(before); a != b {
 				t.Errorf("a click moved the rows from\n%s to\n%s", b, a)
 			}
 
@@ -335,7 +341,7 @@ func TestKeyList(t *testing.T) {
 			before := w.text()
 			w.keys("?")
 			w.want("▾ the diff pane", "rexiew v", "esc close")
-			w.wantNot("comment on the line", "q quit")
+			w.wantNot("send the comments", "q quit")
 			w.keys("f", "c")
 			w.send(tea.MouseWheelMsg{X: 1, Y: 5, Button: tea.MouseWheelDown}, tea.MouseWheelMsg{X: 1, Y: 5, Button: tea.MouseWheelUp})
 			w.clickOn("▸ anywhere")

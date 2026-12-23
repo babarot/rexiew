@@ -13,9 +13,7 @@ import (
 // keyNames is a key press as the names in the key map. A terminal, or an input
 // method, can send several characters as one press, and each is a key here.
 func keyNames(k tea.Key) []string {
-	if k.Text == "" && k.ShiftedCode != 0 && k.Mod&^(tea.ModShift|tea.ModCapsLock|tea.ModNumLock) == 0 {
-		k.Text = string(k.ShiftedCode) // ? rather than shift+/
-	}
+	k = shifted(k)
 	if k.Text == "" {
 		return []string{k.Keystroke()}
 	}
@@ -30,16 +28,36 @@ func keyNames(k tea.Key) []string {
 	return names
 }
 
+// shifted is k with the text it writes: ? rather than shift+/.
+func shifted(k tea.Key) tea.Key {
+	if k.Text == "" && k.ShiftedCode != 0 && k.Mod&^(tea.ModShift|tea.ModCapsLock|tea.ModNumLock) == 0 {
+		k.Text = string(k.ShiftedCode)
+	}
+	return k
+}
+
+// heldKey is a key by its name, and the number of the press it came with.
+type heldKey struct {
+	name  string
+	press int
+}
+
 func (m *model) onKey(k tea.Key) tea.Cmd {
+	if m.writing() {
+		return m.onTyped(k)
+	}
+	m.presses++
 	var cmds []tea.Cmd
 	for _, name := range keyNames(k) {
 		if len(m.held) > 0 || m.waiting() {
 			if a, ok := m.lookup(name); !ok || !worksWhileWaiting(a) {
-				m.held = append(m.held, name)
+				m.held = append(m.held, heldKey{name, m.presses})
 				continue
 			}
 		}
-		cmds = append(cmds, m.press(name))
+		cmds = append(cmds, m.pressKey(heldKey{name, m.presses}))
+		// The first of several can have opened a box to write in, which the
+		// rest is for.
 	}
 	return tea.Batch(cmds...)
 }
@@ -67,10 +85,19 @@ func (m *model) lookup(name string) (keymap.Action, bool) {
 	return m.settings.Keys.Lookup(name, in)
 }
 
-func (m *model) press(name string) tea.Cmd {
+func (m *model) pressKey(k heldKey) tea.Cmd {
+	m.pressNo = k.press
+	if m.writing() {
+		m.hush()
+		return m.typeName(k.name)
+	}
+	a, ok := m.lookup(k.name)
+	if ok && m.askedBy == k.press && m.asking.answeredBy(a) {
+		return nil // one press does not ask and answer
+	}
 	m.hush()
-	a, ok := m.lookup(name)
 	if !ok {
+		m.unask()
 		return nil
 	}
 	return m.do(a)
@@ -82,8 +109,18 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 	if a == keymap.Interrupt {
 		return tea.Quit
 	}
-	if m.over != nil {
+	switch {
+	case m.writing():
+		return m.doWriting(a)
+	case m.over != nil:
 		return m.over.do(a)
+	case a == keymap.QuitDiscard:
+		return m.quitDropping()
+	case m.asking == askQuit && a == keymap.Escape:
+		m.unask()
+		return nil
+	case a != keymap.Delete:
+		m.unask()
 	}
 	if m.listFocused() {
 		if cmd, ok := m.doInList(a); ok {
@@ -93,8 +130,10 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return cmd
 	}
 	switch a {
-	case keymap.Quit, keymap.QuitDiscard:
+	case keymap.Quit:
 		return tea.Quit
+	case keymap.Comments:
+		return m.openComments()
 	case keymap.Focus:
 		m.inList = m.hasList() && !m.inList
 	case keymap.KeyList:
@@ -131,7 +170,33 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 	_, lines := m.diff.Cursor()
 	switch a {
 	case keymap.Enter:
-		m.diff.OpenFold()
+		if !m.diff.OpenFold() {
+			return m.comment(), true
+		}
+	case keymap.Comment:
+		return m.comment(), true
+	case keymap.Edit:
+		if lines {
+			return m.editHere(), true
+		}
+	case keymap.Delete:
+		if lines {
+			return m.deleteHere(), true
+		}
+	case keymap.NextComment:
+		if lines && !m.diff.NextComment() {
+			return m.say(text.Const("no comment below")), true
+		}
+	case keymap.PrevComment:
+		if lines && !m.diff.PrevComment() {
+			return m.say(text.Const("no comment above")), true
+		}
+	case keymap.Select:
+		m.diff.Stretch()
+	case keymap.SelectDown:
+		m.diff.Add()
+	case keymap.Escape:
+		m.diff.ClearChoice()
 	case keymap.NextChange:
 		if lines && !m.diff.NextChange() {
 			return m.say(text.Const("no change below")), true
@@ -141,17 +206,28 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 			return m.say(text.Const("no change above")), true
 		}
 	case keymap.ScrollRight:
-		if lines && m.diff.Right() == diffpane.Nothing {
-			return m.say(text.Const("lines wrap: nothing to scroll")), true
+		if lines {
+			return m.stepped(m.diff.Right()), true
 		}
 	case keymap.ScrollLeft:
-		if lines && m.diff.Left() == diffpane.Nothing {
-			return m.say(text.Const("lines wrap: nothing to scroll")), true
+		if lines {
+			return m.stepped(m.diff.Left()), true
 		}
 	default:
 		return nil, false
 	}
 	return nil, true
+}
+
+// stepped tells why a step to the side did nothing.
+func (m *model) stepped(did diffpane.Step) tea.Cmd {
+	switch did {
+	case diffpane.Nothing:
+		return m.say(text.Const("lines wrap: nothing to scroll"))
+	case diffpane.Held:
+		return m.say(text.Const("a comment is in these lines: they stay open"))
+	}
+	return nil
 }
 
 // doInList is doInDiff for the list. A file the cursor comes to is shown.
@@ -257,7 +333,9 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.NextFile, keymap.PrevFile, keymap.Wrap, keymap.ListHide, keymap.Refresh,
 		keymap.NextChange, keymap.PrevChange, keymap.ScrollLeft, keymap.ScrollRight,
 		keymap.Enter, keymap.Escape, keymap.KeyList, keymap.Quit, keymap.Interrupt,
-		keymap.FoldSection, keymap.ScrollPage:
+		keymap.FoldSection, keymap.ScrollPage,
+		keymap.Comment, keymap.Edit, keymap.Delete, keymap.NextComment, keymap.PrevComment,
+		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine:
 		return true
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
 		keymap.ListGrow, keymap.ListShrink, keyhelp.DragBorder:

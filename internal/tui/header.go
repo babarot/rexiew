@@ -61,11 +61,16 @@ func (m *model) narrowHeader(p *picture) {
 		return
 	}
 	f := m.chosen
-	var counts draw.Line
+	var noted text.Line
+	if n := m.set.Count(view)[f.Path]; n > 0 {
+		noted = text.Concat(text.Const("●"), text.Int(n), text.Const(" "))
+	}
+	counts, _ := m.pen.Labels(m.label(noted, ink.Comment, true, ""))
 	if why(f) == hasLines {
-		counts, _ = m.pen.Labels(
+		changed, _ := m.pen.Labels(
 			m.label(text.Concat(text.Const("+"), text.Int(f.Added)), ink.Added, false, ""),
 			m.label(text.Concat(text.Const(" -"), text.Int(f.Deleted), text.Const(" ")), ink.Deleted, false, ""))
+		counts = draw.Join(counts, changed)
 	}
 	prev := m.label(text.Const("‹  "), ink.Faint, false, keymap.PrevFile)
 	next := m.label(text.Const("  ›"), ink.Faint, false, keymap.NextFile)

@@ -63,6 +63,7 @@ type program struct {
 	pty    *os.File
 	before *term.State // of the terminal
 	home   string
+	tmp    string // of this run alone
 
 	mu  sync.Mutex
 	emu *vt.Emulator
@@ -72,13 +73,17 @@ type program struct {
 // startProgram runs rexiew in dir. prepare can put files in its home first.
 func startProgram(t *testing.T, dir string, prepare func(home string), args ...string) *program {
 	t.Helper()
-	p := &program{t: t, home: t.TempDir(), emu: vt.NewEmulator(120, 30)}
-	if err := os.Mkdir(filepath.Join(p.home, "tmp"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	home := t.TempDir()
 	if prepare != nil {
-		prepare(p.home)
+		prepare(home)
 	}
+	return startAt(t, dir, home, args...)
+}
+
+// startAt is startProgram with a home that another run had, or has.
+func startAt(t *testing.T, dir, home string, args ...string) *program {
+	t.Helper()
+	p := &program{t: t, home: home, tmp: t.TempDir(), emu: vt.NewEmulator(120, 30)}
 	master, slave, err := pty.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +97,7 @@ func startProgram(t *testing.T, dir string, prepare func(home string), args ...s
 	}
 	p.cmd = exec.Command(binary, args...)
 	p.cmd.Dir = dir
-	p.cmd.Env = []string{"PATH=" + gittest.Env(t).Get("PATH"), "HOME=" + p.home, "TMPDIR=" + filepath.Join(p.home, "tmp"),
+	p.cmd.Env = []string{"PATH=" + gittest.Env(t).Get("PATH"), "HOME=" + p.home, "TMPDIR=" + p.tmp,
 		"TERM=xterm-256color", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1"}
 	p.cmd.Stdin, p.cmd.Stdout, p.cmd.Stderr = slave, slave, slave
 	p.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
@@ -182,10 +187,10 @@ func (p *program) modesLeft() []string {
 			on[mode] = m[2] == "h"
 		}
 	}
-	const cursor, altScreen, mouse, scheme = "25", "1049", "1002", "2031"
+	const cursor, wrap, altScreen, mouse, scheme = "25", "7", "1049", "1002", "2031"
 	var wrong []string
 	for mode, is := range on {
-		if is != (mode == cursor) {
+		if is != (mode == cursor || mode == wrap) { // the two a shell has on
 			wrong = append(wrong, fmt.Sprintf("mode %s was left %v", mode, is))
 		}
 	}
@@ -203,7 +208,7 @@ func (p *program) ends() {
 	if err := p.wait(); err != nil {
 		p.t.Fatalf("it ended with %v:\n%s", err, p.screen())
 	}
-	if files, err := os.ReadDir(filepath.Join(p.home, "tmp")); err != nil || len(files) > 0 {
+	if files, err := os.ReadDir(p.tmp); err != nil || len(files) > 0 {
 		p.t.Errorf("it left the files %v, %v", files, err)
 	}
 	// The last of what it wrote can take a moment to arrive.

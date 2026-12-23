@@ -3,24 +3,24 @@
 │    …   …  ⋯ 20 unmodif│                                                           rexiew v0.1.0  │ cart/                 │
 │   21  21   // line 21 │                                                                          │ M cart.go      +14 -2 │
 │   22  22   // line 22 │ ▾ the diff pane ───────────────────────────────────────────────────────  │ A cart_test.go +14 -0 │
-│   23  23   // line 23 │   ]               next change                                            │ go.mod          +1 -1 │
-│▎  24     - // Total ad│   [               previous change                                        │ README.md     +60 -45 │
-│       24 + // Total ad│   h left          scroll left; fold opened lines                         │                       │
-│   25  25   func (c *Ca│   l right         scroll right; open a fold                              │                       │
-│   26  26       if len(│   enter           open a fold                                            │                       │
-│   27  27           ret│ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
-│   28  28       }      │ ▸ anywhere (20) ───────────────────────────────────────────────────────  │                       │
-│   29  29       sum := │ ▸ a popup (3) · only in a popup ───────────────────────────────────────  │                       │
-│   30  30       for _, │ ▸ this list (7) ───────────────────────────────────────────────────────  │                       │
-│   31     -         sum│ ▸ mouse (6) ───────────────────────────────────────────────────────────  │                       │
-│       31 +         sum│                                                                          │                       │
-│   32  32       }      │                                                                          │                       │
-│   33  33       return │                                                                          │                       │
-│   34  34   }          │                                                                          │                       │
-│       35 +            │                                                                          │                       │
-│       36 + // Remove t│                                                                          │                       │
-│       37 + // the cart│                                                                          │                       │
-│       38 + func (c *Ca│                                                                          │                       │
+│   23  23   // line 23 │   c               comment on the line, or on the selection               │ go.mod          +1 -1 │
+│▎  24     - // Total ad│   e               edit the comment on the line                           │ README.md     +60 -45 │
+│       24 + // Total ad│   d               delete the comment the cursor is on                    │                       │
+│   25  25   func (c *Ca│   ]               next change                                            │                       │
+│   26  26       if len(│   [               previous change                                        │                       │
+│   27  27           ret│   n               next comment                                           │                       │
+│   28  28       }      │   N               previous comment                                       │                       │
+│   29  29       sum := │   v               select lines (j/k stretch)                             │                       │
+│   30  30       for _, │   space           select the line and go down                            │                       │
+│   31     -         sum│   h left          scroll left; fold; old side                            │                       │
+│       31 +         sum│   l right         scroll right; open a fold                              │                       │
+│   32  32       }      │   enter           comment on the lines chosen, or the line; open a fold  │                       │
+│   33  33       return │ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
+│   34  34   }          │ ▸ anywhere (22) ───────────────────────────────────────────────────────  │                       │
+│       35 +            │ ▸ writing a comment (3) · only while writing ──────────────────────────  │                       │
+│       36 + // Remove t│ ▸ a popup (3) · only in a popup ───────────────────────────────────────  │                       │
+│       37 + // the cart│ ▸ this list (7) ───────────────────────────────────────────────────────  │                       │
+│       38 + func (c *Ca│ ▸ mouse (8) ───────────────────────────────────────────────────────────  │                       │
 │       39 +     for i, │                                                                          │                       │
 │       40 +         if │                                                                          │                       │
 │       41 +            │                                                                          │                       │

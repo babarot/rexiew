@@ -139,6 +139,15 @@ func (p *Pane) Shown() (File, bool) {
 	return p.files[p.shown], true
 }
 
+// Paths are the files in the order of the list.
+func (p *Pane) Paths() []string {
+	out := make([]string, len(p.files))
+	for i, f := range p.files {
+		out[i] = f.Path
+	}
+	return out
+}
+
 // OnFolder reports whether the cursor is on a folder, which decides what the
 // keys do there.
 func (p *Pane) OnFolder() bool { return p.cursor < len(p.rows) && p.rows[p.cursor] < 0 }
