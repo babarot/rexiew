@@ -4,10 +4,13 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -181,6 +184,74 @@ func TestStop(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestOwnGroup has a stop end all that the program started, with what does not
+// listen to it too, and nothing of it when the program ends by itself.
+func TestOwnGroup(t *testing.T) {
+	t.Parallel()
+	gone := func(pid int) bool {
+		for range 200 {
+			if errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+				return true
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return false
+	}
+	for name, start := range map[string]string{
+		"listens":  `sleep 30 & echo $!; wait`,
+		"deaf":     `(trap '' TERM; while :; do sleep 0.1; done) & echo $!; wait`,
+		"all deaf": `trap '' TERM; (while :; do sleep 0.1; done) & echo $!; while :; do sleep 0.1; done`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := script(start)
+			c.OwnGroup = true
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			var pid int
+			began := time.Now()
+			err := Stream(ctx, c, func(r io.Reader) error {
+				if _, err := fmt.Fscan(r, &pid); err != nil {
+					return err
+				}
+				if group, err := syscall.Getpgid(pid); err != nil || group == syscall.Getpgrp() {
+					t.Errorf("the group is %d, %v, which is that of the test", group, err)
+				}
+				began = time.Now()
+				stop() // as the time limit does
+				_, err := io.ReadAll(r)
+				return err
+			})
+			if !errors.Is(err, context.Canceled) || time.Since(began) > 5*time.Second {
+				t.Errorf("got %v after %v", err, time.Since(began))
+			}
+			if pid == 0 || !gone(pid) {
+				t.Errorf("%d is still there", pid)
+				if pid != 0 {
+					_ = syscall.Kill(pid, syscall.SIGKILL)
+				}
+			}
+		})
+	}
+	t.Run("by itself", func(t *testing.T) {
+		t.Parallel()
+		c := script(`sleep 30 >/dev/null 2>&1 & echo $!`)
+		c.OwnGroup = true
+		out, err := Output(t.Context(), c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pid, err := strconv.Atoi(strings.TrimSpace(string(out)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(200 * time.Millisecond) // a killed one is there for a moment
+		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
+			t.Errorf("what it left was stopped: %v", err)
+		}
+	})
 }
 
 // A program can leave another behind that keeps its output open. That must

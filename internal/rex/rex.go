@@ -148,6 +148,7 @@ func (c *Client) call(ctx context.Context, method string, args, reply any) error
 	cmd.Stdin = bytes.NewReader(body)
 	cmd.What = "rex " + method
 	cmd.Timeout = c.limits.call
+	cmd.OwnGroup = true // half of a paste is worse than none
 	var out []byte
 	err = run.Stream(ctx, cmd, func(stdout io.Reader) (err error) {
 		if out, err = io.ReadAll(io.LimitReader(stdout, maxReply+1)); err == nil && len(out) > maxReply {

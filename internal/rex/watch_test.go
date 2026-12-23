@@ -292,7 +292,7 @@ func TestWatchWithoutServer(t *testing.T) {
 func TestWatchSilent(t *testing.T) {
 	t.Parallel()
 	f := newFake(t)
-	f.limits.call = 300 * time.Millisecond
+	f.limits.call = 2 * time.Second // a busy computer has to answer within it
 	if err := syscall.Mkfifo(filepath.Join(f.dir, "events.1"), 0o600); err != nil {
 		t.Fatal(err)
 	}

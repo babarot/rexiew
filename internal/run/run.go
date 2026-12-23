@@ -48,6 +48,12 @@ type Cmd struct {
 	What string
 	// Timeout is the time limit; DefaultTimeout when zero.
 	Timeout time.Duration
+	// OwnGroup keeps the signals that a terminal sends to all of its foreground
+	// programs, as for ctrl+c or when it closes, from the program: they would
+	// end it halfway. A stop then goes to it and to all it started. When this
+	// process is killed, nothing stops the program any more, and it goes on to
+	// its own end.
+	OwnGroup bool
 }
 
 // Output runs c and returns what it wrote to stdout. Every error is an
@@ -61,7 +67,9 @@ func Output(ctx context.Context, c Cmd) ([]byte, error) {
 	}
 	var out bytes.Buffer
 	cmd.Stdout = &out
-	if err := finished(ctx, cmd.Run()); err != nil {
+	err = finished(ctx, cmd.Run())
+	c.killRest(ctx, cmd)
+	if err != nil {
 		return nil, c.fail(stopOf(ctx), err, stderr)
 	}
 	return out.Bytes(), nil
@@ -93,6 +101,7 @@ func Stream(ctx context.Context, c Cmd, read func(stdout io.Reader) error) error
 		defer time.AfterFunc(stopWait, cancel).Stop()
 	}
 	werr := finished(ctx, cmd.Wait())
+	c.killRest(ctx, cmd)
 	if rerr == nil {
 		if werr == nil {
 			return nil
@@ -143,7 +152,24 @@ func (c Cmd) command(ctx context.Context) (*exec.Cmd, *tail, error) {
 	// SIGTERM lets git remove its lock files, which SIGKILL would leave.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = stopWait
+	if c.OwnGroup {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		cmd.Cancel = func() error {
+			if syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) != nil {
+				return os.ErrProcessDone // it is all ours, so none of it is left
+			}
+			return nil
+		}
+	}
 	return cmd, stderr, nil
+}
+
+// killRest kills what is left of a group that was stopped, once its program has
+// ended. What a program leaves behind by itself is let be, as without a group.
+func (c Cmd) killRest(ctx context.Context, cmd *exec.Cmd) {
+	if c.OwnGroup && ctx.Err() != nil && cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	}
 }
 
 // finished is err without exec.ErrWaitDelay, which tells that the program
