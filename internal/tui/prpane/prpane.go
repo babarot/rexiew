@@ -187,13 +187,6 @@ func (p *Pane) ListTitle() []draw.Run {
 	return out
 }
 
-// View is a pane as it is now: as many lines as it is high, each as wide as it
-// is, and what can be pressed, both from its top left corner.
-type View struct {
-	Lines  []draw.Line
-	Places draw.Places
-}
-
 // Did is what a key or a press did.
 type Did uint8
 

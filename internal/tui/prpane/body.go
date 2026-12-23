@@ -56,7 +56,7 @@ func (p *Pane) SetBodySize(width, height int, narrow bool) {
 	if width == b.width && narrow == b.narrow {
 		b.height = height
 		if b.lines != nil {
-			p.scrollBodyTo(b.top)
+			b.scrollTo(b.top)
 		}
 		return
 	}
@@ -112,7 +112,7 @@ func (p *Pane) laid() *body {
 			top = n
 		}
 	}
-	p.scrollBodyTo(top)
+	b.scrollTo(top)
 	return b
 }
 
@@ -126,10 +126,9 @@ func said(d forge.Decision) text.Line {
 	return text.Line{}
 }
 
-func (p *Pane) scrollBodyTo(top int) {
-	b := &p.body
-	b.top = min(max(top, 0), max(len(b.lines)-max(b.height, 1), 0))
-}
+func (b *body) bar() draw.Bar { return draw.Bar{Top: b.top, Room: b.height, Total: len(b.lines)} }
+
+func (b *body) scrollTo(top int) { b.top = b.bar().To(top) }
 
 // Body is the text for the keys that move in it.
 type Body struct{ p *Pane }
@@ -139,8 +138,8 @@ func (p *Pane) Body() Body { return Body{p} }
 
 // Down scrolls n rows down, or up when n is below 0.
 func (b Body) Down(n int) {
-	b.p.laid()
-	b.p.scrollBodyTo(b.p.body.top + n)
+	t := b.p.laid()
+	t.scrollTo(t.top + n)
 }
 
 // Page scrolls n times the height, less a row to go on reading from.
@@ -177,7 +176,7 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 	switch h.Target.(type) {
 	case barTarget:
 		b := p.laid()
-		p.scrollBodyTo(draw.Bar{Top: b.top, Room: b.height, Total: len(b.lines)}.Press(h.Y))
+		b.scrollTo(b.bar().Press(h.Y))
 		return Scrolled
 	case openTarget:
 		_, open := p.Folds()
@@ -188,28 +187,11 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 }
 
 // BodyView draws the text of the chosen item.
-func (p *Pane) BodyView() View {
+func (p *Pane) BodyView() draw.View {
 	b := p.laid()
-	v := View{Lines: make([]draw.Line, b.height)}
-	if b.width == 0 || b.height == 0 {
-		return v
-	}
-	ground, room := p.theme.Plain.Ground, b.width-1
-	bar := draw.Bar{Top: b.top, Room: b.height, Total: len(b.lines)}
-	for y := range b.height {
-		var l line
-		if n := b.top + y; n < len(b.lines) {
-			l = b.lines[n]
-		}
-		if l.target != nil && room > 0 {
-			v.Places = append(v.Places, draw.Place{Y: y, W: room, H: 1, Target: l.target})
-		}
-		v.Lines[y] = draw.Join(p.pen.Fit(l.Line, room, ground), bar.Cell(y, p.theme))
-	}
-	if bar.Shown() {
-		v.Places = append(v.Places, draw.Place{X: room, W: 1, H: b.height, Target: barTarget{}})
-	}
-	return v
+	return p.pen.Rows(b.bar(), b.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
+		return b.lines[n].Line, b.lines[n].target
+	})
 }
 
 // writer makes the lines of a text.

@@ -9,49 +9,18 @@ import (
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
-// View is the list as it is now: as many lines as it is high, each as wide as
-// it is, and what can be pressed, both from its top left corner.
-type View struct {
-	Lines  []draw.Line
-	Places draw.Places
-}
-
 // View draws the list. It changes nothing of what the list shows.
-func (p *Pane) View() View {
-	v := View{Lines: make([]draw.Line, p.height)}
-	if p.width == 0 || p.height == 0 {
-		return v
-	}
-	room, ground := p.width, p.theme.Plain.Ground
-	bar := draw.Bar{Top: p.top, Room: p.height, Total: len(p.rows)}
+func (p *Pane) View() draw.View {
 	if !p.flat {
-		room--
+		return p.pen.Rows(p.bar(), p.width, p.theme, barTarget{}, p.row)
 	}
-	for y := range p.height {
-		var l draw.Line
-		row := p.top + y
-		switch {
-		case y >= p.inSight():
-			n := draw.Grouped(len(p.rows) - row)
-			l = p.pen.Line(draw.Run{Text: text.Concat(text.Const("  … "), n, text.Const(" more")),
-				Style: draw.Style{Ink: p.theme.Plain.Faint, Ground: ground}})
-		case row < len(p.rows):
-			var target any
-			l, target = p.row(row, room)
-			if room > 0 {
-				v.Places = append(v.Places, draw.Place{Y: y, W: room, H: 1, Target: target})
-			}
+	return p.pen.Rows(p.bar(), p.width, p.theme, nil, func(n, w int) (draw.Line, any) {
+		if n < p.top+p.inSight() {
+			return p.row(n, w)
 		}
-		l = p.pen.Fit(l, room, ground)
-		if !p.flat {
-			l = draw.Join(l, bar.Cell(y, p.theme))
-		}
-		v.Lines[y] = l
-	}
-	if !p.flat && bar.Shown() {
-		v.Places = append(v.Places, draw.Place{X: room, W: 1, H: p.height, Target: barTarget{}})
-	}
-	return v
+		more := text.Concat(text.Const("  … "), draw.Grouped(len(p.rows)-n), text.Const(" more"))
+		return p.pen.Line(draw.Run{Text: more, Style: draw.Style{Ink: p.theme.Plain.Faint, Ground: p.theme.Plain.Ground}}), nil
+	})
 }
 
 // row is a row of the list, w cells wide, and what a press on it is on.
@@ -207,16 +176,12 @@ func (p *Pane) assemble(c cells, w int, on theme.Surface) draw.Line {
 	if c.tail.Width() > 0 {
 		room--
 	}
-	name, wide := p.pen.Line(c.name), p.pen.Width(c.name.Text)
-	room = max(room, min(wide, 2))
-	switch {
-	case wide <= room:
-	case c.keepEnd:
-		part := p.pen.Part(c.name.Text, wide-room+1, wide)
-		cut := c.name
-		cut.Text = text.Concat(text.Const("…"), c.name.Text.Slice(part.Start, part.End))
-		name = p.pen.Line(cut)
-	default:
+	room = max(room, min(p.pen.Width(c.name.Text), 2))
+	if c.keepEnd {
+		c.name.Text = p.pen.CutStart(c.name.Text, room)
+	}
+	name := p.pen.Line(c.name)
+	if name.Width() > room {
 		name = p.pen.Fit(name, room, on.Ground)
 	}
 	left := draw.Join(c.lead, name, c.note)

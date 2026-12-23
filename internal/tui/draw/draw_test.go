@@ -301,6 +301,65 @@ func TestBarPress(t *testing.T) {
 	}
 }
 
+func TestBarReach(t *testing.T) {
+	for _, tt := range []struct {
+		b         Bar
+		row, want int
+	}{
+		{Bar{10, 5, 40}, 12, 10}, // in sight already
+		{Bar{10, 5, 40}, 9, 9},
+		{Bar{10, 5, 40}, 15, 11},
+		{Bar{10, 5, 40}, 39, 35},
+		{Bar{38, 5, 40}, 39, 35}, // no empty rows at the end
+		{Bar{3, 5, 4}, 3, 0},
+		{Bar{0, 5, 0}, 0, 0},
+	} {
+		if got := tt.b.Reach(tt.row); got != tt.want {
+			t.Errorf("%+v reaches %d from %d, want %d", tt.b, tt.row, got, tt.want)
+		}
+	}
+}
+
+func TestRows(t *testing.T) {
+	th := mocha(t)
+	row := func(n, w int) (Line, any) {
+		if n == 3 {
+			return Pen{}.Line(Run{Text: text.Const("a note too long")}), nil
+		}
+		return Pen{}.Line(Run{Text: text.Int(n)}), n
+	}
+	for _, tt := range []struct {
+		name   string
+		b      Bar
+		w      int
+		onBar  any
+		want   string
+		places Places
+	}{
+		{"a bar", Bar{2, 3, 9}, 5, "bar", "2   ↑\na n…█\n4   ↓\n", Places{{0, 0, 4, 1, 2}, {0, 2, 4, 1, 4}, {4, 0, 1, 3, "bar"}}},
+		{"none", Bar{2, 3, 9}, 5, nil, "2    \na no…\n4    \n", Places{{0, 0, 5, 1, 2}, {0, 2, 5, 1, 4}}},
+		{"few rows", Bar{0, 3, 1}, 3, "bar", "0  \n   \n   \n", Places{{0, 0, 2, 1, 0}}},
+		{"room for the bar only", Bar{0, 3, 9}, 1, "bar", "↑\n█\n↓\n", Places{{0, 0, 1, 3, "bar"}}},
+		{"no width", Bar{0, 2, 9}, 0, "bar", "\n\n", nil},
+	} {
+		v := Pen{}.Rows(tt.b, tt.w, th, tt.onBar, row)
+		if got := plain(v.Lines); got != tt.want || !reflect.DeepEqual(v.Places, tt.places) {
+			t.Errorf("%s: got %q and %+v, want %q and %+v", tt.name, got, v.Places, tt.want, tt.places)
+		}
+	}
+}
+
+func TestCutStart(t *testing.T) {
+	for _, tt := range []struct {
+		w    int
+		want string
+	}{{9, "cart/日本"}, {8, "…rt/日本"}, {7, "…t/日本"}, {4, "…本"}, {3, "…本"}, {2, "…"}, {1, ""}, {0, ""}} {
+		if got := (Pen{}).CutStart(text.Name("cart/日本"), tt.w).String(); got != tt.want {
+			t.Errorf("in %d cells it is %q, want %q", tt.w, got, tt.want)
+		}
+	}
+}
+
 func TestPlaces(t *testing.T) {
 	inner := Places{{X: 1, Y: 0, W: 2, H: 1, Target: "button"}}
 	ps := append(Places{{W: 10, H: 5, Target: "pane"}}, inner.Move(3, 2)...)

@@ -59,7 +59,7 @@ func pane(t *testing.T, pr *forge.PR, w, h int) *Pane {
 	return p
 }
 
-func shown(v View) string {
+func shown(v draw.View) string {
 	var b strings.Builder
 	for _, l := range v.Lines {
 		b.WriteString(strings.TrimRight(l.Plain(), " ") + "\n")
@@ -100,7 +100,7 @@ func TestStrangers(t *testing.T) {
 		p := pane(t, pr, width, 400)
 		p.SetListSize(width, 60, false)
 		for {
-			for _, v := range []View{p.BodyView(), p.ListView()} {
+			for _, v := range []draw.View{p.BodyView(), p.ListView()} {
 				for _, l := range v.Lines {
 					if l.Width() != width {
 						t.Fatalf("a row is %d cells wide in %d", l.Width(), width)

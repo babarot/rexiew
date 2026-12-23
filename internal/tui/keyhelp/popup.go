@@ -112,7 +112,7 @@ func (p *Popup) build() {
 	p.scrollTo(p.top)
 }
 
-func (p *Popup) scrollTo(top int) { p.top = min(max(top, 0), max(len(p.lines)-p.height, 0)) }
+func (p *Popup) scrollTo(top int) { p.top = p.bar().To(top) }
 
 // Scroll moves the rows n down, or up when n is below 0.
 func (p *Popup) Scroll(n int) { p.scrollTo(p.top + n) }
@@ -183,32 +183,14 @@ func (p *Popup) Press(h draw.Hit) Did {
 
 func (p *Popup) bar() draw.Bar { return draw.Bar{Top: p.top, Room: p.height, Total: len(p.lines)} }
 
-// View is the popup as it is now: as many lines as it is high, each as wide as
-// it is, and what can be pressed, both from its top left corner.
-type View struct {
-	Lines  []draw.Line
-	Places draw.Places
-}
-
 // View draws the popup. It changes nothing of what it shows.
-func (p *Popup) View() View {
-	v := View{Lines: make([]draw.Line, p.height)}
-	if p.width == 0 {
-		return v
-	}
-	bar, room, ground := p.bar(), p.width-1, p.theme.Plain.Ground
-	for y := range p.height {
-		var l draw.Line
-		if i := p.top + y; i < len(p.lines) {
-			l = draw.Join(draw.Blank(1, ground), p.lines[i].Line)
-			if id := p.lines[i].heading; id != none {
-				v.Places = append(v.Places, draw.Place{Y: y, W: room, H: 1, Target: headingTarget{id}})
-			}
+func (p *Popup) View() draw.View {
+	return p.pen.Rows(p.bar(), p.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
+		l := p.lines[n]
+		var target any
+		if l.heading != none {
+			target = headingTarget{l.heading}
 		}
-		v.Lines[y] = draw.Join(p.pen.Fit(l, room, ground), bar.Cell(y, p.theme))
-	}
-	if bar.Shown() {
-		v.Places = append(v.Places, draw.Place{X: room, W: 1, H: p.height, Target: barTarget{}})
-	}
-	return v
+		return draw.Join(draw.Blank(1, p.theme.Plain.Ground), l.Line), target
+	})
 }

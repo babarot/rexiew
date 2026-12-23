@@ -223,31 +223,13 @@ func (p *Pane) boxTop(b *box, w int, lit bool, edge draw.Style) (draw.Line, draw
 		}
 	}
 	left := w - p.pen.Line(head...).Width() - p.pen.Line(after...).Width() - end.Width()
-	if where := p.tail(b.Where, left-len(dot)+1-1); where.String() != "" {
+	if where := p.pen.CutStart(b.Where, left-len(dot)+1-1); where.String() != "" {
 		head = append(head, draw.Run{Text: text.Concat(text.Const(dot), where), Style: faint})
 	}
 	start := p.pen.Line(append(head, after...)...)
 	fill := max(w-start.Width()-end.Width(), 0)
 	l := draw.Join(start, p.pen.Line(draw.Run{Text: text.Const("─").Repeat(fill), Style: edge}), end)
 	return p.pen.Fit(l, w, in.Ground), places.Move(start.Width()+fill, 0)
-}
-
-// tail is the end of l in w cells. The lines a comment is on stand at the end
-// of where it is, and tell more than the start of the name.
-func (p *Pane) tail(l text.Line, w int) text.Line {
-	over := p.pen.Width(l) - w
-	if over <= 0 {
-		return l
-	}
-	if w < 2 {
-		return text.Line{}
-	}
-	at := 0
-	for over++; over > 0; { // and a cell for the dots
-		n, cells := p.pen.Next(l, at)
-		at, over = at+n, over-cells
-	}
-	return text.Concat(text.Const("…"), l.Slice(at, len(l.String())))
 }
 
 // bodyOf is the rows of the text of a comment from one up to another. Lines

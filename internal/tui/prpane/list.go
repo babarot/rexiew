@@ -230,22 +230,15 @@ func (p *Pane) marked() int {
 	return p.rowOf(p.chosen)
 }
 
-func (p *Pane) scrollListTo(top int) {
-	l := &p.list
-	l.top = min(max(top, 0), max(len(l.rows)-max(l.height, 1), 0))
-}
+func (l *list) bar() draw.Bar { return draw.Bar{Top: l.top, Room: l.height, Total: len(l.rows)} }
+
+func (l *list) scrollTo(top int) { l.top = l.bar().To(top) }
 
 func (p *Pane) followCursor() {
 	l := &p.list
-	p.scrollListTo(l.top)
-	if l.free || l.height == 0 {
-		return
-	}
-	at := p.marked()
-	if at < l.top {
-		p.scrollListTo(at)
-	} else if at >= l.top+l.height {
-		p.scrollListTo(at - l.height + 1)
+	l.scrollTo(l.top)
+	if !l.free && l.height > 0 {
+		l.top = l.bar().Reach(p.marked())
 	}
 }
 
@@ -382,7 +375,7 @@ func (p *Pane) Enter() Did {
 // ScrollList moves the rows of the list n down, and nothing else.
 func (p *Pane) ScrollList(n int) {
 	p.list.free = true
-	p.scrollListTo(p.list.top + n)
+	p.list.scrollTo(p.list.top + n)
 }
 
 // What the places of the list are. An item is known by its ID, so that a press
@@ -400,14 +393,14 @@ func (p *Pane) PressList(h draw.Hit) Did {
 	switch t := h.Target.(type) {
 	case barTarget:
 		l.free = true
-		p.scrollListTo(draw.Bar{Top: l.top, Room: l.height, Total: len(l.rows)}.Press(h.Y))
+		l.scrollTo(l.bar().Press(h.Y))
 		return Scrolled
 	case foldTarget:
 		for i, r := range l.rows {
 			if r.head == t.f {
 				l.cursor, l.free = i, false
 				p.toggle(t.f)
-				p.scrollListTo(l.top)
+				l.scrollTo(l.top)
 				return Toggled
 			}
 		}
@@ -432,30 +425,8 @@ func (p *Pane) PressList(h draw.Hit) Did {
 }
 
 // ListView draws the list.
-func (p *Pane) ListView() View {
-	l := &p.list
-	v := View{Lines: make([]draw.Line, l.height)}
-	if l.width == 0 || l.height == 0 {
-		return v
-	}
-	ground := p.theme.Plain.Ground
-	room := l.width - 1
-	bar := draw.Bar{Top: l.top, Room: l.height, Total: len(l.rows)}
-	for y := range l.height {
-		var line draw.Line
-		if n := l.top + y; n < len(l.rows) {
-			var target any
-			line, target = p.drawRow(n, room)
-			if target != nil && room > 0 {
-				v.Places = append(v.Places, draw.Place{Y: y, W: room, H: 1, Target: target})
-			}
-		}
-		v.Lines[y] = draw.Join(p.pen.Fit(line, room, ground), bar.Cell(y, p.theme))
-	}
-	if bar.Shown() {
-		v.Places = append(v.Places, draw.Place{X: room, W: 1, H: l.height, Target: barTarget{}})
-	}
-	return v
+func (p *Pane) ListView() draw.View {
+	return p.pen.Rows(p.list.bar(), p.list.width, p.theme, barTarget{}, p.drawRow)
 }
 
 // drawRow is a row of the list, w cells wide, and what a press on it is on.
@@ -689,14 +660,11 @@ func (p *Pane) assemble(c cells, w int, on theme.Surface) draw.Line {
 	}
 	wide := p.pen.Width(c.name.Text)
 	nameRoom := max(min(wide, room), min(wide, least))
+	if c.keepEnd {
+		c.name.Text = p.pen.CutStart(c.name.Text, nameRoom)
+	}
 	name := line(c.name)
-	switch {
-	case wide <= nameRoom:
-	case c.keepEnd:
-		part := p.pen.Part(c.name.Text, wide-nameRoom+1, wide)
-		c.name.Text = text.Concat(text.Const("…"), c.name.Text.Slice(part.Start, part.End))
-		name = line(c.name)
-	default:
+	if name.Width() > nameRoom {
 		name = p.pen.Fit(name, nameRoom, on.Ground)
 	}
 	left := draw.Join(lead, name)

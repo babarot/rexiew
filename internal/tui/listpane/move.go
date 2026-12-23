@@ -23,7 +23,9 @@ func (p *Pane) inSight() int {
 	return p.height
 }
 
-func (p *Pane) scrollTo(top int) { p.top = min(max(top, 0), max(len(p.rows)-max(p.height, 1), 0)) }
+func (p *Pane) bar() draw.Bar { return draw.Bar{Top: p.top, Room: p.height, Total: len(p.rows)} }
+
+func (p *Pane) scrollTo(top int) { p.top = p.bar().To(top) }
 
 // follow scrolls just enough to have the marked row in sight, unless the rows
 // were scrolled by hand.
@@ -202,7 +204,7 @@ func (p *Pane) Press(h draw.Hit) Did {
 	switch t := h.Target.(type) {
 	case barTarget:
 		p.free = true
-		p.scrollTo(draw.Bar{Top: p.top, Room: p.height, Total: len(p.rows)}.Press(h.Y))
+		p.scrollTo(p.bar().Press(h.Y))
 		return Scrolled
 	case fileTarget:
 		if i, ok := p.find(t.path); ok && p.rows[p.rowOf[i]] == i {

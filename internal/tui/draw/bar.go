@@ -63,6 +63,15 @@ func (b Bar) Cell(y int, t *theme.Theme) Line {
 	return Line{}.with(Run{glyph, Style{Ink: ink, Ground: ground}}, 1)
 }
 
+// To is the Top nearest to top that there can be.
+func (b Bar) To(top int) int { return min(max(top, 0), max(b.Total-max(b.Room, 1), 0)) }
+
+// Reach is the Top that has a row in sight after as little scrolling as can be.
+func (b Bar) Reach(row int) int {
+	top := b.To(b.Top)
+	return b.To(max(min(top, row), row-b.Room+1))
+}
+
 // Press is the Top that a press at row y asks for: a row up or down on an
 // arrow, and on the track the one that brings the middle of the thumb there.
 func (b Bar) Press(y int) int {
@@ -82,5 +91,5 @@ func (b Bar) Press(y int) int {
 			top = (from*b.last() + span/2) / span
 		}
 	}
-	return min(max(top, 0), b.last())
+	return b.To(top)
 }
