@@ -383,6 +383,7 @@ type world struct {
 	disk  *disk
 	turns *told
 	desk  *desktop
+	hub   *hub
 	quit  bool
 	// copied is what went to the clipboard.
 	copied []string
@@ -409,10 +410,11 @@ func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100), wake: make(chan struct{}, 1)}, store: &store{},
 		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude), desk: &desktop{}, turns: &told{make(chan lastturn.Update, 100)}}
 	x.turns.updates <- lastturn.Update{Here: lastturn.Somebody}
+	x.hub = newHub(func() time.Duration { return x.waits() })
 	x.disk = newDisk(func() time.Duration { return x.waits() })
 	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Worktree: x.tree, Search: &finder{tree: x.tree}, Editor: x.desk, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
 		Files:    preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration { return x.waits() }},
-		AllFiles: x.disk, Turns: x.turns}
+		AllFiles: x.disk, Turns: x.turns, PRs: x.hub, Browser: x.hub}
 	if change != nil {
 		change(&o)
 	}

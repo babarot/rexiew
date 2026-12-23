@@ -11,6 +11,8 @@ import (
 
 	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/git"
+	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/draw"
 )
 
 func TestBasePicker(t *testing.T) {
@@ -51,6 +53,38 @@ func TestBasePicker(t *testing.T) {
 			w.want("in use · 3h")
 		})
 	}
+}
+
+// TestBaseOfPR has the branch that the pull request goes into first, whether the
+// list came before the pull request or after it.
+func TestBaseOfPR(t *testing.T) {
+	t.Parallel()
+	in(t, 124, 40, withRefs(func(r *refs) {
+		for i, b := range r.branches {
+			if b.Name == "develop" {
+				r.branches[i].Name = "origin/develop"
+			}
+		}
+	}), func(w *world) {
+		scoped(w)
+		w.keys("B")
+		w.wantNot("pr base")
+		pr := shopPR()
+		pr.Base = text.Const("develop")
+		w.hub.has(pr)
+		w.settle()
+		w.want("pr base · 3h", "in use · default · 2d")
+		w.keys("esc", "B")
+		w.want("in use · default · 2d")
+		_, first := w.at("pr base · 3h")
+		if _, main := w.at("in use · default"); first != main-1 {
+			t.Errorf("the two are on the rows %d and %d", first, main)
+		}
+		w.keys("up", "enter")
+		w.inScope(changes.Branch{Base: "origin/develop"})
+		w.keys("B")
+		w.want("in use · pr base · 3h")
+	})
 }
 
 // cursorOf is the row of a popup with the cursor.
@@ -261,7 +295,7 @@ func TestAge(t *testing.T) {
 	for ago, want := range map[time.Duration]string{
 		-time.Hour: "now", 0: "now", 59 * time.Minute: "59m", 23 * time.Hour: "23h", 6 * day: "6d", 364 * day: "52w", 365 * day: "1y", 30 * 365 * day: "30y",
 	} {
-		if got := age(now.Add(-ago), now).String(); got != want {
+		if got := draw.Age(now.Add(-ago), now).String(); got != want {
 			t.Errorf("%v ago is %q, want %q", ago, got, want)
 		}
 	}

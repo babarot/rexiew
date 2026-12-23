@@ -93,17 +93,25 @@ func (m *model) onBranches(msg branchesMsg) tea.Cmd {
 		return nil
 	}
 	p.known, p.err, p.base, p.names = true, msg.err, msg.base, msg.branches
-	// The default one is what is looked for most.
-	slices.SortStableFunc(p.names, func(a, b git.Branch) int {
+	// These two are what is looked for most.
+	rank := func(b git.Branch) int {
 		switch {
-		case a.Name == p.base && b.Name != p.base:
-			return -1
-		case b.Name == p.base && a.Name != p.base:
+		case p.ofPR(b):
+			return 0
+		case b.Name == p.base:
 			return 1
 		}
-		return 0
-	})
+		return 2
+	}
+	slices.SortStableFunc(p.names, func(a, b git.Branch) int { return rank(a) - rank(b) })
 	return p.filtered()
+}
+
+// ofPR reports whether b is the branch that the pull request goes into.
+func (p *basesPopup) ofPR(b git.Branch) bool {
+	pr := p.m.pull()
+	name := text.Clean(strings.TrimPrefix(b.Name, "origin/")).Line()
+	return pr != nil && b.Name != "" && name == pr.Base
 }
 
 // filtered lists what the text leaves. Case makes no difference.
@@ -319,6 +327,9 @@ func (p *basesPopup) row(n int) draw.Line {
 	if r.id != "" {
 		words = append(words, text.Concat(text.Const("revision "), short(r.id)))
 	}
+	if p.ofPR(r.b) {
+		words = append(words, text.Const("pr base"))
+	}
 	if r.name == p.base {
 		words = append(words, text.Const("default"))
 	}
@@ -326,7 +337,7 @@ func (p *basesPopup) row(n int) draw.Line {
 		words = append(words, text.Const("current"))
 	}
 	if !r.b.Time.IsZero() {
-		words = append(words, age(r.b.Time, p.now))
+		words = append(words, draw.Age(r.b.Time, p.now))
 	}
 	dot := text.Const(" · ")
 	tail := func() draw.Line {

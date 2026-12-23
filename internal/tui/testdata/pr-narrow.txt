@@ -1,0 +1,56 @@
+ ● open #42          ‹ 3 PR ›                 3/3 
+ ‹  description  ›                                
+ Add Remove to the cart                           
+ ● open  feat → main  by ken · 3h                 
+ 1 of 5 checks failed                             
+ conflicts with main                              
+ 2 commits not pushed                             
+ ───────────────────────────────────────────────  
+ │ Adds Remove, which the page of the cart        
+ │ needs.                                         
+ │                                                
+ │ • takes the SKU                                
+ │ • tells whether it was there                   
+ │                                                
+ │ ▸ How it was tested                            
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+ l unfold · o browser · z list · ? keys · q quit  

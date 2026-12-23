@@ -285,10 +285,13 @@ func (p *commitsPopup) row(n, authors, written int) draw.Line {
 	if c.Merge {
 		add(text.Const("merge"), draw.Style{Ink: on.Faint})
 	}
+	if pr := p.m.pull(); pr != nil && c.ID == pr.HeadCommit {
+		add(text.Const("pr"), draw.Style{Ink: on.Name})
+	}
 	after := p.m.pen.Line(trail...)
 
 	pad := func(t text.Line, w int) text.Line { return text.Const(" ").Repeat(w - p.m.pen.Width(t)) }
-	when := age(c.Time, p.now)
+	when := draw.Age(c.Time, p.now)
 	right := text.Concat(text.Const("  "), pad(when, ageWidth), when, text.Const(" "))
 	if authors > 0 {
 		who := p.m.cut(text.Clean(c.Author).Line(), authors)

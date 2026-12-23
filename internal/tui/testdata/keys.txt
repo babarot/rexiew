@@ -18,7 +18,7 @@
 │   33  33       return │   l right         scroll right; open a fold                              │                       │
 │   34  34   }          │   enter           comment on the lines chosen, or the line; open a fold  │                       │
 │       35 +            │ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
-│       36 + // Remove t│ ▸ anywhere (31) ───────────────────────────────────────────────────────  │                       │
+│       36 + // Remove t│ ▸ anywhere (32) ───────────────────────────────────────────────────────  │                       │
 │       37 + // the cart│ ▸ writing a comment (3) · only while writing ──────────────────────────  │                       │
 │       38 + func (c *Ca│ ▸ a popup (6) · only in a popup ───────────────────────────────────────  │                       │
 │       39 +     for i, │ ▸ this list (7) ───────────────────────────────────────────────────────  │                       │

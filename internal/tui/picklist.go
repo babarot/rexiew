@@ -141,22 +141,3 @@ func (m *model) quarter(rows, w, need int) area {
 	y := max(min(rows/4, rows-need), min(1, rows))
 	return area{(m.width - w) / 2, y, w, min(need, rows-y)}
 }
-
-// age is how long ago something was, in as few characters as can be.
-func age(t, now time.Time) text.Line {
-	d := now.Sub(t)
-	const day = 24 * time.Hour
-	switch {
-	case d < time.Minute:
-		return text.Const("now")
-	case d < time.Hour:
-		return text.Concat(text.Int(int(d/time.Minute)), text.Const("m"))
-	case d < day:
-		return text.Concat(text.Int(int(d/time.Hour)), text.Const("h"))
-	case d < 7*day:
-		return text.Concat(text.Int(int(d/day)), text.Const("d"))
-	case d < 365*day:
-		return text.Concat(text.Int(int(d/(7*day))), text.Const("w"))
-	}
-	return text.Concat(text.Int(int(d/(365*day))), text.Const("y"))
-}

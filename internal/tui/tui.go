@@ -23,6 +23,7 @@ import (
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/state"
+	"github.com/babarot/rexiew/internal/tui/prpane"
 )
 
 // Reader tells what there is to review, and again when it changed.
@@ -114,6 +115,12 @@ type Options struct {
 	Editor   Editor
 	// Root is the path of the worktree's top folder.
 	Root string
+
+	// PRs reads the pull request, and Browser opens it. Colorer finds the colors of
+	// the code in what was written there, and can be nil.
+	PRs     PullRequests
+	Browser Browser
+	Colorer prpane.Colorer
 
 	// Agents are who the comments can be sent to. When it is nil, NoAgents
 	// tells why, in a few words for the user.

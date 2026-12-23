@@ -56,6 +56,7 @@ type drag struct {
 func (m *model) onClick(e tea.Mouse) tea.Cmd {
 	m.drag = drag{}
 	m.drags++
+	m.endVisit()
 	if e.Button != tea.MouseLeft {
 		return nil
 	}
@@ -123,6 +124,10 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 			m.hold(func(h draw.Hit) { over.press(h) }, hit, e.Y, at.h-2)
 		}
 		return cmd
+	}
+	switch hit.Target.(type) {
+	case pullTextPlace, pullListPlace, pullPlace:
+		return m.pressPull(hit, e.Y, l)
 	}
 	if t, ok := hit.Target.(diffPlace); ok {
 		m.inList = false
@@ -219,6 +224,10 @@ func (m *model) onWheel(e tea.Mouse) tea.Cmd {
 		m.diff.Scroll(n)
 	case listPlace:
 		m.list.Scroll(n)
+	case pullTextPlace:
+		m.pr.pane.Body().Down(n)
+	case pullListPlace:
+		m.pr.pane.ScrollList(n)
 	}
 	return nil
 }

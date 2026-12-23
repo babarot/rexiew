@@ -1,0 +1,40 @@
+ 1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                                                                       rexiew // send → claude · cart-total 
+╭ cart.go:31 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ ╭ PR #42 ───────────────────────────╮
+│  cart/cart.go:31                                                                                                                 │ │ description                       │
+│        for _, it := range c.items {                                                                                              │ │ ▾ checks (5)               ✗1 ◌1  │
+│  +         sum += it.Price * it.Qty                                                                                              │ │   ✗ lint                     41s  │
+│                                                                                                                                  │ │   ◌ e2e                    2m00s  │
+│  ren · 40m                                                                                                                       │ │   ▸ 2 passed, 1 skipped           │
+│  │ This can overflow.                                                                                                            │ │ ▾ comments (6)                    │
+│  │                                                                                                                               │ │   mika               changes 30m  │
+│  │ Use a wider type?                                                                                                             │ │   cart.go:31 ren             40m  │
+│  ────────────────────────────────────────────────────────────────────────────────────────────────────                            │ │   aoi                        50m  │
+│  mika · 35m                                                                                                                      │ │   go.mod:1 ren       outdated 1h  │
+│  │ I agree.                                                                                                                      │ │   README.md ken               1h  │
+│                                                                                                                                  │ │   ▸ 1 resolved                    │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │⋮│                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
+ ● 0 unsent comments  tab text pane  enter jump  c quote  o browser  ↑↓ move  ? all keys  q quit                                                                          

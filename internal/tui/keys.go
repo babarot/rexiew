@@ -48,7 +48,7 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	if m.writing() {
 		return m.onTyped(k)
 	}
-	if w := m.typesInto(); w != nil && len(m.held) == 0 {
+	if w := m.typesInto(); w != nil && len(m.held) == 0 && !m.begins() {
 		return m.typeInto(w, k)
 	}
 	if m.opening {
@@ -57,6 +57,10 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	m.presses++
 	var cmds []tea.Cmd
 	for _, name := range keyNames(k) {
+		if m.begins() && name != "ctrl+c" {
+			m.held = append(m.held, heldKey{name, m.presses})
+			continue
+		}
 		if cmd, ok := m.dropped(name); ok {
 			cmds = append(cmds, cmd)
 			continue
@@ -103,6 +107,9 @@ func (m *model) goesOn(a keymap.Action) bool {
 	case *commitsPopup, *basesPopup:
 		return len(m.held) == 0
 	case nil:
+		if m.pr.open || m.pr.visit != nil {
+			return false
+		}
 		return len(m.held) == 0 && m.loading() && (a == keymap.ScopeNext || a == keymap.BasePick || a == keymap.CommitPick)
 	}
 	return false
@@ -154,6 +161,9 @@ func sends(a keymap.Action) bool {
 // for a comment does nothing then, and what is typed after it is meant for that
 // comment: it must not send the others.
 func (m *model) coming() bool {
+	if m.pr.open || m.pr.visit != nil {
+		return m.pr.visit != nil
+	}
 	return !m.loading() && (m.waiting() || m.shown.Path != "" && m.lines == nil)
 }
 
@@ -184,8 +194,10 @@ func (m *model) lookup(name string) (keymap.Action, bool) {
 	a, ok := m.settings.Keys.Lookup(name, in)
 	if !ok && in == keymap.InList {
 		// They are about the file, which is beside the list, and without them what
-		// is typed next would be keys.
-		if a, ok = m.settings.Keys.Lookup(name, keymap.InDiff); a != keymap.Find && a != keymap.GotoLine && a != keymap.Comment {
+		// is typed next would be keys. What was said in a pull request can be gone
+		// through and quoted from its list as well.
+		pull := m.pr.open && m.over == nil
+		if a, ok = m.settings.Keys.Lookup(name, keymap.InDiff); !pull && a != keymap.Find && a != keymap.GotoLine && a != keymap.Comment {
 			return "", false
 		}
 	}
@@ -244,7 +256,7 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.doWriting(a)
 	case m.over != nil:
 		return m.over.do(a)
-	case m.bar != nil && a != keymap.TabChanges && a != keymap.TabAllFiles: // those are pressed in the header
+	case m.bar != nil && a != keymap.TabChanges && a != keymap.TabAllFiles && a != keymap.TabPR: // those are pressed in the header
 		return m.bar.do(a)
 	case a == keymap.QuitDiscard:
 		return m.quitDropping()
@@ -254,7 +266,11 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 	case a != keymap.Delete:
 		m.unask()
 	}
-	if m.listFocused() {
+	if m.pr.open {
+		if cmd, ok := m.doInPull(a); ok {
+			return cmd
+		}
+	} else if m.listFocused() {
 		if cmd, ok := m.doInList(a); ok {
 			return cmd
 		}
@@ -309,6 +325,10 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.toTab(changesTab)
 	case keymap.TabAllFiles:
 		return m.toTab(filesTab)
+	case keymap.TabPR:
+		return m.openPull()
+	case keymap.OpenPR:
+		return m.browsePull()
 	case keymap.Enter, keymap.Escape, keymap.NewLine: // there is nothing to leave
 	default:
 		return m.notYet(a)
@@ -521,7 +541,7 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine,
 		keymap.Send, keymap.SendTo, keymap.Copy,
 		keymap.ScopeNext, keymap.BasePick, keymap.CommitPick,
-		keymap.TabChanges, keymap.TabAllFiles, keymap.Search, keymap.Find, keymap.GotoLine:
+		keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR, keymap.OpenPR, keymap.Search, keymap.Find, keymap.GotoLine:
 		return true
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
 		keymap.ListGrow, keymap.ListShrink, keyhelp.DragBorder:

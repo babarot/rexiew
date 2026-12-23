@@ -26,7 +26,7 @@ func TestSearchSimulation(t *testing.T) {
 				in(t, widths[seed%3], 5+int(seed), nil, func(w *world) {
 					w.rnd = rand.New(rand.NewPCG(seed, 8))
 					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 7)), paths: simPaths, turned: map[string]map[string]string{}, files: map[string]string{}, other: comment.NewSet(time.Now),
-						deleted: map[string]bool{}, sent: map[string]bool{}, earlier: map[string]bool{}}
+						deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, earlier: map[string]bool{}}
 					for _, p := range simPaths {
 						w.tree.files[p] = simOld
 					}
@@ -69,7 +69,7 @@ func (s *simulation) seek() {
 		s.asksForField()
 		return
 	case n < 25:
-		k := one("/", "/", ":", "ctrl+f", "ctrl+f", "e", "f", "1", "2", "2", "m", "shift+tab", "c", "r")
+		k := one("/", "/", ":", "ctrl+f", "ctrl+f", "e", "f", "1", "2", "2", "m", "shift+tab", "c", "r", "3", "3", "n")
 		what, msg = "key "+k, keyPress(k)
 	case n < 45:
 		w := one("same", "old", "same 1", "a.go", "b.go:7", "Same", "日本", "7", "12", "$", "nothing", "\x1b[2J", "e", "md:")
@@ -91,6 +91,8 @@ func (s *simulation) seek() {
 		what = s.change()
 	case n < 88:
 		what = s.nextTurn()
+	case n < 89:
+		what = s.pull()
 	case n < 90:
 		s.finder().takes(time.Duration(s.rnd.IntN(200))*time.Millisecond, time.Duration(s.rnd.IntN(500))*time.Millisecond)
 		what = "another speed"
@@ -133,6 +135,8 @@ func (s *simulation) asksForField() {
 		return
 	}
 	did := []string{[]string{"ctrl+f", ":", "/", "B", "c", "c"}[s.rnd.IntN(6)]}
+	// A comment on what was said in the pull request can be in another tab.
+	leaves := m.pr.open && did[0] == "c"
 	s.take(keyPress(did[0]))
 	tab, scope, edited, last := m.tab, m.view.Scope, len(s.desk.files), time.Now()
 	for range 1 + s.rnd.IntN(10) {
@@ -166,8 +170,8 @@ func (s *simulation) asksForField() {
 		if !m.message.shown() && time.Since(last) >= messageTime {
 			break // what was refused is long told
 		}
-		if m.typesInto() == nil && !m.writing() && len(m.held) == 0 && !m.message.drops || s.quit || m.out.busy() || m.out.copying || m.opening || m.asking != noQuestion ||
-			m.tab != tab || m.view.Scope != scope || len(s.desk.files) != edited {
+		if m.typesInto() == nil && !m.writing() && !m.begins() && len(m.held) == 0 && !m.message.drops || s.quit || m.out.busy() || m.out.copying || m.opening || m.asking != noQuestion ||
+			!leaves && (m.tab != tab || m.view.Scope != scope) || len(s.desk.files) != edited {
 			s.t.Fatalf("after %q nothing is there to write in, or a letter did something: held %v, quit %v, tab %v, scope %v",
 				did, m.held, s.quit, m.tab, m.view.Scope)
 		}

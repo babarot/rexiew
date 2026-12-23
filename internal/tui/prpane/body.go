@@ -1,0 +1,583 @@
+package prpane
+
+import (
+	"image/color"
+	"slices"
+	"time"
+
+	"github.com/babarot/rexiew/internal/forge"
+	"github.com/babarot/rexiew/internal/highlight"
+	"github.com/babarot/rexiew/internal/markdown"
+	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/mdrow"
+	"github.com/babarot/rexiew/internal/tui/theme"
+)
+
+// widest is how wide text is laid out at most: longer rows are hard to read.
+const widest = 100
+
+type body struct {
+	width, height int
+	narrow        bool
+
+	lines []line // nil when they are to be made anew
+	top   int
+	// folds tells that there is something in the text to fold and unfold.
+	folds bool
+
+	// open are the items whose folded parts are shown, and left is where one was
+	// in the text of each, both by ID.
+	open map[string]bool
+	left map[string]anchor
+}
+
+// line is a row of the text. The part it is of, such as one comment, and its
+// number there find it again after the pull request was read again or the width
+// changed.
+type line struct {
+	draw.Line
+	anchor
+	target any
+}
+
+type anchor struct {
+	part string
+	n    int
+}
+
+// openTarget is a part of the text that is folded, or its summary.
+type openTarget struct{}
+
+// SetBodySize gives the text its size, inside of its frame, with the scrollbar.
+func (p *Pane) SetBodySize(width, height int, narrow bool) {
+	b := &p.body
+	width, height = max(width, 0), max(height, 0)
+	if width == b.width && narrow == b.narrow {
+		b.height = height
+		if b.lines != nil {
+			p.scrollBodyTo(b.top)
+		}
+		return
+	}
+	p.keepPlace()
+	b.width, b.height, b.narrow = width, height, narrow
+	p.redo()
+}
+
+// keepPlace notes where one is in the text on the screen.
+func (p *Pane) keepPlace() {
+	if p.ready != nil && p.body.top < len(p.body.lines) {
+		p.body.left[p.ready.items[p.chosen].ID] = p.body.lines[p.body.top].anchor
+	}
+}
+
+// redo has the text made anew when it is needed next.
+func (p *Pane) redo() {
+	p.keepPlace()
+	p.body.lines = nil
+}
+
+// laid has the lines of the text made, at the place one was in them.
+func (p *Pane) laid() *body {
+	b := &p.body
+	if b.lines != nil || p.ready == nil {
+		return b
+	}
+	i := p.ready.items[p.chosen]
+	b.folds = false
+	w := &writer{p: p, open: b.open[i.ID], on: p.theme.Plain}
+	w.indent, w.width = 2, max(min(b.width-1-3, widest), 1)
+	if b.narrow {
+		w.indent, w.width = 1, max(b.width-1-2, 1)
+	}
+	switch i.Kind {
+	case Description:
+		w.description(p.ready.PR)
+	case Check:
+		w.check(i.Check)
+	case Thread:
+		w.thread(i.Thread)
+	case Comment:
+		w.part = "comment"
+		w.comment(i.Comment.Author, i.Comment.Created, text.Line{}, i.Comment.Body, i.Comment.Hidden)
+	case Review:
+		w.part = "review"
+		w.comment(i.Review.Author, i.Review.Created, said(i.Review.Says), i.Review.Body, false)
+	}
+	b.lines, b.folds = w.lines, w.folds
+	at, top := b.left[i.ID], 0
+	for n, l := range b.lines {
+		if l.part == at.part && l.n <= at.n {
+			top = n
+		}
+	}
+	p.scrollBodyTo(top)
+	return b
+}
+
+func said(d forge.Decision) text.Line {
+	switch d {
+	case forge.Approved:
+		return text.Const("approved")
+	case forge.ChangesRequested:
+		return text.Const("requested changes")
+	}
+	return text.Line{}
+}
+
+func (p *Pane) scrollBodyTo(top int) {
+	b := &p.body
+	b.top = min(max(top, 0), max(len(b.lines)-max(b.height, 1), 0))
+}
+
+// Body is the text for the keys that move in it.
+type Body struct{ p *Pane }
+
+// Body is the text of the chosen item, to be scrolled.
+func (p *Pane) Body() Body { return Body{p} }
+
+// Down scrolls n rows down, or up when n is below 0.
+func (b Body) Down(n int) {
+	b.p.laid()
+	b.p.scrollBodyTo(b.p.body.top + n)
+}
+
+// Page scrolls n times the height, less a row to go on reading from.
+func (b Body) Page(n int) { b.Down(n * max(b.p.body.height-1, 1)) }
+
+// HalfPage scrolls by half of the height.
+func (b Body) HalfPage(n int) { b.Down(n * max((b.p.body.height+1)/2, 1)) }
+
+// Folds reports whether the text has parts that can be folded, and whether they
+// are open now.
+func (p *Pane) Folds() (has, open bool) {
+	i, ok := p.Chosen()
+	if !ok {
+		return false, false
+	}
+	return p.laid().folds, p.body.open[i.ID]
+}
+
+// Open shows all that is folded in the text, or folds it again, and reports
+// whether that changed anything.
+func (p *Pane) Open(open bool) bool {
+	has, now := p.Folds()
+	if !has || open == now {
+		return false
+	}
+	p.body.open[p.ready.items[p.chosen].ID] = open
+	p.redo()
+	p.laid()
+	return true
+}
+
+// PressBody does what a press at a place of the last BodyView asks for.
+func (p *Pane) PressBody(h draw.Hit) Did {
+	switch h.Target.(type) {
+	case barTarget:
+		b := p.laid()
+		p.scrollBodyTo(draw.Bar{Top: b.top, Room: b.height, Total: len(b.lines)}.Press(h.Y))
+		return Scrolled
+	case openTarget:
+		_, open := p.Folds()
+		p.Open(!open)
+		return Toggled
+	}
+	return Nothing
+}
+
+// BodyView draws the text of the chosen item.
+func (p *Pane) BodyView() View {
+	b := p.laid()
+	v := View{Lines: make([]draw.Line, b.height)}
+	if b.width == 0 || b.height == 0 {
+		return v
+	}
+	ground, room := p.theme.Plain.Ground, b.width-1
+	bar := draw.Bar{Top: b.top, Room: b.height, Total: len(b.lines)}
+	for y := range b.height {
+		var l line
+		if n := b.top + y; n < len(b.lines) {
+			l = b.lines[n]
+		}
+		if l.target != nil && room > 0 {
+			v.Places = append(v.Places, draw.Place{Y: y, W: room, H: 1, Target: l.target})
+		}
+		v.Lines[y] = draw.Join(p.pen.Fit(l.Line, room, ground), bar.Cell(y, p.theme))
+	}
+	if bar.Shown() {
+		v.Places = append(v.Places, draw.Place{X: room, W: 1, H: b.height, Target: barTarget{}})
+	}
+	return v
+}
+
+// writer makes the lines of a text.
+type writer struct {
+	p             *Pane
+	on            theme.Surface
+	indent, width int
+	open          bool
+
+	part  string
+	lines []line
+	folds bool
+}
+
+func (w *writer) put(l draw.Line, target any) {
+	n := 0
+	if k := len(w.lines); k > 0 && w.lines[k-1].part == w.part {
+		n = w.lines[k-1].n + 1
+	}
+	w.lines = append(w.lines, line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: anchor{w.part, n}, target: target})
+}
+
+func (w *writer) run(t text.Line, ink color.Color) draw.Run {
+	return draw.Run{Text: t, Style: draw.Style{Ink: ink, Ground: w.on.Ground}}
+}
+
+func (w *writer) blank() { w.put(draw.Line{}, nil) }
+
+// say puts a sentence of rexiew's own, broken between words. It can have a name
+// in it that someone else chose, such as a title. So what does not fit in the
+// first row is set in, or it could be made to look like the next sentence.
+func (w *writer) say(t text.Line, s draw.Style) {
+	s.Ground = w.on.Ground
+	hang := min(2, w.width/4)
+	for n, l := range w.p.pen.WrapWords(t, w.width-hang) {
+		row := w.p.pen.Line(draw.Run{Text: l, Style: s})
+		if n > 0 {
+			row = draw.Join(draw.Blank(hang, w.on.Ground), row)
+		}
+		w.put(row, nil)
+	}
+}
+
+func (w *writer) rule() {
+	w.put(w.p.pen.Line(w.run(text.Const("─").Repeat(w.width), w.p.theme.Border)), nil)
+}
+
+// flow puts parts one after another, and those that have no room in the next row.
+func (w *writer) flow(parts ...[]draw.Run) {
+	var now draw.Line
+	for _, p := range parts {
+		l := w.p.pen.Fit(w.p.pen.Line(p...), min(w.p.pen.Line(p...).Width(), w.width), w.on.Ground)
+		if now.Width() > 0 && now.Width()+2+l.Width() > w.width {
+			w.put(now, nil)
+			now = draw.Line{}
+		}
+		if now.Width() > 0 {
+			now = draw.Join(now, draw.Blank(2, w.on.Ground))
+		}
+		now = draw.Join(now, l)
+	}
+	if now.Width() > 0 {
+		w.put(now, nil)
+	}
+}
+
+func (w *writer) description(pr *forge.PR) {
+	in := w.on
+	w.part = "head"
+	w.say(pr.Title, draw.Style{Ink: in.Text, Bold: true})
+	word, ink := StateWord(pr.State, in)
+	state := w.run(text.Concat(text.Const("● "), word), ink)
+	state.Bold = true
+	branches := []draw.Run{w.run(pr.Head, in.Heading), w.run(text.Const(" → "), in.Faint), w.run(pr.Base, in.Heading)}
+	by := text.Concat(text.Const("by "), pr.Author)
+	if !pr.Created.IsZero() {
+		by = text.Concat(by, text.Const(" · "), draw.Age(pr.Created, w.p.now))
+	}
+	w.flow([]draw.Run{state}, branches, []draw.Run{w.run(by, in.Faint)})
+	if w.p.trouble != (text.Line{}) {
+		w.say(text.Concat(text.Const("not up to date: "), w.p.trouble), draw.Style{Ink: in.Deleted})
+	}
+	bad := func(t text.Line) { w.say(t, draw.Style{Ink: in.Deleted}) }
+	if pr.State == forge.Open || pr.State == forge.Draft {
+		if n := pr.Tally.Failed; n > 0 {
+			bad(text.Concat(text.Int(n), text.Const(" of "), text.Int(pr.Tally.Total()), text.Const(" checks failed")))
+		}
+		if pr.Merge == forge.MergeConflicts {
+			bad(text.Concat(text.Const("conflicts with "), pr.Base))
+		}
+		if pr.Decision == forge.ChangesRequested {
+			bad(text.Const("changes requested"))
+		}
+		if n := pr.Unpushed; pr.UnpushedKnown && n > 0 {
+			what := text.Const(" commits not pushed")
+			if n == 1 {
+				what = text.Const(" commit not pushed")
+			}
+			w.say(text.Concat(text.Int(n), what), draw.Style{Ink: in.Modified})
+		}
+		if pr.HeadCommit != "" && !pr.HeadHere {
+			w.say(text.Const("the PR has commits not fetched here"), draw.Style{Ink: in.Modified})
+		}
+	}
+	if t := unread(pr.Unread); t != (text.Line{}) {
+		w.say(text.Concat(text.Const("not read: "), t), draw.Style{Ink: in.Faint})
+	}
+	if t := leftOut(pr.More); t != (text.Line{}) {
+		w.say(text.Concat(text.Const("left out: up to "), t), draw.Style{Ink: in.Faint})
+	}
+	w.rule()
+	w.part = "body"
+	if pr.Body.Text == (text.Prose{}) || !w.message(pr.Body) {
+		w.say(text.Const("No description"), draw.Style{Ink: in.Faint})
+	}
+}
+
+// StateWord is the state of a pull request, with its color.
+func StateWord(s forge.State, in theme.Surface) (text.Line, color.Color) {
+	switch s {
+	case forge.Draft:
+		return text.Const("draft"), in.Faint
+	case forge.Merged:
+		return text.Const("merged"), in.Name
+	case forge.Closed:
+		return text.Const("closed"), in.Deleted
+	}
+	return text.Const("open"), in.Added
+}
+
+func unread(parts []forge.Part) text.Line {
+	var out text.Line
+	for i, p := range parts {
+		if i > 0 {
+			out = text.Concat(out, text.Const(", "))
+		}
+		out = text.Concat(out, partName(p))
+	}
+	return out
+}
+
+func leftOut(m forge.More) text.Line {
+	var out text.Line
+	for _, l := range []struct {
+		n    int
+		what text.Line
+	}{{m.Comments, text.Const(" comments")}, {m.Threads, text.Const(" threads")}, {m.Reviews, text.Const(" reviews")}} {
+		if l.n <= 0 {
+			continue
+		}
+		if out != (text.Line{}) {
+			out = text.Concat(out, text.Const(", "))
+		}
+		out = text.Concat(out, text.Int(l.n), l.what)
+	}
+	return out
+}
+
+func (w *writer) check(c *forge.Check) {
+	in := w.on
+	w.part = "check"
+	w.say(c.Name, draw.Style{Ink: in.Text, Bold: true})
+	if c.Workflow != (text.Line{}) {
+		w.say(text.Concat(text.Const("in "), c.Workflow), draw.Style{Ink: in.Faint})
+	}
+	mark, ink := resultMark(c.Result, in)
+	word := map[forge.Result]text.Line{forge.Failed: text.Const("failed"), forge.Passed: text.Const("passed"), forge.Skipped: text.Const("skipped")}[c.Result]
+	apart := text.Const(" in ")
+	if word == (text.Line{}) {
+		word, apart = text.Const("running"), text.Const(" for ")
+	}
+	words := text.Concat(mark, text.Const(" "), word)
+	if took, ok := c.Took(w.p.now); ok {
+		words = text.Concat(words, apart, seconds(took))
+	}
+	w.say(words, draw.Style{Ink: ink, Bold: true})
+	if c.Summary.Text != (text.Prose{}) {
+		w.blank()
+		w.part = "summary"
+		w.message(c.Summary)
+		w.part = "address"
+	}
+	if c.URL != (forge.Link{}) {
+		w.blank()
+		w.say(c.URL.Line(), draw.Style{Ink: in.Faint})
+	}
+}
+
+// seconds is how long something took.
+func seconds(d time.Duration) text.Line {
+	s := int(d / time.Second)
+	switch {
+	case s < 60:
+		return text.Concat(text.Int(s), text.Const("s"))
+	case s < 3600:
+		return text.Concat(text.Int(s/60), text.Const("m"), two(s%60), text.Const("s"))
+	}
+	return text.Concat(text.Int(s/3600), text.Const("h"), two(s/60%60), text.Const("m"))
+}
+
+func two(n int) text.Line {
+	if n < 10 {
+		return text.Concat(text.Const("0"), text.Int(n))
+	}
+	return text.Int(n)
+}
+
+func (w *writer) thread(t *forge.Thread) {
+	in := w.on
+	w.part = "head"
+	w.say(where(t, false), draw.Style{Ink: in.Name, Bold: true})
+	if words := standing(t); words != (text.Line{}) {
+		w.say(words, draw.Style{Ink: in.Modified})
+	}
+	for _, c := range t.Code {
+		w.code(c)
+	}
+	for n, c := range t.Comments {
+		if n > 0 {
+			w.rule()
+		} else {
+			w.blank()
+		}
+		w.part = idOf("said ", c.URL, c.Author.String()+c.Created.String())
+		w.comment(c.Author, c.Created, text.Line{}, c.Body, c.Hidden)
+		if n == 0 && t.More > 0 {
+			w.part += " more"
+			w.rule()
+			w.say(moreAnswers(t.More), draw.Style{Ink: in.Faint, Italic: true})
+		}
+	}
+}
+
+func moreAnswers(n int) text.Line {
+	if n == 1 {
+		return text.Const("… 1 more answer that was not read")
+	}
+	return text.Concat(text.Const("… "), text.Int(n), text.Const(" more answers that were not read"))
+}
+
+// standing is how a thread stands, when it is not simply open and on a line.
+func standing(t *forge.Thread) text.Line {
+	var out text.Line
+	add := func(s text.Line) {
+		if out != (text.Line{}) {
+			out = text.Concat(out, text.Const(" · "))
+		}
+		out = text.Concat(out, s)
+	}
+	if t.Resolved {
+		add(text.Const("resolved"))
+	}
+	switch {
+	case t.Outdated:
+		add(text.Const("outdated: the line has changed since"))
+	case t.Path == (forge.Path{}):
+		add(text.Const("its file is not one of this repository"))
+	case t.Line <= 0:
+		add(text.Const("on the whole file"))
+	case t.Removed:
+		add(text.Const("on a removed line"))
+	}
+	return out
+}
+
+// code is a line of the diff a thread is on.
+func (w *writer) code(c forge.Code) {
+	kind := theme.LineSame
+	mark := text.Const("  ")
+	switch c.Mark {
+	case '+':
+		kind, mark = theme.LineAdded, text.Const("+ ")
+	case '-':
+		kind, mark = theme.LineDeleted, text.Const("- ")
+	}
+	on, _ := w.p.theme.Line(kind, false)
+	l := w.p.pen.Line(draw.Run{Text: mark, Style: draw.Style{Ink: on.Faint, Ground: on.Ground}},
+		draw.Run{Text: c.Text, Style: draw.Style{Ink: on.Text, Ground: on.Ground}})
+	w.put(w.p.pen.Fit(l, w.width, on.Ground), nil)
+}
+
+// comment is who said something and when, and what.
+func (w *writer) comment(author text.Line, at time.Time, did text.Line, b forge.Body, hidden bool) {
+	in := w.on
+	name := w.run(author, in.Heading)
+	name.Bold = true
+	runs := []draw.Run{name}
+	if did != (text.Line{}) {
+		runs = append(runs, w.run(text.Concat(text.Const(" "), did), in.Text))
+	}
+	if !at.IsZero() {
+		runs = append(runs, w.run(text.Concat(text.Const(" · "), draw.Age(at, w.p.now)), in.Faint))
+	}
+	w.flow(runs)
+	if hidden {
+		w.folds = true
+		words := text.Const("▸ hidden on the forge")
+		if w.open {
+			words = text.Const("▾ hidden on the forge")
+		}
+		w.put(w.p.pen.Fit(w.p.pen.Line(w.run(words, in.Heading)), w.width, in.Ground), openTarget{})
+		if !w.open {
+			return
+		}
+	}
+	if b.Text == (text.Prose{}) {
+		if did == (text.Line{}) {
+			w.say(text.Const("(no text)"), draw.Style{Ink: in.Faint})
+		}
+		return
+	}
+	if !w.message(b) {
+		w.say(text.Const("(nothing to see)"), draw.Style{Ink: in.Faint})
+	}
+}
+
+// message is a text that someone else wrote, with a bar at its left. It reports
+// whether there was anything to see.
+func (w *writer) message(b forge.Body) bool {
+	bar := w.p.pen.Line(w.run(text.Const("│ "), w.p.theme.Border))
+	inside := max(w.width-bar.Width(), 1)
+	put := func(l draw.Line, target any) {
+		w.put(draw.Join(bar, w.p.pen.Fit(l, min(l.Width(), inside), w.on.Ground)), target)
+	}
+	cut, seen := b.Cut, false
+	t := w.p.ready.texts[b.Text]
+	if t == nil || t.doc == nil {
+		for _, l := range b.Text.Lines() {
+			seen = true
+			if l == (text.Line{}) {
+				put(draw.Line{}, nil)
+			}
+			for _, row := range w.p.pen.WrapWords(l, inside) {
+				put(w.p.pen.Line(w.run(row, w.on.Text)), nil)
+			}
+		}
+	} else {
+		cut = cut || t.doc.Cut
+		folds := t.doc.Folds()
+		w.folds = w.folds || folds
+		rows := mdrow.Layout(t.doc, inside, w.open, w.p.pen)
+		for n := range t.doc.Blocks {
+			block := &t.doc.Blocks[n]
+			lines := rows.Of(n)
+			if len(lines) == 0 {
+				continue
+			}
+			if seen && block.Gap {
+				put(draw.Line{}, nil)
+			}
+			seen = true
+			paint := mdrow.Painter{Pen: w.p.pen, Theme: w.p.theme, Code: func(i int) highlight.Lines {
+				if i < len(t.code[n]) {
+					return t.code[n][i]
+				}
+				return nil
+			}}
+			for _, r := range lines {
+				var target any
+				if folds && slices.ContainsFunc(r.Runs, func(r markdown.Run) bool { return r.Kind == markdown.Summary }) {
+					target = openTarget{}
+				}
+				put(paint.Row(block, r, w.on), target)
+			}
+		}
+	}
+	if cut {
+		w.say(text.Const("… truncated"), draw.Style{Ink: w.on.Faint, Italic: true})
+	}
+	return seen || cut
+}

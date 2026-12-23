@@ -31,10 +31,13 @@ func (m *model) header() (draw.Line, draw.Places) {
 		}
 		labels = append(labels, m.label(n, ink.Text, true, a), m.label(words, in, on, a))
 	}
-	name(text.Const("1"), text.Const(" Changes  "), m.tab == changesTab, keymap.TabChanges)
-	name(text.Const("2"), text.Const(" Files  "), m.tab == filesTab, keymap.TabAllFiles)
-	name(text.Const("3"), text.Const(" PR  "), false, keymap.TabPR)
+	name(text.Const("1"), text.Const(" Changes  "), !m.pr.open && m.tab == changesTab, keymap.TabChanges)
+	name(text.Const("2"), text.Const(" Files  "), !m.pr.open && m.tab == filesTab, keymap.TabAllFiles)
+	name(text.Const("3"), text.Const(" PR  "), m.pr.open, keymap.TabPR)
 	labels = append(labels, m.label(text.Const("│"), ink.Faint, false, ""))
+	if m.pr.open {
+		return m.headerWith(labels, len(labels), func(room int) []draw.Label { return m.pullLabels(room, true) })
+	}
 	at := 0
 	for i, s := range []comment.Scope{comment.Uncommitted, comment.Branch, comment.LastTurn, comment.Commits} {
 		if i > 0 {
@@ -48,15 +51,22 @@ func (m *model) header() (draw.Line, draw.Places) {
 		}
 		labels = append(labels, l)
 	}
+	return m.headerWith(labels, at, m.compared)
+}
+
+// headerWith is the header with labels at its left, what more has at one of them
+// in the room there is, and who the comments go to at its right.
+func (m *model) headerWith(labels []draw.Label, at int, more func(room int) []draw.Label) (draw.Line, draw.Places) {
+	ink := m.theme.Plain
 	names, _ := m.pen.Labels(labels...)
-	labels = slices.Insert(labels, at, m.compared(m.width-names.Width()-1)...)
+	labels = slices.Insert(labels, at, more(m.width-names.Width()-1)...)
 	left, places := m.pen.Labels(labels...)
-	right, more := m.sendTarget(m.width - left.Width() - 1)
+	right, sends := m.sendTarget(m.width - left.Width() - 1)
 	if left.Width()+right.Width() > m.width { // what is compared matters more
 		return m.pen.Fit(left, m.width, ink.Ground), places
 	}
 	end := m.width - right.Width()
-	return draw.Join(m.pen.Fit(left, end, ink.Ground), right), append(places, more.Move(end, 0)...)
+	return draw.Join(m.pen.Fit(left, end, ink.Ground), right), append(places, sends.Move(end, 0)...)
 }
 
 // compared is what stands after the name of the scope, in at most room columns:
@@ -104,6 +114,10 @@ func (m *model) narrowHeader(p *picture) {
 		word, at3 = text.Const("2 Files"), text.Const("2/3 ")
 		back, here, on = keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR
 	}
+	if m.pr.open {
+		word, at3 = text.Const("3 PR"), text.Const("3/3 ")
+		back, here, on = keymap.TabAllFiles, keymap.TabPR, keymap.TabChanges
+	}
 	name := m.label(word, m.theme.Selected.Text, true, here)
 	name.Ground = m.theme.Selected.Ground
 	tab, tabs := m.pen.Labels(m.label(text.Const("‹ "), ink.Faint, false, back), name,
@@ -116,10 +130,17 @@ func (m *model) narrowHeader(p *picture) {
 		which = m.cut(which, at-1-m.pen.Width(word)-m.pen.Width(dot))
 		labels = append(labels, m.label(text.Concat(dot, which), ink.Heading, false, pick))
 	}
+	if m.pr.open {
+		labels = m.pullLabels(at-1, false)
+	}
 	scope, scopes := m.pen.Labels(labels...)
 	count, _ := m.pen.Labels(m.label(at3, ink.Faint, false, ""))
 	left := draw.Join(m.pen.Fit(scope, at, ink.Ground), tab)
 	p.row(m.ends(left, count), append(scopes, tabs.Move(at, 0)...))
+	if m.pr.open {
+		m.pullRow(p)
+		return
+	}
 
 	if _, blank := m.note(); blank {
 		p.row(m.pen.Fit(draw.Join(draw.Blank(1, ink.Ground), m.pen.Line(m.list.Title()...)), m.width, ink.Ground), nil)

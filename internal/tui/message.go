@@ -47,7 +47,7 @@ func (m *model) refuse(why text.Line) tea.Cmd {
 // longer then. A key that is no text ends it, and so does one that asks again:
 // it opens what the rest is for, or is refused once more.
 func (m *model) dropped(name string) (tea.Cmd, bool) {
-	if !m.message.drops || m.writing() || m.typesInto() != nil {
+	if !m.message.drops || !m.message.shown() || m.writing() || m.typesInto() != nil {
 		return nil, false
 	}
 	a, _ := m.lookup(name)

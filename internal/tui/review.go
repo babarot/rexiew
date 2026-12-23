@@ -84,6 +84,12 @@ func (m *model) behind() bool {
 
 // waiting reports that keys have nothing to act on yet, but soon will.
 func (m *model) waiting() bool {
+	switch {
+	case m.pr.visit != nil || m.pr.reopens: // what is typed can be for the comment there
+		return true
+	case m.pr.open: // it can be read whatever the tab below waits for
+		return false
+	}
 	return m.loading() || m.chosen.Path != m.shown.Path || m.all.sought.path != ""
 }
 

@@ -31,6 +31,15 @@ import (
 // screen has to be as large as the terminal, and once all is quiet it has to
 // show the changes as they are.
 func TestSimulation(t *testing.T) {
+	t.Parallel()
+	var quoted atomic.Int64
+	t.Run("seeds", func(t *testing.T) { simulate(t, &quoted) })
+	if n := quoted.Load(); n < 15 {
+		t.Errorf("only %d comments quote the pull request: this tests little", n)
+	}
+}
+
+func simulate(t *testing.T, quoted *atomic.Int64) {
 	for seed := range uint64(60) {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
@@ -44,7 +53,7 @@ func TestSimulation(t *testing.T) {
 				o.Problems = mistakes(rnd.IntN(3))
 			}, func(w *world) {
 				w.rnd = rand.New(rand.NewPCG(seed, 2))
-				s := simulation{world: w, rnd: rnd, paths: simPaths, files: map[string]string{}, other: comment.NewSet(time.Now), deleted: map[string]bool{}, sent: map[string]bool{}, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
+				s := simulation{world: w, rnd: rnd, paths: simPaths, files: map[string]string{}, other: comment.NewSet(time.Now), deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
 				for _, p := range simPaths {
 					w.tree.files[p] = simOld
 				}
@@ -55,6 +64,7 @@ func TestSimulation(t *testing.T) {
 					s.step()
 				}
 				s.quiet()
+				quoted.Add(int64(len(s.quotes)))
 			})
 		})
 	}
@@ -73,7 +83,7 @@ func TestSendSimulation(t *testing.T) {
 				in(t, widths[seed%3], 40, nil, func(w *world) {
 					w.rnd = rand.New(rand.NewPCG(seed, 4))
 					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 3)), paths: simPaths, files: map[string]string{}, other: comment.NewSet(time.Now),
-						deleted: map[string]bool{}, sent: map[string]bool{}, sending: true, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
+						deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, sending: true, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
 					for _, p := range simPaths {
 						w.tree.files[p] = simOld
 						s.files[p] = "new\n" + simOld
@@ -113,7 +123,7 @@ func TestRenderedSimulation(t *testing.T) {
 				in(t, widths[seed%3], 30, nil, func(w *world) {
 					w.rnd = rand.New(rand.NewPCG(seed, 6))
 					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 5)), paths: simNotes, files: map[string]string{}, other: comment.NewSet(time.Now),
-						deleted: map[string]bool{}, sent: map[string]bool{}, reading: true, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
+						deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, reading: true, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
 					for _, p := range simNotes {
 						w.tree.files[p] = simOld
 					}
@@ -185,8 +195,12 @@ type simulation struct {
 	asked   bool         // a step since all was taken in can have asked to quit
 	// sent are the comments that an agent got, by ID and when they were last
 	// written.
-	sent  map[string]bool
-	shows map[*changes.State]changes.Scope // the scope each state is of
+	sent map[string]bool
+	// pulls is how many states the pull request had, and quotes the comments that
+	// quote it and were looked at, by ID.
+	pulls  int
+	quotes map[string]bool
+	shows  map[*changes.State]changes.Scope // the scope each state is of
 }
 
 // simNotes are the files of a simulation that is about Markdown.
@@ -238,6 +252,11 @@ func (s *simulation) step() {
 		s.take(keyPress("c"))
 		s.take(tea.KeyPressMsg{Code: tea.KeyExtended, Text: what})
 		msg = keyPress("enter")
+	case n < 22 && s.rnd.IntN(2) == 0:
+		if what = "quote"; s.rnd.IntN(3) == 0 {
+			what += ", " + s.pull()
+		}
+		s.quote()
 	case n < 23:
 		what = "there and back"
 		defer s.thereAndBack()
@@ -292,6 +311,8 @@ func (s *simulation) step() {
 		what = s.session()
 	case n < 95:
 		what = s.saves()
+	case n < 97:
+		what = s.pull()
 	default:
 		d := time.Duration(s.rnd.IntN(700)) * time.Millisecond
 		what = "wait " + d.String()
@@ -644,6 +665,7 @@ func (s *simulation) quiet() {
 		}
 	}
 	m := s.m
+	s.quietPull()
 	if m.tab == filesTab {
 		s.quietFiles()
 		s.keys("esc", "esc", "esc", "esc", "1")
@@ -799,7 +821,7 @@ func (s *simulation) quietFiles() {
 // whichever of them is on the screen.
 func (s *simulation) placed() {
 	s.t.Helper()
-	if s.m.tab == changesTab && !s.m.noTurn() && (s.state == nil || s.state.TooMany > 0 || errors.Is(s.err, git.ErrTreeGone)) {
+	if s.m.tab == changesTab && !s.m.noTurn() && (s.state == nil || s.state.TooMany > 0 || errors.Is(s.err, git.ErrTreeGone) || s.lostTurn()) {
 		return // nothing on the screen tells of the files
 	}
 	items := s.m.set.List(nil)
@@ -882,7 +904,13 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 	m := s.m
 	held := slices.Clone(m.held)
 	draft, wrote := m.diff.Writing()
-	wrote = wrote && m.diff.Changed() && strings.TrimSpace(draft.Text) != ""
+	began := m.draft
+	was := ""
+	if m.draft.Quote != "" { // the end of one is trimmed
+		draft.Text = strings.TrimRight(draft.Text, " \n")
+		was = strings.TrimRight(m.draft.Text, " \n")
+	}
+	wrote = wrote && m.diff.Changed() && strings.TrimSpace(draft.Text) != "" && (m.draft.ID == "" || draft.Text != was)
 	press, isClick := msg.(tea.MouseClickMsg)
 	onEscape := isClick && m.screen().places.At(press.X, press.Y).Target == keymap.Escape
 	var sent map[string]bool
@@ -902,6 +930,7 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 			for _, i := range m.set.List(nil) {
 				found = found || i.Text == draft.Text
 			}
+			s.rightQuotes(began)
 			if !found {
 				s.t.Fatalf("%q was lost by %T %v", draft.Text, msg, msg)
 			}

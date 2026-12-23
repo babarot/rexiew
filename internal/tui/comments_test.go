@@ -184,7 +184,7 @@ func TestPressElsewhere(t *testing.T) {
 		"the pane's title":  {func(w *world) { w.clickOn("cart/cart.go  +") }, true, "comment saved"},
 		"the empty header":  {func(w *world) { w.click(120, 0) }, true, "comment saved"},
 		"a tab":             {func(w *world) { w.clickOn("Files") }, true, "Files (4)"},
-		"a tab to come":     {func(w *world) { w.clickOn("PR") }, true, "not in this version yet"},
+		"the tab of the PR": {func(w *world) { w.clickOn("PR") }, true, "The PR tab needs"},
 		"the text":          {func(w *world) { w.clickOn("written") }, false, "written"},
 		"the bottom row":    {func(w *world) { w.click(150, 39) }, false, "enter save"},
 		"the border":        {func(w *world) { w.clickOn("⋮") }, false, "enter save"},
@@ -1112,5 +1112,22 @@ func TestBreaksMeanwhile(t *testing.T) {
 		if err != nil || string(b) != newer {
 			t.Errorf("the file is %q, %v", b, err)
 		}
+	})
+}
+
+// TestWritingOnATinyScreen goes to another scope where the header has the row of
+// the keys: the comment is saved there too.
+func TestWritingOnATinyScreen(t *testing.T) {
+	in(t, 170, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.toLine("Remove(sku string)")
+		w.keys("c")
+		w.types("written")
+		w.send(tea.WindowSizeMsg{Width: 170, Height: 1})
+		w.clickOn(" branch")
+		if w.m.writing() {
+			t.Fatal("it is still written")
+		}
+		w.wantKept("written")
 	})
 }

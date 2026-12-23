@@ -1,0 +1,30 @@
+ 1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 
+╭ lint ────────────────────────────────────────────────────────────────────────────────────────╮ ╭ PR #42 ─────────────────╮
+│  lint                                                                                        │ │ description             │
+│  in ci                                                                                       │ │ ▾ checks (5)     ✗1 ◌1  │
+│  ✗ failed in 41s                                                                             │ │   ✗ lint           41s  │
+│                                                                                              │ │   ◌ e2e          2m00s  │
+│  │ cart/cart.go:31:3: ineffectual assignment to sum                                          │ │   ▸ 2 passed, 1 skipped │
+│                                                                                              │ │ ▾ comments (6)          │
+│  https://github.com/o/shop/pull/42/checks/lint                                               │ │   mika     changes 30m  │
+│                                                                                              │ │   cart.go:31 ren   40m  │
+│                                                                                              │ │   aoi              50m  │
+│                                                                                              │ │   go.mod:1 outdated 1h  │
+│                                                                                              │ │   README.md ken     1h  │
+│                                                                                              │ │   ▸ 1 resolved          │
+│                                                                                              │ │                         │
+│                                                                                              │⋮│                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ ● 0 unsent comments  tab text pane  enter read  o browser  ↑↓ move  ? all keys  q quit                                     

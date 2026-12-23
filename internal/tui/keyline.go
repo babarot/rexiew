@@ -31,10 +31,10 @@ func (m *model) marks() []hint {
 		}
 		out = append(out, hint{dot, text.Concat(text.Const("config: "), text.Int(n), errs), configPlace{}, m.theme.Plain.Deleted})
 	}
-	if m.behind() {
+	if m.pr.open && m.pullBehind() || !m.pr.open && m.behind() {
 		out = append(out, hint{dot, text.Const("not up to date"), keymap.Refresh, m.theme.Plain.Deleted})
 	}
-	if m.newTurn() {
+	if m.newTurn() && !m.pr.open {
 		out = append(out, hint{dot, text.Const("new turn"), keymap.Refresh, m.theme.Plain.Modified})
 	}
 	if m.loaded && !m.narrow() { // a narrow screen tells it for its file
@@ -56,6 +56,9 @@ func (m *model) hint(a keymap.Action, in keymap.Place, what text.Line) hint {
 // hints are the ways to go on from here. Only what works where the focus is
 // stands there; every other key is in the list of keys.
 func (m *model) hints() []hint {
+	if m.pr.open {
+		return m.pullHints()
+	}
 	in := keymap.InDiff
 	if m.listFocused() {
 		in = keymap.InList

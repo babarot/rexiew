@@ -256,22 +256,40 @@ func (b *bar) hints() []hint {
 
 // goPlace goes to a line of a file as it is now, or for line 0 to where one was
 // in that file. It is what every way to a place in another file ends in: the tab
-// stays the one it is, but what Changes cannot show opens in Files.
+// stays the one it is, but what Changes cannot show opens in Files. From the PR
+// tab it is Changes when that has the file.
 func (m *model) goPlace(at spot) tea.Cmd {
+	pull := m.pr.open
+	m.leavePull()
 	m.over, m.inList = nil, false
 	m.heading, m.target = false, target{}
-	if m.tab == changesTab && !m.shows(at.path) {
+	shows := m.shows(at.path)
+	newer, gone := false, false
+	if pull && m.tab == filesTab { // which is only below: one was not in Files
+		if newer, gone = m.newer(at.path); shows && !newer {
+			return m.switchTab(changesTab, at)
+		}
+	}
+	var said tea.Cmd
+	if newer || (pull || m.tab == changesTab) && !shows {
 		why := text.Const("opened in Files: it has no changes")
 		switch {
-		case m.has(at.path):
+		case gone:
+		case newer: // Changes would show its lines as they were, and at is one of now
+			why = text.Const("opened in Files: its changes are still being read")
+		case m.isChanged(at.path):
 			why = text.Const("opened in Files: the lines of commits can be others")
 		case m.state == nil && !m.noTurn() || m.state != nil && m.state.TooMany > 0:
 			why = text.Const("opened in Files: its changes are not known")
 		}
-		return tea.Batch(m.switchTab(filesTab, at), m.say(why))
+		if m.tab == changesTab {
+			return tea.Batch(m.switchTab(filesTab, at), m.say(why))
+		}
+		said = m.say(why)
 	}
 	m.landing = at
-	said, next := m.land(), m.follow()
+	said = tea.Batch(said, m.land())
+	next := m.follow()
 	if next == nil && m.current() {
 		m.goLand()
 	}
@@ -280,4 +298,28 @@ func (m *model) goPlace(at spot) tea.Cmd {
 
 // shows reports whether Changes has the lines that a file has now. Those of
 // commits are the lines of then.
-func (m *model) shows(path string) bool { return m.has(path) && m.view.Scope != comment.Commits }
+func (m *model) shows(path string) bool {
+	return m.isChanged(path) && m.view.Scope != comment.Commits
+}
+
+// isChanged reports whether a file is among the changes, whichever tab is on the
+// screen.
+func (m *model) isChanged(path string) bool {
+	_, ok := m.byPath[path]
+	return ok
+}
+
+// newer reports whether what was read of the changes since Files is on the screen
+// has other lines of a file, and whether the file is gone from them.
+func (m *model) newer(path string) (differs, gone bool) {
+	if m.pending == nil || m.pending.State == nil {
+		return false, false
+	}
+	was, had := m.byPath[path]
+	for _, f := range m.pending.State.Files {
+		if f.Path == path {
+			return !had || f.New.Text != was.New.Text, false
+		}
+	}
+	return had, had
+}

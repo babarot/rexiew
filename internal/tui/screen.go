@@ -85,32 +85,50 @@ func (m *model) screen() picture {
 	return p
 }
 
+// part is what a pane has inside of its frame.
+type part struct {
+	title  []draw.Run
+	lines  []draw.Line
+	places draw.Places
+	cursor *draw.Point
+	of     func(any) any // makes the target of a place in it one of the screen
+}
+
+// parts are the large pane and the list of the tab on the screen.
+func (m *model) parts() (main, side part) {
+	if m.pr.open {
+		return m.pullParts()
+	}
+	v, rows := m.diff.View(), m.list.View()
+	return part{m.diff.Title(), v.Lines, v.Places, v.Cursor, func(t any) any { return diffPlace{t} }},
+		part{m.list.Title(), rows.Lines, rows.Places, nil, func(t any) any { return listPlace{t} }}
+}
+
 // panes draws the panes and what is between them.
 func (m *model) panes(p *picture, l layout) {
-	v := m.diff.View()
+	main, side := m.parts()
 	at := m.inside(l.diff, l.narrow)
 	if m.bar != nil && at.h > 0 {
 		row, places := m.bar.view()
-		v.Lines = append(slices.Clip(v.Lines), row)
-		v.Places = append(slices.Clip(v.Places), places.Move(0, len(v.Lines)-1)...)
-		v.Cursor = &draw.Point{X: m.bar.cursor().X, Y: len(v.Lines) - 1}
+		main.lines = append(slices.Clip(main.lines), row)
+		main.places = append(slices.Clip(main.places), places.Move(0, len(main.lines)-1)...)
+		main.cursor = &draw.Point{X: m.bar.cursor().X, Y: len(main.lines) - 1}
 	}
-	diff := m.pane(l.diff, l.narrow, m.diff.Title(), v.Lines, !m.listFocused())
-	p.places = append(p.places, draw.Place{X: l.diff.x, Y: l.diff.y, W: l.diff.w, H: l.diff.h, Target: diffPlace{}})
-	p.add(v.Places, at.x, at.y, func(t any) any { return diffPlace{t} })
-	if v.Cursor != nil {
-		p.cursor = &draw.Point{X: at.x + v.Cursor.X, Y: at.y + v.Cursor.Y}
+	diff := m.pane(l.diff, l.narrow, main.title, main.lines, !m.listFocused())
+	p.places = append(p.places, draw.Place{X: l.diff.x, Y: l.diff.y, W: l.diff.w, H: l.diff.h, Target: main.of(nil)})
+	p.add(main.places, at.x, at.y, main.of)
+	if main.cursor != nil {
+		p.cursor = &draw.Point{X: at.x + main.cursor.X, Y: at.y + main.cursor.Y}
 	}
 	if l.list.empty() {
 		p.lines = append(p.lines, diff...)
 		return
 	}
 
-	rows := m.list.View()
-	list := m.pane(l.list, false, m.list.Title(), rows.Lines, m.listFocused())
+	list := m.pane(l.list, false, side.title, side.lines, m.listFocused())
 	at = m.inside(l.list, false)
-	p.places = append(p.places, draw.Place{X: l.list.x, Y: l.list.y, W: l.list.w, H: l.list.h, Target: listPlace{}})
-	p.add(rows.Places, at.x, at.y, func(t any) any { return listPlace{t} })
+	p.places = append(p.places, draw.Place{X: l.list.x, Y: l.list.y, W: l.list.w, H: l.list.h, Target: side.of(nil)})
+	p.add(side.places, at.x, at.y, side.of)
 	p.places = append(p.places, draw.Place{X: l.gap.x, Y: l.gap.y, W: l.gap.w, H: l.gap.h, Target: gapPlace{}})
 
 	gap := m.gap(l)

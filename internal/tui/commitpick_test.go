@@ -42,6 +42,23 @@ func TestCommitPicker(t *testing.T) {
 	}
 }
 
+// TestCommitOfPR marks the last commit that the pull request has.
+func TestCommitOfPR(t *testing.T) {
+	t.Parallel()
+	in(t, 124, 40, nil, func(w *world) {
+		scoped(w)
+		pr := shopPR()
+		pr.HeadCommit = sha("b11f0c4")
+		w.hub.has(pr)
+		w.settle()
+		w.keys("G")
+		w.want("merge · pr ")
+		if n := strings.Count(w.text(), "· pr "); n != 1 {
+			t.Errorf("%d commits are marked", n)
+		}
+	})
+}
+
 func TestCommitMouse(t *testing.T) {
 	t.Parallel()
 	for _, width := range widths {

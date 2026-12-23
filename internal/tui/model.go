@@ -16,6 +16,7 @@ import (
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/listpane"
+	"github.com/babarot/rexiew/internal/tui/prpane"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
@@ -44,6 +45,7 @@ type model struct {
 
 	tabs
 	all all
+	pr  pulls
 	review
 	rendering
 	scoping
@@ -95,6 +97,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		position: o.Settings.FileList.Position,
 		review:   review{reader: o.Changes, files: o.Files},
 		all:      all{from: o.AllFiles},
+		pr:       pulls{from: o.PRs, browser: o.Browser, color: o.Colorer},
 		turns:    turns{from: o.Turns, heard: o.Turns == nil},
 		scoping: scoping{refs: o.Refs, view: comment.View{Scope: comment.Uncommitted}, known: map[comment.View]picked{},
 			kept: map[comment.Scope]map[string]diffpane.Place{}},
@@ -116,6 +119,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 	}
 	m.theme = t
 	m.diff = diffpane.New(t, o.Settings.Diff)
+	m.pr.pane, m.pr.blank = prpane.New(t), diffpane.New(t, o.Settings.Diff)
 	m.desk = desk{list: listpane.New(t), places: map[string]diffpane.Place{}}
 	m.away = desk{list: listpane.NewPlain(t), places: map[string]diffpane.Place{}}
 	return m, nil
@@ -123,7 +127,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.nextRefs(), m.waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
@@ -150,7 +154,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // goOn does what can be done now that a message was taken in.
 func (m *model) goOn() tea.Cmd {
-	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.lookElsewhere())
+	cmd := tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere())
+	m.reopened()
+	return cmd
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
@@ -242,6 +248,22 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onAskOver(msg)
 	case dragMsg:
 		return m.onDragOn(msg)
+	case refsMsg:
+		return m.onRefs()
+	case placedMsg:
+		return m.onPlaced(msg)
+	case pulledMsg:
+		return m.onPulled(msg)
+	case pullTickMsg:
+		return m.onPullTick(msg)
+	case pullSpinMsg:
+		return m.onPullSpin()
+	case browsedMsg:
+		return m.onBrowsed(msg)
+	case tracedMsg:
+		return m.onTraced(msg)
+	case waitOverMsg:
+		return m.onWaitOver(msg)
 	case turnMsg:
 		return m.onTurn(msg)
 	case allMsg:
@@ -273,6 +295,7 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	case tapOverMsg:
 		if msg.tap == m.tap {
 			m.list.StopWaiting()
+			m.pr.pane.StopWaiting()
 		}
 	case savedMsg:
 		return m.onSaved(msg)
@@ -302,6 +325,8 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 func (m *model) setPen(p draw.Pen) {
 	m.pen = p
 	m.diff.SetPen(p)
+	m.pr.pane.SetPen(p)
+	m.pr.blank.SetPen(p)
 	for _, l := range m.lists() {
 		l.SetPen(p)
 	}

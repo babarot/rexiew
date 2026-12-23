@@ -1,0 +1,40 @@
+ ● open #42          ‹ 3 PR ›                 3/3 
+ ‹  cart.go:31  ›                                 
+ cart/cart.go:31                                  
+       for _, it := range c.items {               
+ +         sum += it.Price * it.Qty               
+                                                  
+ ren · 40m                                        
+ │ This can overflow.                             
+ │                                                
+ │ Use a wider type?                              
+ ───────────────────────────────────────────────  
+ mika · 35m                                       
+ │ I agree.                                       
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+ enter jump · c quote · o browser · z list        
+ ? keys · q quit                                  

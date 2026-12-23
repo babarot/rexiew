@@ -90,6 +90,8 @@ func show(ctx context.Context, environ []string, beside string, lent *lease, log
 		log.Warn("cannot read how the screen was left", logging.KeyError, err)
 	}
 	editors := &editors{repo: repo, env: environ, setting: settings.Settings.Open.Editor, lent: lent, ctx: ctx}
+	colors := highlight.New()
+	web := newBrowser(environ, settings.Settings.Open.URL)
 	o := tui.Options{
 		Settings: settings.Settings,
 		Problems: settings.Problems,
@@ -97,9 +99,12 @@ func show(ctx context.Context, environ []string, beside string, lent *lease, log
 		Kept:     kept,
 		Store:    store,
 		Changes:  changes.NewReader(repo, changes.Uncommitted{}, log),
-		Files:    changes.NewPreparer(highlight.New(), log),
+		Files:    changes.NewPreparer(colors, log),
 		AllFiles: changes.NewAll(repo, log),
 		Refs:     repo,
+		PRs:      newPulls(environ, repo, settings.Settings.Forge, log),
+		Browser:  web,
+		Colorer:  colorer(colors),
 		Comments: comment.Open(stateDir, repo.Root()),
 		Worktree: repo,
 		Search:   repo,

@@ -1,0 +1,40 @@
+ ● open #42          ‹ 3 PR ›                 3/3 
+ ‹  description  ›                                
+ Add Remove to the cart                           
+ ● open  feat → main  by ken · 3h                 
+ 1 of 5 checks failed                             
+ conflicts with main                              
+ 2 commits not pushed                             
+ ───────────────────────────────────────────────  
+ │ Adds Remove, which the page of the cart        
+ │ needs.                                         
+ │                                                
+╭ PR #42 ────────────────────────────────────────╮
+│▎description                                    │
+│ ▾ checks (5)                            ✗1 ◌1  │
+│   ✗ lint                                  41s  │
+│   ◌ e2e                                 2m00s  │
+│   ▸ 2 passed, 1 skipped                        │
+│ ▾ comments (6)                                 │
+│   mika                            changes 30m  │
+│   cart.go:31 ren                          40m  │
+│   aoi                                     50m  │
+│   go.mod:1 ren                    outdated 1h  │
+│   README.md ken                            1h  │
+│   ▸ 1 resolved                                 │
+╰────────────────────────────────────────────────╯
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+ esc close                                        

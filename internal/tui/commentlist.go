@@ -467,6 +467,7 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 		}
 		return m.headFor(v, target{id, i.Place.Path, edit})
 	}
+	m.leavePull()
 	if m.inClosed(i.Place.Path) {
 		return m.openTo(target{id, i.Place.Path, edit})
 	}
@@ -481,6 +482,8 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 
 // headFor goes to another tab or view for a comment. landed goes on from there.
 func (m *model) headFor(v comment.View, t target) tea.Cmd {
+	held := m.held
+	m.leavePull()
 	m.over, m.inList = nil, false
 	var cmds []tea.Cmd
 	if v.Scope == comment.Files {
@@ -492,6 +495,9 @@ func (m *model) headFor(v comment.View, t target) tea.Cmd {
 		cmds = append(cmds, m.lookFor(v))
 	}
 	m.target, m.heading = t, true
+	if m.begins() { // another way to the same comment, which they are for
+		m.held = held
+	}
 	return tea.Batch(cmds...)
 }
 

@@ -89,7 +89,13 @@ func (m *model) framed() bool { return m.settings.Panes.Frame != config.FrameNon
 func (m *model) hasList() bool { return !m.hidden && !m.narrow() }
 
 // listFocused is also false while something is written below the diff.
-func (m *model) listFocused() bool { return m.inList && m.hasList() && m.bar == nil }
+func (m *model) listFocused() bool {
+	in := m.inList && m.bar == nil
+	if m.pr.open {
+		in = m.pr.inList
+	}
+	return in && m.hasList()
+}
 
 // inside is the part of a pane within its frame, or below its title when it
 // has none.
@@ -123,6 +129,8 @@ func (m *model) arrange() {
 		m.bar.arrange(in.w)
 	}
 	m.diff.SetSize(in.w, in.h, l.narrow)
+
+	m.arrangePull(l)
 
 	files := filesPopup{m}
 	if l.narrow {
