@@ -310,10 +310,9 @@ func (m *model) arrangePull(l layout) {
 	in := m.inside(l.diff, l.narrow)
 	p.SetBodySize(in.w, in.h, l.narrow)
 	m.pr.blank.SetSize(in.w, in.h, l.narrow)
-	list := pullPopup{m}
+	list := m.pullPopup()
 	if l.narrow {
-		at := list.place(m.popupRows())
-		list.arrange(at.w-2, at.h-2)
+		m.arrangeList(list)
 	} else {
 		in = m.inside(l.list, false)
 		p.SetListSize(in.w, in.h, false)
@@ -324,31 +323,19 @@ func (m *model) arrangePull(l layout) {
 	p.SetListFocused(m.pr.open && m.listFocused() || m.over == popup(list))
 }
 
-// pullPopup is the list of the PR tab on a narrow screen.
-type pullPopup struct{ m *model }
+// pullList is the list of the PR tab, for a narrow screen.
+type pullList struct{ m *model }
+
+func (m *model) pullPopup() listPopup { return listPopup{m, pullList{m}} }
 
 func (m *model) openPullList() {
-	m.openPopup(pullPopup{m})
+	m.openPopup(m.pullPopup())
 	m.arrange()
 	m.pr.pane.ToChosen()
 }
 
-func (p pullPopup) keys() keymap.Place { return keymap.InList }
-
-func (p pullPopup) hints() []hint {
-	return []hint{p.m.hint(keymap.Escape, p.keys(), text.Const("close"))}
-}
-
-func (p pullPopup) do(a keymap.Action) tea.Cmd {
-	pane := p.m.pr.pane
-	switch a {
-	case keymap.Escape, keymap.Quit, keymap.ListHide:
-		p.m.closePopup()
-	case keymap.Enter:
-		return p.after(pane.Enter())
-	case keymap.Search, keymap.Find, keymap.GotoLine, keymap.BasePick, keymap.Comment: // what is typed next is for those
-		p.m.closePopup()
-		return p.m.do(a)
+func (l pullList) move(a keymap.Action) {
+	switch pane := l.m.pr.pane; a {
 	case keymap.Fold:
 		pane.Fold()
 	case keymap.Unfold:
@@ -356,37 +343,32 @@ func (p pullPopup) do(a keymap.Action) tea.Cmd {
 	default:
 		move(pane.List(), a)
 	}
-	return nil
 }
 
-func (p pullPopup) after(did prpane.Did) tea.Cmd {
+func (l pullList) enter() tea.Cmd { return l.after(l.m.pr.pane.Enter()) }
+
+func (l pullList) after(did prpane.Did) tea.Cmd {
 	switch did {
 	case prpane.Showed, prpane.Again:
-		p.m.closePopup()
+		l.m.closePopup()
 	case prpane.Waits:
-		return p.m.waitPress()
+		return l.m.waitPress()
 	}
 	return nil
 }
 
-func (p pullPopup) press(h draw.Hit) (tea.Cmd, bool) {
-	did := p.m.pr.pane.PressList(h)
-	return p.after(did), did == prpane.Scrolled
+func (l pullList) press(h draw.Hit) (tea.Cmd, bool) {
+	did := l.m.pr.pane.PressList(h)
+	return l.after(did), did == prpane.Scrolled
 }
 
-func (p pullPopup) scroll(n int) { p.m.pr.pane.ScrollList(n) }
+func (l pullList) scroll(n int) { l.m.pr.pane.ScrollList(n) }
 
-// place is where the list of the files is.
-func (p pullPopup) place(rows int) area {
-	const header = 2
-	room := max(rows-header, 0)
-	y := room / 4
-	return area{0, header + y, p.m.width, min(p.m.pr.pane.Rows()+2, room-y)}
-}
+func (l pullList) rows() int { return l.m.pr.pane.Rows() }
 
-func (p pullPopup) arrange(w, h int) { p.m.pr.pane.SetListSize(w, h, true) }
+func (l pullList) arrange(w, h int) { l.m.pr.pane.SetListSize(w, h, true) }
 
-func (p pullPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
-	v := p.m.pr.pane.ListView()
-	return p.m.pr.pane.ListTitle(), v.Lines, v.Places
+func (l pullList) view() ([]draw.Run, []draw.Line, draw.Places) {
+	v := l.m.pr.pane.ListView()
+	return l.m.pr.pane.ListTitle(), v.Lines, v.Places
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keyhelp"
 	"github.com/babarot/rexiew/internal/tui/keymap"
-	"github.com/babarot/rexiew/internal/tui/listpane"
 )
 
 // popup is a box over the panes. While one is open it has all the keys and
@@ -131,57 +130,58 @@ func (m *model) clip(l draw.Line, from, to int) draw.Line {
 	return draw.Join(out...)
 }
 
-// filesPopup is the list of files on a narrow screen. It is the same list as
-// the pane of a wide one.
-type filesPopup struct{ m *model }
-
-func (m *model) openFiles() {
-	m.openPopup(filesPopup{m})
-	m.arrange()
-	m.list.ToShown()
+// sideList is the list beside the text, of the files or of the PR tab, for its
+// popup.
+type sideList interface {
+	move(a keymap.Action)
+	enter() tea.Cmd
+	press(h draw.Hit) (cmd tea.Cmd, bar bool)
+	scroll(rows int)
+	rows() int
+	arrange(w, h int)
+	view() (title []draw.Run, lines []draw.Line, places draw.Places)
 }
 
-func (p filesPopup) keys() keymap.Place { return keymap.InList }
+// listPopup is that list on a narrow screen. It is the same list as the pane of a
+// wide one.
+type listPopup struct {
+	m *model
+	sideList
+}
 
-func (p filesPopup) hints() []hint {
+func (p listPopup) keys() keymap.Place { return keymap.InList }
+
+func (p listPopup) hints() []hint {
 	return []hint{p.m.hint(keymap.Escape, p.keys(), text.Const("close"))}
 }
 
-func (p filesPopup) do(a keymap.Action) tea.Cmd {
+func (p listPopup) do(a keymap.Action) tea.Cmd {
 	switch a {
 	case keymap.Escape, keymap.Quit, keymap.ListHide:
 		p.m.closePopup()
 	case keymap.Enter:
-		return p.m.afterList(p.m.list.Enter(), true)
+		return p.enter()
 	case keymap.Search, keymap.Find, keymap.GotoLine, keymap.BasePick, keymap.Comment: // what is typed next is for those
 		p.m.closePopup()
 		return p.m.do(a)
 	default:
-		move(p.m.list, a)
+		p.move(a)
 	}
 	return nil
 }
 
-func (p filesPopup) press(h draw.Hit) (tea.Cmd, bool) {
-	did := p.m.list.Press(h)
-	return p.m.afterList(did, false), did == listpane.Scrolled
-}
-
-func (p filesPopup) scroll(n int) { p.m.list.Scroll(n) }
-
-// place is a quarter down the diff, where a thumb reaches.
-func (p filesPopup) place(rows int) area {
+// place is a quarter down the text, where a thumb reaches.
+func (p listPopup) place(rows int) area {
 	const header = 2
 	room := max(rows-header, 0)
 	y := room / 4
-	return area{0, header + y, p.m.width, min(p.m.list.Rows()+2, room-y)}
+	return area{0, header + y, p.m.width, min(p.rows()+2, room-y)}
 }
 
-func (p filesPopup) arrange(w, h int) { p.m.list.SetSize(w, h, true) }
-
-func (p filesPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
-	v := p.m.list.View()
-	return p.m.list.Title(), v.Lines, v.Places
+// arrangeList gives a list its size on a narrow screen.
+func (m *model) arrangeList(p listPopup) {
+	at := p.place(m.popupRows())
+	p.arrange(at.w-2, at.h-2)
 }
 
 // keysPopup is the list of keys.

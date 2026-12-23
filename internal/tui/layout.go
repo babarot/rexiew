@@ -131,13 +131,12 @@ func (m *model) arrange() {
 
 	m.arrangePull(l)
 
-	files := filesPopup{m}
+	files := m.filesPopup()
 	if l.narrow {
 		// The first time gives the list its form, which is what its height
 		// goes by.
 		for range 2 {
-			at := files.place(m.popupRows())
-			files.arrange(at.w-2, at.h-2)
+			m.arrangeList(files)
 		}
 	} else {
 		in = m.inside(l.list, false)
