@@ -416,16 +416,6 @@ func TestPlaceWhileWriting(t *testing.T) {
 			}
 		}
 	}
-	// What is written can be told where it is now.
-	p.SetSize(122, 30, false)
-	n = row(t, more, "forty")
-	p.Relocate(Comment{From: n, To: n, Where: text.Const("long.txt:42"), Stale: true})
-	if w, _ := p.Writing(); w.To != n || w.Text != "one\ntwo\nthree" {
-		t.Errorf("%+v is written", w)
-	}
-	if got := strings.Join(screen(t, p), "\n"); !strings.Contains(got, "comment · long.txt:42 · stale ") {
-		t.Errorf("the box is not told where it is:\n%s", got)
-	}
 }
 
 // TestLinesPassEachOther rereads a file whose new line went above the deleted

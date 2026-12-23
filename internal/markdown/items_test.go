@@ -193,8 +193,7 @@ func TestNothingLost(t *testing.T) {
 	}
 }
 
-// TestPlaces checks that a comment on a block is one on its lines, and that
-// the cursor finds its place when the view changes.
+// TestPlaces checks that a comment on a block is one on its lines.
 func TestPlaces(t *testing.T) {
 	old := "# T\n\ngone\n\na\nis\n\nb\n"
 	now := "# T\n\na\nis\n\nnew text\non three\nlines\n\nb\n"
@@ -213,19 +212,6 @@ func TestPlaces(t *testing.T) {
 		} else if first.New != it.First || last.New != it.Last {
 			t.Errorf("item %d: lines %d to %d are rows of %d to %d", i, it.First, it.Last, first.New, last.New)
 		}
-		for row := it.From; row <= it.To; row++ {
-			if got := ItemAtRow(items, row); got != i {
-				t.Errorf("row %d leads to item %d, want %d", row, got, i)
-			}
-		}
-	}
-	for line, want := range map[int]int{0: 0, 1: 0, 2: 2, 3: 2, 4: 2, 5: 3, 6: 3, 7: 3, 8: 3, 9: 4, 10: 4, 99: 4} {
-		if got := ItemAt(items, line); got != want {
-			t.Errorf("line %d leads to item %d, want %d", line, got, want)
-		}
-	}
-	if ItemAt(nil, 1) != -1 || ItemAtRow(nil, 1) != -1 {
-		t.Error("there is an item in an empty view")
 	}
 }
 

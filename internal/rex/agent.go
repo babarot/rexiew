@@ -35,25 +35,6 @@ type Agent struct {
 	RootKnown bool
 }
 
-// Name is what to call it: the label the user gave its pane, or else what the
-// program calls itself.
-func (a Agent) Name() text.Line {
-	if a.Label.String() != "" {
-		return a.Label
-	}
-	return a.App
-}
-
-// Where is what tells it from another of the same name: the tab, or for a tab
-// without a name the last part of its folder. It is empty when neither is
-// known.
-func (a Agent) Where() text.Line {
-	if a.Tab.String() != "" || a.Dir == "" {
-		return a.Tab
-	}
-	return text.Name(filepath.Base(a.Dir))
-}
-
 // State is what an agent is doing.
 type State string
 

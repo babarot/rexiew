@@ -15,6 +15,21 @@ func long(t testing.TB) Content {
 	return file(t, "long.txt", numbered(100, nil), numbered(100, map[int]string{40: "forty\n", 80: "eighty\nmore\n"}))
 }
 
+// End moves the cursor to the last line, or the box below it, and to its end. No
+// key does that, but the tests need to get there.
+func (p *Pane) End() {
+	if !p.ready() {
+		return
+	}
+	last := p.stopNear(len(p.items)-1, 1)
+	p.step(last)
+	if h := p.heightOf(last); h > p.height {
+		p.within = h - 1
+	}
+	p.moveIn()
+	p.follow(p.settings.ScrollOff)
+}
+
 func TestMove(t *testing.T) {
 	p := show(t, long(t), settings(), 80, 12)
 	wantMarked(t, p, "opening", "40 - line 40")

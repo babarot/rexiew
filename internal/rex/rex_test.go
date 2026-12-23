@@ -206,23 +206,6 @@ func TestFocus(t *testing.T) {
 	}
 }
 
-func TestNames(t *testing.T) {
-	t.Parallel()
-	for _, tt := range []struct {
-		a           Agent
-		name, where string
-	}{
-		{Agent{App: l("pi"), Tab: l("cart"), Dir: "/shop"}, "pi", "cart"},
-		{Agent{App: l("pi"), Label: l("reviewer"), Dir: "/wt/quiet-river"}, "reviewer", "quiet-river"},
-		{Agent{App: l("pi"), Dir: "/wt/a\nb"}, "pi", `"a\nb"`},
-		{Agent{App: l("pi")}, "pi", ""},
-	} {
-		if tt.a.Name() != l(tt.name) || tt.a.Where() != text.Clean(tt.where).Line() {
-			t.Errorf("%+v is %q in %q; want %q in %q", tt.a, tt.a.Name(), tt.a.Where(), tt.name, tt.where)
-		}
-	}
-}
-
 // Rex has one exit code for all that is not there.
 func TestNotFound(t *testing.T) {
 	t.Parallel()

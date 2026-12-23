@@ -42,7 +42,7 @@ func TestOpenRoot(t *testing.T) {
 	}
 }
 
-func TestContainsAndOwns(t *testing.T) {
+func TestContains(t *testing.T) {
 	t.Parallel()
 	r, dir := repo(t)
 	gittest.Write(t, dir, "sub/x", "x\n")
@@ -57,68 +57,40 @@ func TestContainsAndOwns(t *testing.T) {
 	}
 
 	for _, tt := range []struct {
-		dir            string
-		contains, owns bool
+		dir      string
+		contains bool
 	}{
-		{dir, true, true},
-		{filepath.Join(dir, "sub"), true, true},
-		{filepath.Join(tmp, "into"), true, true},
-		{filepath.Join(dir, "nested"), true, false},
-		{filepath.Join(dir, "nested", "sub"), true, false},
-		{filepath.Join(dir, "wt"), true, false},
-		{filepath.Join(dir, ".git"), true, false},
-		{filepath.Join(dir, "gone"), true, false},
-		{filepath.Join(dir, "out"), false, false},
-		{dir + "x", false, false}, // only the name starts the same
-		{tmp, false, false},
-		{"sub", false, false},
-		{"", false, false},
+		{dir, true},
+		{filepath.Join(dir, "sub"), true},
+		{filepath.Join(tmp, "into"), true},
+		{filepath.Join(dir, "nested"), true},
+		{filepath.Join(dir, "nested", "sub"), true},
+		{filepath.Join(dir, "wt"), true},
+		{filepath.Join(dir, ".git"), true},
+		{filepath.Join(dir, "gone"), true},
+		{filepath.Join(dir, "out"), false},
+		{dir + "x", false}, // only the name starts the same
+		{tmp, false},
+		{"sub", false},
+		{"", false},
 	} {
 		if got := r.Contains(tt.dir); got != tt.contains {
 			t.Errorf("Contains(%q) = %v, want %v", tt.dir, got, tt.contains)
-		}
-		if got, err := r.Owns(t.Context(), tt.dir); got != tt.owns || err != nil {
-			t.Errorf("Owns(%q) = %v, %v; want %v", tt.dir, got, err, tt.owns)
 		}
 	}
 }
 
 // An alias or a hook of git starts programs with GIT_DIR set, and git then
-// gives the same answer in every folder.
-func TestOwnsWithGitDirSet(t *testing.T) {
-	t.Parallel()
-	_, dir := repo(t)
-	nested := filepath.Join(dir, "nested")
-	gittest.Init(t, nested)
-	r := openEnv(t, dir, append(gittest.Env(t), "GIT_DIR="+filepath.Join(dir, ".git"), "GIT_WORK_TREE="+dir))
-	if got, err := r.Owns(t.Context(), nested); got || err != nil {
-		t.Errorf("Owns(a nested repository) = %v, %v; want false", got, err)
-	}
-	if got, err := r.Owns(t.Context(), dir); !got || err != nil {
-		t.Errorf("Owns(the root) = %v, %v; want true", got, err)
-	}
-}
-
-// When git cannot be asked, the answer is not known, which is not a no.
-func TestOwnsUnknown(t *testing.T) {
-	t.Parallel()
-	env, bin := fakeGit(t, `[ -e "$D/broken" ] && kill -9 $$; exec "$GIT" "$@"`)
-	r, dir := repoEnv(t, env)
-	gittest.Write(t, bin, "broken", "")
-	if _, err := r.Owns(t.Context(), dir); err == nil {
-		t.Error("Owns with a git that dies gives no error")
-	}
-	if got, err := r.Owns(t.Context(), filepath.Dir(dir)); got || err != nil {
-		t.Errorf("Owns(outside) = %v, %v; want false without asking git", got, err)
-	}
-}
-
+// gives the same answer in every folder. When git cannot be asked, the answer
+// is not known, which is not a no.
 func TestWorktreeRoot(t *testing.T) {
 	t.Parallel()
 	r, dir := repo(t)
 	gittest.Write(t, dir, "sub/x", "x\n")
 	nested := filepath.Join(dir, "nested")
 	gittest.Init(t, nested)
+	gittest.Write(t, dir, "nested/sub/x", "x\n")
+	gittest.Git(t, dir, "worktree", "add", "-q", filepath.Join(dir, "wt"), "main")
 	link := filepath.Join(filepath.Dir(dir), "link")
 	symlink(t, dir, link)
 	env := append(gittest.Env(t), "GIT_DIR="+filepath.Join(dir, ".git"), "GIT_WORK_TREE="+dir)
@@ -126,6 +98,9 @@ func TestWorktreeRoot(t *testing.T) {
 		{dir, r.Root()},
 		{filepath.Join(link, "sub"), r.Root()},
 		{nested, filepath.Join(r.Root(), "nested")},
+		{filepath.Join(nested, "sub"), filepath.Join(r.Root(), "nested")},
+		{filepath.Join(dir, "wt"), filepath.Join(r.Root(), "wt")},
+		{filepath.Join(dir, ".git"), ""},
 		{filepath.Dir(dir), ""},
 		{filepath.Join(dir, "gone"), ""},
 	} {

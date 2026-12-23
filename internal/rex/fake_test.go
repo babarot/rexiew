@@ -1,6 +1,7 @@
 package rex
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -246,7 +247,8 @@ func eventually(t *testing.T, what string, ok func() bool) {
 
 func l(s string) text.Line { return text.Clean(s).Line() }
 
-// show is what the tests compare of an agent.
+// show is what the tests compare of an agent: its block, what it is called and
+// the tab or else the folder it is in, its state and its folders.
 func show(agents []Agent) string {
 	var out []string
 	for _, a := range agents {
@@ -254,7 +256,11 @@ func show(agents []Agent) string {
 		if !a.RootKnown {
 			root = "?"
 		}
-		out = append(out, strings.Join([]string{a.Block, a.Name().String(), a.Where().String(), string(a.State), a.Dir, root}, " "))
+		in := a.Tab.String()
+		if in == "" && a.Dir != "" {
+			in = filepath.Base(a.Dir)
+		}
+		out = append(out, strings.Join([]string{a.Block, cmp.Or(a.Label, a.App).String(), in, string(a.State), a.Dir, root}, " "))
 	}
 	return strings.Join(out, "\n")
 }

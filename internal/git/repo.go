@@ -122,8 +122,8 @@ func exitedWith(err error, code int) bool {
 }
 
 // Contains tells whether dir is the root or below it. It does not run git, so
-// a repository or worktree inside this one counts as part of it; Owns tells
-// them apart.
+// a repository or worktree inside this one counts as part of it; WorktreeRoot
+// tells them apart.
 func (r *Repo) Contains(dir string) bool {
 	if !filepath.IsAbs(dir) {
 		return false
@@ -148,28 +148,6 @@ func (r *Repo) Contains(dir string) bool {
 		}
 		dir = up
 	}
-}
-
-// Owns tells whether dir belongs to this working tree, by asking git there: a
-// repository or a worktree inside this one does not. An error means that it
-// is not known.
-func (r *Repo) Owns(ctx context.Context, dir string) (bool, error) {
-	if !r.Contains(dir) {
-		return false, nil
-	}
-	path, err := WorktreeRoot(ctx, r.env, dir)
-	if path == "" {
-		return false, err
-	}
-	top, err := os.Stat(path)
-	if err != nil {
-		return false, err
-	}
-	root, err := os.Stat(r.root)
-	if err != nil {
-		return false, err
-	}
-	return os.SameFile(top, root), nil
 }
 
 // WorktreeRoot is the top folder of the working tree that dir is in, by asking

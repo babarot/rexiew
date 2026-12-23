@@ -166,12 +166,6 @@ func comments(t *testing.T, p *Pane, pick source) (moved bool) {
 			p.Write(Comment{From: c.From, To: c.To, Where: text.Const("a.go:1")})
 			return true
 		}
-	case 12:
-		if p.draft != nil && p.hasLines() {
-			n := len(p.content.Diff.Rows)
-			from := pick(n)
-			p.Relocate(Comment{From: from, To: min(from+pick(4), n-1), Where: text.Const("a.go:2"), Stale: true})
-		}
 	case 13:
 		if p.draft != nil {
 			finish(p, pick(2) == 0)

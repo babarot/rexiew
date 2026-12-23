@@ -238,25 +238,6 @@ func (p *Pane) Writing() (Comment, bool) {
 	return c, true
 }
 
-// Relocate tells where the comment being written is now, when that is known better
-// than by the lines around it: its rows, its lines in words and whether they
-// were rewritten. What is written stays as it is.
-func (p *Pane) Relocate(c Comment) {
-	d := p.draft
-	if d == nil {
-		return
-	}
-	p.keepPlace(func() {
-		d.From, d.To, d.Where, d.Stale = c.From, c.To, c.Where, c.Stale
-		d.diff = nil
-		if p.canShow(d.Comment) {
-			d.diff = p.content.Diff
-			p.cursor, p.within, p.on = d.To, 0, ""
-		}
-		p.build()
-	})
-}
-
 // Changed reports whether anything would be lost if what is written was dropped.
 func (p *Pane) Changed() bool {
 	if p.draft == nil {

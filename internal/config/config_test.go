@@ -107,6 +107,19 @@ fold = ["h", "left"]
 unfold = ["l", "right"]
 `
 
+// valueOf is what a setting is in s: a string, a bool or an int.
+func valueOf(d Setting, s Settings) any {
+	switch p := d.field(&s).(type) {
+	case *string:
+		return *p
+	case *bool:
+		return *p
+	case *int:
+		return *p
+	}
+	return nil
+}
+
 func TestDefaults(t *testing.T) {
 	want := []string{
 		"theme.mode=auto", "theme.light=latte", "theme.dark=mocha",
@@ -121,7 +134,7 @@ func TestDefaults(t *testing.T) {
 	}
 	var got []string
 	for _, d := range All() {
-		got = append(got, fmt.Sprintf("%s=%v", d.Name, d.Get(Default())))
+		got = append(got, fmt.Sprintf("%s=%v", d.Name, valueOf(d, Default())))
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the defaults are\n%q, want\n%q", got, want)
@@ -157,8 +170,8 @@ func TestValues(t *testing.T) {
 		for _, v := range d.Values {
 			table, key := cutLast(d.Name)
 			f := Parse(fmt.Appendf(nil, "[%s]\n%s = %q\n", table, key, v))
-			if len(f.Problems) > 0 || d.Get(f.Settings) != v {
-				t.Errorf("%s = %q reads as %v, %v", d.Name, v, d.Get(f.Settings), f.Problems)
+			if len(f.Problems) > 0 || valueOf(d, f.Settings) != v {
+				t.Errorf("%s = %q reads as %v, %v", d.Name, v, valueOf(d, f.Settings), f.Problems)
 			}
 		}
 	}
@@ -438,7 +451,7 @@ func FuzzParse(f *testing.F) {
 	f.Fuzz(func(t *testing.T, src string) {
 		got := Parse([]byte(src))
 		for _, d := range All() {
-			if v := fmt.Sprint(d.Get(got.Settings)); d.Kind == Choice && !slices.Contains(d.Values, v) {
+			if v := fmt.Sprint(valueOf(d, got.Settings)); d.Kind == Choice && !slices.Contains(d.Values, v) {
 				t.Errorf("%s is %v", d.Name, v)
 			}
 		}

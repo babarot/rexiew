@@ -41,29 +41,6 @@ func TestCode(t *testing.T) {
 	}
 }
 
-func TestSourceAt(t *testing.T) {
-	src := "\ta\x1b\u202e\xff日"
-	for _, tt := range []struct {
-		shown      string // the start of what is shown
-		start, end int
-	}{
-		{"", 0, 1},
-		{"   ", 0, 1}, // inside the tab
-		{"    ", 1, 2},
-		{"    a", 2, 3},
-		{"    a␛", 3, 6},
-		{"    a␛<U+20", 3, 6},
-		{"    a␛<U+202E>", 6, 7},
-		{"    a␛<U+202E>\ufffd", 7, 10},
-		{"    a␛<U+202E>\ufffd日", 10, 10},
-		{"    a␛<U+202E>\ufffd日 far past the end", 10, 10},
-	} {
-		if start, end := SourceAt(src, len(tt.shown)); start != tt.start || end != tt.end {
-			t.Errorf("after %q: %d, %d, want %d, %d", tt.shown, start, end, tt.start, tt.end)
-		}
-	}
-}
-
 func TestName(t *testing.T) {
 	for _, tt := range []struct{ name, want string }{
 		{"a.go", "a.go"},
@@ -238,23 +215,12 @@ func FuzzText(f *testing.F) {
 			t.Errorf("Clean(%q) changes when cleaned again", s)
 		}
 
-		// Every character is shown by itself, and is found again from any
-		// byte that shows it.
+		// Every character is shown by itself.
 		var parts []Line
-		at := 0
 		for i := 0; i < len(s); {
 			_, n := utf8.DecodeRuneInString(s[i:])
 			part := Code(s[i : i+n])
-			for k := range len(part.s) {
-				if start, end := SourceAt(s, at+k); start != i || end != i+n {
-					t.Fatalf("SourceAt(%q, %d) = %d, %d, want %d, %d", s, at+k, start, end, i, i+n)
-				}
-				if len(s) > 200 {
-					break
-				}
-			}
 			parts = append(parts, part)
-			at += len(part.s)
 			i += n
 		}
 		if got := Concat(parts...); got != code {

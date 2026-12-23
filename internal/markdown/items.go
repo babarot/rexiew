@@ -308,23 +308,6 @@ func (d *Doc) unseenIn(df *diff.Diff, old *Doc, c *changed) (all, more map[int]b
 	return out, more
 }
 
-// ItemAt is the item to go to for a line of the new version: the one it is
-// in, else the next one, else the last. It is -1 when there is none.
-func ItemAt(items []Item, line int) int {
-	i := sort.Search(len(items), func(i int) bool { return items[i].Last >= line })
-	// Removed lines come after the line they are told to be at.
-	for i < len(items)-1 && items[i].Change == Removed {
-		i++
-	}
-	return min(i, len(items)-1)
-}
-
-// ItemAtRow is the item to go to for a row of the diff, the same way. A row
-// that was removed between blocks leads to where that is told.
-func ItemAtRow(items []Item, row int) int {
-	return min(sort.Search(len(items), func(i int) bool { return items[i].To >= row }), len(items)-1)
-}
-
 // Source is what is shown of a message, as it was written, for quoting it.
 // What the reader has not seen is not to be passed on in their name, so these
 // are taken out: what is folded with its summary, unless open, and what

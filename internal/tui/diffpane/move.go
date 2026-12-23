@@ -290,20 +290,6 @@ func (p *Pane) Start() {
 	}
 }
 
-// End moves the cursor to the last line, or the box below it, and to its end.
-func (p *Pane) End() {
-	if !p.ready() {
-		return
-	}
-	last := p.stopNear(len(p.items)-1, 1)
-	p.step(last)
-	if h := p.heightOf(last); h > p.height {
-		p.within = h - 1
-	}
-	p.moveIn()
-	p.follow(p.settings.ScrollOff)
-}
-
 // NextChange moves the cursor to the first line of the next run of changed
 // lines, and reports whether there is one.
 func (p *Pane) NextChange() bool {

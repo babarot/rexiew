@@ -177,19 +177,6 @@ type Setting struct {
 	check func(string) (reason, didYouMean string)
 }
 
-// Get is the setting's value in s: a string, a bool or an int.
-func (d Setting) Get(s Settings) any {
-	switch p := d.field(&s).(type) {
-	case *string:
-		return *p
-	case *bool:
-		return *p
-	case *int:
-		return *p
-	}
-	return nil
-}
-
 // Table is a table of the file.
 type Table struct{ Name, Does string }
 

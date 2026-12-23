@@ -45,7 +45,7 @@ const tab = "    "
 //
 // Each character is shown by itself, so the parts of a line can be made one
 // by one, for a style each, and the length of Code(src[:i]) is where byte i
-// of src is shown. SourceAt goes the other way.
+// of src is shown.
 func Code(src string) Line {
 	if isPrintableASCII(src) {
 		return Line{src}
@@ -62,28 +62,6 @@ func Code(src string) Line {
 		i += n
 	}
 	return Line{b.String()}
-}
-
-// SourceAt tells which character of src is shown at byte at of Code(src), as
-// the range of its bytes in src. Any of the four spaces of a tab gives the
-// tab, so a selection from the start of its first character to the end of
-// its last copies the source and not what stands for it. Past the end, both
-// are the length of src.
-func SourceAt(src string, at int) (start, end int) {
-	shown := 0
-	for i := 0; i < len(src); {
-		r, n := utf8.DecodeRuneInString(src[i:])
-		if s, ok := visible(r, n); ok {
-			shown += len(s)
-		} else {
-			shown += n
-		}
-		if at < shown {
-			return i, i + n
-		}
-		i += n
-	}
-	return len(src), len(src)
 }
 
 // Name is the name of a file, quoted as in Go when it has an invisible
