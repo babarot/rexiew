@@ -1,0 +1,172 @@
+package send
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/babarot/rexiew/internal/comment"
+	"github.com/babarot/rexiew/internal/text"
+)
+
+// MaxBytes is the longest review that is sent. It can be copied whatever its
+// length is.
+const MaxBytes = 256 << 10
+
+// takeOutWait is how long it may take to take what was sent out of the file.
+// It is done also when the program is to end, which then waits for it.
+const takeOutWait = 5 * time.Second
+
+var (
+	// ErrTooLarge is the error for a review of more than MaxBytes.
+	ErrTooLarge = errors.New("the review is too large to send")
+	// ErrNothing is the error when no comment is left once they are read
+	// again: another rexiew sent or deleted them.
+	ErrNothing = errors.New("no comments left to send")
+)
+
+// Job is one send.
+type Job struct {
+	Store *comment.Store
+	// Comments is a Copy of the Set on the screen. Run changes it. Make it only
+	// once the Done of the send before is taken in: until then the Set has the
+	// comments that were sent, and with a file that cannot be written nothing
+	// else tells that they were.
+	Comments *comment.Set
+	// Now reads the files as they are at this moment, for following items to.
+	Now func(ctx context.Context, items []comment.Item) (comment.Now, error)
+
+	To Agent
+	// Paste puts the text in the input of To. It looks at the state of the
+	// agent first, and gives an error when the agent is gone or at a prompt. An
+	// error means that the comments are not sent, though a part may be there.
+	Paste func(ctx context.Context, t text.Prose) error
+
+	// Prefix and Worktree are as in Review.
+	Prefix, Worktree string
+	Clock            func() time.Time // time.Now but for tests
+}
+
+// Done is what came of a Job, for the Set on the screen. Take all of it in, in
+// this order, also when Run gave an error.
+type Done struct {
+	// Results are for Set.Take, one by one.
+	Results []comment.Result
+	// Comments are those the agent got, for Set.DeleteUnchanged. When they
+	// could be taken out of the file, that finds nothing to do. When not, it
+	// has the Set try again.
+	Comments []comment.Comment
+	// Sent is for the History. It is nil when nothing was sent.
+	Sent *Sent
+	// Left is why the comments that were sent are still in the file. It is no
+	// failure of the send. Until they are out, another rexiew or the next one
+	// can send them again.
+	Left error
+}
+
+func (d Done) String() string { return fmt.Sprintf("%d comments sent", len(d.Comments)) }
+
+// MarshalText leaves the text out.
+func (d Done) MarshalText() ([]byte, error) { return []byte(d.String()), nil }
+
+// LogValue leaves the text out.
+func (d Done) LogValue() slog.Value { return slog.StringValue(d.String()) }
+
+// LogValue leaves the text out.
+func (j Job) LogValue() slog.Value { return j.Comments.LogValue() }
+
+// Run sends all comments there are. It blocks for some seconds when the agent
+// is slow to take the text.
+//
+// The steps, of which each begins when the one before is over:
+//
+//  1. Take the lock for sending, or give up with comment.ErrSending.
+//  2. Save what the screen has not saved yet, which reads the file again: what
+//     another rexiew sent, deleted or wrote is known from here on.
+//  3. Read the files again, and follow the comments to where they are now.
+//  4. Make the text, and refuse one that is too large.
+//  5. Paste it.
+//  6. Take the comments that were sent out of the file, except those that were
+//     rewritten since step 2.
+//  7. Let go of the lock.
+//
+// A comment is in the file until the agent has it. When the program is killed
+// after the paste and before step 6 is over, the comments are back the next
+// time and can be sent twice. The other way round they could be lost, which is
+// worse: twice is seen by whoever reads the input of the agent.
+//
+// Comments that cannot be saved are sent all the same, and so are those of a
+// folder where the lock cannot be made. When the file cannot be read, nothing
+// is sent, as it could have been sent before. That the file is of a newer
+// rexiew is comment.ErrNewer.
+//
+// When ctx ends before the paste is over, nothing is taken out. After it, the
+// send goes on to its end.
+func Run(ctx context.Context, j Job) (Done, error) {
+	var d Done
+	set := j.Comments
+	take := func(r comment.Result) {
+		d.Results = append(d.Results, r)
+		set.Take(r)
+	}
+
+	unlock, err := j.Store.LockSend()
+	if errors.Is(err, comment.ErrSending) {
+		return d, err
+	}
+	if err == nil {
+		defer unlock()
+	}
+
+	unsaved, _ := set.Unsaved()
+	r, err := j.Store.Save(ctx, unsaved)
+	take(r)
+	if err != nil && ctx.Err() == nil && !errors.Is(err, comment.ErrNewer) {
+		r, err = j.Store.Load(ctx)
+		take(r)
+	}
+	if err != nil {
+		return d, err
+	}
+	if set.Len() == 0 {
+		return d, ErrNothing
+	}
+
+	now, err := j.Now(ctx, set.List(nil))
+	if err != nil {
+		return d, err
+	}
+	places, err := comment.Follow(ctx, set.List(nil), now)
+	if err != nil {
+		return d, err
+	}
+	set.Move(places)
+
+	items := set.List(nil)
+	t, err := Review{Prefix: j.Prefix, Worktree: j.Worktree, Items: items, Now: now}.Text(ctx)
+	if err != nil {
+		return d, err
+	}
+	if len(t.String()) > MaxBytes {
+		return d, ErrTooLarge
+	}
+
+	if err := j.Paste(ctx, t); err != nil {
+		return d, err
+	}
+
+	sent := newSent(j.Clock(), j.To, items, t)
+	d.Sent = &sent
+	for _, i := range items {
+		d.Comments = append(d.Comments, i.Comment)
+	}
+	set.DeleteUnchanged(d.Comments)
+	unsaved, _ = set.Unsaved()
+	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), takeOutWait)
+	defer done()
+	r, d.Left = j.Store.Save(ctx, unsaved)
+	take(r)
+	return d, nil
+}

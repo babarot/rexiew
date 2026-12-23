@@ -42,6 +42,7 @@ var layers = []layer{
 	{"internal/git", 2, []string{"internal/logging", "internal/run", "internal/xdg"}, nil, "Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs"},
 	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, and git with none of the user's settings"},
 	{"internal/install", 2, []string{"internal/text", "internal/xdg"}, nil, "Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is"},
+	{"internal/send", 2, []string{"internal/comment", "internal/diff", "internal/text"}, nil, "Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent"},
 	{"internal/tui/keyhelp", 3, []string{"internal/config", "internal/text", "internal/tui/draw", "internal/tui/keymap", "internal/tui/theme"}, nil, "The popup with every key, in sections by where the keys work, with the mistakes of the config file about them"},
 	{"internal/tui/diffpane", 3, []string{"internal/config", "internal/diff", "internal/highlight", "internal/text", "internal/tui/draw", "internal/tui/field", "internal/tui/theme"}, nil, "The pane with the diff of one file: where the cursor is, what is in sight and folded, the comments between the lines and the one being written, and its rows, drawn"},
 	{"internal/watch", 3, []string{"internal/git", "internal/logging", "internal/run"}, nil, "Finding out that a repository changed, by looking at the times and sizes of its files"},
