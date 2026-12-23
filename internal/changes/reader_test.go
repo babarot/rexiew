@@ -500,6 +500,47 @@ func TestTwoCalls(t *testing.T) {
 	})
 }
 
+// TestOnce reads what Next has not told of, and leaves that for Next.
+func TestOnce(t *testing.T) {
+	inWorld(t, func(t *testing.T, w *world, r *Reader) {
+		once := func() int {
+			t.Helper()
+			files, err := r.Once(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(files) == 0 {
+				return 0
+			}
+			return files[0].New.Lines
+		}
+		if n := once(); n != 1 {
+			t.Errorf("before Next it has %d lines", n)
+		}
+		next(t, r)
+		w.write(5)
+		if n := once(); n != 5 {
+			t.Errorf("after a change it has %d lines", n)
+		}
+		if u := next(t, r); added(u) != 5 || !u.Changed {
+			t.Errorf("Next = %+v", u)
+		}
+		nothing(t, r, time.Minute)
+		w.write(20_431)
+		if n := once(); n != 0 {
+			t.Errorf("of too many it has %d lines", n)
+		}
+		w.set(0, errors.New("no luck"))
+		if _, err := r.Once(t.Context()); err == nil {
+			t.Error("a failure is not told")
+		}
+		w.set(time.Hour, nil)
+		if _, err := r.Once(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("a read that hangs gave %v", err)
+		}
+	})
+}
+
 func TestTooMany(t *testing.T) {
 	inWorld(t, func(t *testing.T, w *world, r *Reader) {
 		w.write(20_431)

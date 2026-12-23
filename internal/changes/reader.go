@@ -2,6 +2,7 @@ package changes
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -120,6 +121,24 @@ func (r *Reader) Next(ctx context.Context) (Update, error) {
 			return u, nil
 		}
 	}
+}
+
+// Once reads the changes as they are at this moment, without the numbers of
+// lines. It has nothing to do with Next: they can run at the same time, and
+// Next still tells of what Once has seen. There are none when more changed than
+// can be shown.
+func (r *Reader) Once(ctx context.Context) ([]git.File, error) {
+	ctx, cancel := context.WithTimeoutCause(ctx, readTimeout, timeoutError{})
+	defer cancel()
+	t, err := r.scope(ctx, r.repo)
+	if err != nil {
+		return nil, err
+	}
+	files, err := r.repo.Diff(ctx, t.from, t.to)
+	if _, ok := errors.AsType[*git.TooManyFilesError](err); ok {
+		return nil, nil
+	}
+	return files, err
 }
 
 // Refresh has the changes read once more, now and even when nothing seems to
