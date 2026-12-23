@@ -57,8 +57,9 @@ esac
 type session struct {
 	t      *testing.T
 	dir    string
-	events []*os.File
+	events []*os.File // nil for one that is closed
 	blocks []string
+	views  int // how often the names of the tabs became others
 }
 
 // newSession has room for as many rexiew.
@@ -86,8 +87,8 @@ func newSession(t *testing.T, rexiews int) *session {
 		}
 		t.Cleanup(func() { _ = f.Close() })
 		s.events = append(s.events, f)
+		s.tellOne(n, "client_connected", `{"client_id":"client:1"}`)
 	}
-	s.tell("client_connected", `{"client_id":"client:1"}`)
 	return s
 }
 
@@ -121,21 +122,57 @@ func (s *session) read(name string) string {
 	return string(b)
 }
 
-// tell writes an event to every rexiew.
+// tell writes an event to every rexiew that is connected. One that connects
+// later asks how it is by then, and is not told of what was before: it would take
+// a turn that is long over for one that begins.
 func (s *session) tell(kind, payload string) {
 	s.t.Helper()
-	for _, f := range s.events {
-		if _, err := f.WriteString(`{"type":"session_event","payload":{"session_id":"session:1","event":{"type":"` + kind + `","payload":` + payload + "}}}\n"); err != nil {
-			s.t.Fatal(err)
+	for n, f := range s.events {
+		if f != nil && s.read(fmt.Sprintf("started.%d", n+1)) != "" {
+			s.tellOne(n, kind, payload)
 		}
 	}
+}
+
+func (s *session) tellOne(n int, kind, payload string) {
+	s.t.Helper()
+	if _, err := s.events[n].WriteString(`{"type":"session_event","payload":{"session_id":"session:1","event":{"type":"` + kind + `","payload":` + payload + "}}}\n"); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// loses has the connection of the nth rexiew end.
+func (s *session) loses(n int) {
+	s.t.Helper()
+	if err := s.events[n-1].Close(); err != nil {
+		s.t.Fatal(err)
+	}
+	s.events[n-1] = nil
+}
+
+// caughtUp waits until p knows all that the session told so far. The events come
+// in order, so it does once it shows a tab by a name that is told of last.
+func (s *session) caughtUp(p *program) {
+	s.t.Helper()
+	s.views++
+	s.view()
+	s.tell("session_view_changed", `{"revision":4}`)
+	p.wants(fmt.Sprintf("send → claude · %s", s.tab("b1")))
+}
+
+// tab is the name of the tab a block is in.
+func (s *session) tab(block string) string {
+	if s.views == 0 {
+		return "tab " + block
+	}
+	return fmt.Sprintf("tab %s (%d)", block, s.views)
 }
 
 func (s *session) view() {
 	s.t.Helper()
 	out := []string{}
 	for _, b := range append([]string{"self"}, s.blocks...) {
-		out = append(out, fmt.Sprintf(`{"window_id":"window:%s","label":"tab %s","layers":[{"kind":"tiled","blocks":[{"block_id":%q,"label":"shell","creator_name":"com.superlogical.terminal","host_id":"h1"}]}]}`, b, b, b))
+		out = append(out, fmt.Sprintf(`{"window_id":"window:%s","label":%q,"layers":[{"kind":"tiled","blocks":[{"block_id":%q,"label":"shell","creator_name":"com.superlogical.terminal","host_id":"h1"}]}]}`, b, s.tab(b), b))
 	}
 	s.write("view", `{"session_id":"session:1","windows":[`+strings.Join(out, ",")+`]}`)
 }
@@ -435,13 +472,15 @@ func TestSignalDuringPaste(t *testing.T) {
 			dir, home := repository(t), t.TempDir()
 			s := newSession(t, 1)
 			s.agent("b1", dir)
-			s.write("after.1", "sleep 3; echo x > '"+s.dir+"/whole.1'")
+			// It goes on once the signals were sent, however long that takes.
+			s.write("after.1", `n=0; while [ ! -e "$D/go" ] && [ $n -lt 1200 ]; do sleep 0.05; n=$((n+1)); done; sleep 1; echo x > "$D/whole.1"`)
 			p := s.start(dir, home)
 			p.wants("send → claude")
 			p.comments("on its way")
 			p.types("s")
 			s.waitsFor("paste.1")
 			end(p)
+			s.write("go", "x")
 			p.ends()
 			s.wantPasted("b1", "on its way")
 			if s.read("whole.1") == "" {

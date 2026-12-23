@@ -27,6 +27,16 @@ func (p *program) logs(s string, times int) {
 	}
 }
 
+// rests has the agent end its turn, and waits until rexiew knows. It is sure of
+// what it saw until a second before that, so what the turn wrote has to be older
+// for the next rexiew to not take it for something new.
+func (s *session) rests(p *program) {
+	s.t.Helper()
+	time.Sleep(1500 * time.Millisecond)
+	s.is("b1", "idle")
+	s.caughtUp(p)
+}
+
 // begins has the agent begin a turn, and waits until its start is known.
 func (s *session) begins(p *program, nth int) {
 	s.t.Helper()
@@ -70,7 +80,7 @@ func TestLastTurn(t *testing.T) {
 	gittest.Write(t, dir, "made.go", "package main\n\nconst made = \"by the agent\"\n")
 	p.wants("Changes (2)", "A made.go", "M greeting.go", "good day", "good evening")
 	s.is("b1", "idle")
-	if got := p.screen(); strings.Contains(got, "mine.go") || strings.Contains(got, "good morning") {
+	if got := p.still(); strings.Contains(got, "mine.go") || strings.Contains(got, "good morning") {
 		t.Errorf("there is more than the turn:\n%s", got)
 	}
 	p.types("q")
@@ -111,27 +121,22 @@ func TestTurnWhileLost(t *testing.T) {
 	s.begins(p, 1)
 	gittest.Write(t, dir, "one.go", "package main // turn one\n")
 	p.wants("A one.go")
-	s.is("b1", "idle")
-	time.Sleep(2 * time.Second)
-	if strings.Contains(p.screen(), unseen) {
-		t.Errorf("there is nothing that was not seen:\n%s", p.screen())
+	s.rests(p)
+	if got := p.still(); strings.Contains(got, unseen) {
+		t.Errorf("there is nothing that was not seen:\n%s", got)
 	}
-	if err := s.events[0].Close(); err != nil {
-		t.Fatal(err)
-	}
-	s.events = s.events[1:]
+	s.loses(1)
 	p.logs("cannot follow the agents", 1)
 	gittest.Write(t, dir, "two.go", "package main // turn two\n")
 	p.wants("A one.go", "A two.go", unseen)
 	s.waitsFor("started.2")
+	s.caughtUp(p) // else it cannot tell that the next turn has only begun
 	s.begins(p, 2)
 	gittest.Write(t, dir, "three.go", "package main // turn three\n")
 	p.wants("● new turn", unseen)
 	p.types("r")
 	p.wants("Changes (1)", "A three.go")
-	if strings.Contains(p.screen(), unseen) {
-		t.Errorf("the last turn is told to be more than that:\n%s", p.screen())
-	}
+	p.gone(unseen) // the last turn is no more than that
 	p.types("q")
 	p.ends()
 }
@@ -158,8 +163,7 @@ func TestTurnWhileClosed(t *testing.T) {
 			s.begins(p, 1)
 			gittest.Write(t, dir, "one.go", "package main // turn one\n")
 			p.wants("A one.go")
-			s.is("b1", "idle")
-			time.Sleep(2 * time.Second)
+			s.rests(p)
 			if amid {
 				s.begins(p, 2)
 			}
@@ -171,9 +175,8 @@ func TestTurnWhileClosed(t *testing.T) {
 			p.toLastTurn()
 			p.wants("A one.go")
 			time.Sleep(time.Second)
-			if strings.Contains(p.screen(), unseen) {
-				t.Errorf("nothing was written while it was closed:\n%s", p.screen())
-			}
+			// It can say so for a moment, when it takes long to look at the files.
+			p.gone(unseen) // nothing was written while it was closed
 			p.types("q")
 			p.ends()
 
@@ -190,9 +193,7 @@ func TestTurnWhileClosed(t *testing.T) {
 			p.wants("● new turn", unseen)
 			p.types("r")
 			p.wants("Changes (1)", "A three.go")
-			if strings.Contains(p.screen(), unseen) {
-				t.Errorf("the last turn is told to be more than that:\n%s", p.screen())
-			}
+			p.gone(unseen) // the last turn is no more than that
 			p.types("q")
 			p.ends()
 		})
@@ -215,23 +216,24 @@ func TestSecondAmidATurn(t *testing.T) {
 	s.begins(p, 1)
 	gittest.Write(t, dir, "one.go", "package main // turn one\n")
 	p.wants("A one.go")
-	s.is("b1", "idle")
-	time.Sleep(2 * time.Second)
+	s.rests(p)
 	s.begins(p, 2)
 
 	q := s.start(dir, home, "--debug")
 	q.wants("send → claude")
 	q.toLastTurn()
 	q.wants("A one.go")
+	// It goes by what the first one keeps, which is about the turn that is on. That
+	// is of use once the first one is sure of a time at which this one ran too: it
+	// is until a second before it last heard of the agents, and else would only be
+	// a minute after it began.
 	time.Sleep(2 * time.Second)
+	s.caughtUp(p)
 	gittest.Write(t, dir, "two.go", "package main // turn two\n")
-	// It goes by what the first one keeps, which is about the turn that is on.
 	q.wants("● new turn")
 	q.types("r")
 	q.wants("Changes (1)", "A two.go")
-	if strings.Contains(q.screen(), unseen) {
-		t.Errorf("the turn is told to be an earlier one:\n%s", q.screen())
-	}
+	q.gone(unseen) // it is not told to be an earlier one
 	for _, p := range []*program{p, q} {
 		p.types("q")
 		p.ends()
