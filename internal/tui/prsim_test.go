@@ -164,15 +164,15 @@ func (s *simulation) quietPull() {
 	}
 	for range 300 {
 		s.pass(500 * time.Millisecond)
-		if st := m.pr.next.Status(); st.PR != nil && st.PR.Title == pr.Title && st.Err == nil && m.pr.stop == nil {
+		if st := m.pr.next.Status(); st.PR != nil && st.PR.Title == pr.Title && st.Err == nil && !m.pr.reads.goes() {
 			break
 		}
 	}
 	if st := m.pr.next.Status(); !m.pr.open || st.PR == nil || st.PR.Title != pr.Title || st.Err != nil || m.pr.ready == nil || m.pr.ready.PR != st.PR {
 		s.t.Fatalf("the pull request is not the last one: open %v, %+v", m.pr.open, st)
 	}
-	if m.pr.visit != nil || m.pr.asked || m.pr.stop != nil || s.hub.now != 0 || s.hub.most > 1 {
-		s.t.Errorf("not over: visit %v, asked %v, reading %v, %d at a time", m.pr.visit, m.pr.asked, m.pr.stop != nil, s.hub.most)
+	if m.pr.visit != nil || m.pr.asked || m.pr.reads.goes() || s.hub.now != 0 || s.hub.most > 1 {
+		s.t.Errorf("not over: visit %v, asked %v, reading %v, %d at a time", m.pr.visit, m.pr.asked, m.pr.reads.goes(), s.hub.most)
 	}
 	want := map[string]bool{}
 	for _, i := range m.set.List(nil) {

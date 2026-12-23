@@ -42,10 +42,9 @@ type pulls struct {
 	color   prpane.Colorer
 
 	// next decides when to read, and knows what came of it.
-	next    forge.Follower
-	stop    context.CancelFunc // ends the reading that goes on
-	reading int                // its number
-	ended   chan struct{}      // closed when the last one is over, and nil before the first
+	next  forge.Follower
+	reads latest
+	ended chan struct{} // closed when the last one is over, and nil before the first
 	// ready is what the pane has, or nil.
 	ready *prpane.Ready
 	pane  *prpane.Pane
@@ -75,6 +74,7 @@ type (
 		err error
 	}
 	pulledMsg struct {
+		n     int // of pulls.reads
 		job   int
 		ready *prpane.Ready
 		err   error
@@ -112,7 +112,7 @@ func (m *model) onRefs() tea.Cmd {
 func (m *model) follows(s forge.Step) tea.Cmd {
 	var cmds []tea.Cmd
 	if s.Stop {
-		m.endPull()
+		m.pr.reads.end()
 	}
 	if job := s.Place; job != 0 {
 		cmds = append(cmds, m.call(func(ctx context.Context) tea.Msg {
@@ -121,9 +121,7 @@ func (m *model) follows(s forge.Step) tea.Cmd {
 		}))
 	}
 	if job := s.Read; job != 0 {
-		m.endPull()
-		ctx, stop := context.WithCancel(m.jobs.ctx)
-		m.pr.stop, m.pr.reading = stop, job
+		ctx, n := m.pr.reads.begin(m.jobs.ctx)
 		before, last, ended := m.pr.ready, m.pr.ended, make(chan struct{})
 		m.pr.ended = ended
 		cmds = append(cmds, m.jobs.run(func() tea.Msg {
@@ -139,17 +137,10 @@ func (m *model) follows(s forge.Step) tea.Cmd {
 			if ctx.Err() != nil { // nobody waits for it any more
 				return nil
 			}
-			return pulledMsg{job, ready, err}
+			return pulledMsg{n, job, ready, err}
 		}))
 	}
 	return tea.Batch(append(cmds, m.tickPull(), m.showPull())...)
-}
-
-func (m *model) endPull() {
-	if m.pr.stop != nil {
-		m.pr.stop()
-		m.pr.stop = nil
-	}
 }
 
 func (m *model) onPlaced(msg placedMsg) tea.Cmd {
@@ -158,7 +149,7 @@ func (m *model) onPlaced(msg placedMsg) tea.Cmd {
 	if msg.err != nil {
 		m.log.Debug("no place for a pull request", logging.KeyError, msg.err)
 	}
-	over := s.Read == 0 && s.Place == 0 && (m.pr.stop == nil || s.Stop)
+	over := s.Read == 0 && s.Place == 0 && (!m.pr.reads.goes() || s.Stop)
 	return tea.Batch(m.follows(s), m.tellPull(was, over))
 }
 
@@ -176,8 +167,8 @@ func (m *model) onPulled(msg pulledMsg) tea.Cmd {
 	if msg.err != nil {
 		m.log.Warn("the pull request is not read", logging.KeyError, msg.err)
 	}
-	if msg.job == m.pr.reading && s.Read == 0 {
-		m.endPull()
+	if msg.n == m.pr.reads.n && s.Read == 0 {
+		m.pr.reads.end()
 	}
 	return tea.Batch(m.follows(s), m.tellPull(was, s.Read == 0))
 }

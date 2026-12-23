@@ -780,7 +780,7 @@ func (s *simulation) quietFiles() {
 	if m.all.sought.path != "" || m.landing.path != "" && len(m.all.known.Paths) > 0 {
 		s.t.Errorf("%+v or %+v is still to go to", m.all.sought, m.landing)
 	}
-	if m.all.pending != nil || m.all.due || m.all.reading != 0 && m.all.reading == m.asked || m.looking.due || m.looking.on {
+	if m.all.pending != nil || m.all.due || m.all.reading || m.looking.due || m.looking.on {
 		s.t.Errorf("the files still wait: %v, due %v, reading %v, looking %+v", m.all.pending != nil, m.all.due, m.all.reading, m.looking)
 	}
 	if len(m.lost) > 0 {

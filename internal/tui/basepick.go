@@ -37,10 +37,9 @@ type basesPopup struct {
 	base string
 	rows []baseRow
 	// rev is the commit the text names, or none.
-	rev  git.Commit
-	drop context.CancelFunc // ends what is asked for
-	// asks is the number of the last question about a text.
-	asks  int
+	rev git.Commit
+	// asks is for the commit a text names.
+	asks  latest
 	width int
 	now   time.Time
 }
@@ -116,11 +115,7 @@ func (p *basesPopup) ofPR(b git.Branch) bool {
 
 // filtered lists what the text leaves. Case makes no difference.
 func (p *basesPopup) filtered() tea.Cmd {
-	p.asks++
-	if p.drop != nil {
-		p.drop()
-		p.drop = nil
-	}
+	p.asks.end()
 	if !p.known {
 		return nil
 	}
@@ -130,9 +125,7 @@ func (p *basesPopup) filtered() tea.Cmd {
 	if q == "" || len(p.rows) > 0 {
 		return nil
 	}
-	ctx, drop := context.WithCancel(p.m.jobs.ctx)
-	p.drop = drop
-	n := p.asks
+	ctx, n := p.asks.begin(p.m.jobs.ctx)
 	return p.m.call(func(context.Context) tea.Msg {
 		c, err := p.m.refs.FindCommit(ctx, q)
 		if err != nil { // it names nothing, or not yet
@@ -165,7 +158,7 @@ func (p *basesPopup) list(q string) {
 }
 
 func (m *model) onRevision(msg revisionMsg) {
-	if p := msg.p; m.over == popup(p) && msg.n == p.asks {
+	if p := msg.p; m.over == popup(p) && msg.n == p.asks.n {
 		p.rev = msg.what
 		p.list(strings.TrimSpace(p.filter.Text()))
 	}

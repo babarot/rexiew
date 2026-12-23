@@ -112,10 +112,10 @@ type all struct {
 	known *git.Listing
 	err   error // why the last listing failed
 
-	// wait is the number of the last Next, and stop ends it. took is that of
-	// the last one taken in: an older one can come after it.
-	wait, took int
-	stop       context.CancelFunc
+	// next is the Next that is waited for. took is the number of the last one
+	// taken in: an older one can come after it.
+	next latest
+	took int
 	// pending is what was listed and is not shown yet: while a comment is
 	// written nothing moves.
 	pending *allMsg
@@ -124,10 +124,10 @@ type all struct {
 	// tells whether it is there now.
 	sought sought
 
-	// due tells that the file on the screen is to be read again, and reading the
-	// request that does it.
+	// due tells that the file on the screen is to be read again, and reading that
+	// it is being read.
 	due     bool
-	reading int
+	reading bool
 	// opened are the ignored folders that are open, and turn counts how often the
 	// user opened or closed one. relisted is a list with that, not shown yet.
 	opened   opened
@@ -202,21 +202,16 @@ func (m *model) openAll() tea.Cmd {
 
 // leaveAll stops listing the files, which costs time after every change.
 func (m *model) leaveAll() {
-	if m.all.stop != nil {
-		m.all.stop()
-		m.all.stop = nil
-	}
+	m.all.next.end()
 }
 
 // listAll waits for what there is to know next.
 func (m *model) listAll() tea.Cmd {
-	if m.all.stop != nil || m.all.pending != nil {
+	if m.all.next.goes() || m.all.pending != nil {
 		return nil
 	}
-	ctx, stop := context.WithCancel(m.jobs.ctx)
-	m.all.wait++
-	m.all.stop = stop
-	n, known, o, turn := m.all.wait, m.all.known, m.all.opened, m.all.turn
+	ctx, n := m.all.next.begin(m.jobs.ctx)
+	known, o, turn := m.all.known, m.all.opened, m.all.turn
 	return m.jobs.run(func() tea.Msg {
 		u, err := m.all.from.Next(ctx)
 		if err != nil {
@@ -237,9 +232,8 @@ func (m *model) onAll(msg allMsg) {
 		return
 	}
 	m.all.took = msg.n
-	if msg.n == m.all.wait && m.all.stop != nil {
-		m.all.stop()
-		m.all.stop = nil
+	if msg.n == m.all.next.n {
+		m.all.next.end()
 	}
 	if msg.list == nil && m.all.pending != nil { // the files are those that are pending
 		msg.list = m.all.pending.list
@@ -262,7 +256,7 @@ func (m *model) bringInAll() tea.Cmd {
 	if m.all.relisted != nil {
 		cmds = append(cmds, m.takeRelisted())
 	}
-	if m.all.due && m.all.reading != m.asked {
+	if m.all.due && !m.all.reading {
 		cmds = append(cmds, m.readWhole())
 	}
 	return tea.Batch(cmds...)
@@ -467,8 +461,8 @@ func (m *model) readWhole() tea.Cmd {
 	if path == "" {
 		return nil
 	}
-	m.all.reading = m.asked
-	ctx, n := m.request()
+	m.all.reading = true
+	ctx, n := m.asked.begin(m.jobs.ctx)
 	out := wholeMsg{request: n, revision: m.revision}
 	renders := m.rendered && changes.IsMarkdown(path)
 	items := slices.DeleteFunc(m.set.List(nil), func(i comment.Item) bool { return i.Place.Path != path || !i.Code.Now() })
@@ -500,10 +494,10 @@ func (m *model) readWhole() tea.Cmd {
 }
 
 func (m *model) onWhole(msg wholeMsg) tea.Cmd {
-	if msg.request != m.asked || m.tab != filesTab {
+	if msg.request != m.asked.n || m.tab != filesTab {
 		return nil
 	}
-	m.all.reading = 0
+	m.all.reading = false
 	// It can be that it is to be rendered since it was asked for.
 	if m.writing() || msg.revision != m.revision || msg.text != nil && !m.enough(msg.entry.File, msg.prepared) {
 		// bringInAll reads it once more

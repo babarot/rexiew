@@ -19,7 +19,7 @@ type preview struct {
 	// shows. They differ while the file is being read.
 	want, has view
 	loading   bool
-	drop      context.CancelFunc // ends the reading, or that of the colors
+	reads     latest // the file, and then its colors
 }
 
 type view struct {
@@ -68,20 +68,12 @@ func (v *preview) clear() {
 	v.pane.Show(diffpane.Content{}, diffpane.Place{})
 }
 
-func (v *preview) end() {
-	if v.drop != nil {
-		v.drop()
-	}
-}
-
 func (v *preview) load() tea.Cmd {
 	if v.loading {
 		return nil
 	}
 	v.loading = true
-	v.end()
-	ctx, drop := context.WithCancel(v.m.jobs.ctx)
-	v.drop = drop
+	ctx, _ := v.reads.begin(v.m.jobs.ctx)
 	path := v.want.path
 	return v.m.call(func(context.Context) tea.Msg {
 		msg := previewMsg{v: v}
@@ -119,9 +111,7 @@ func (m *model) onPreview(msg previewMsg) tea.Cmd {
 }
 
 func (v *preview) color(msg previewMsg) tea.Cmd {
-	v.end()
-	ctx, drop := context.WithCancel(v.m.jobs.ctx)
-	v.drop = drop
+	ctx, _ := v.reads.begin(v.m.jobs.ctx)
 	return v.m.call(func(context.Context) tea.Msg {
 		c, err := v.m.files.Colors(ctx, msg.entry.File)
 		if err != nil || c == nil {

@@ -71,8 +71,7 @@ type searchPopup struct {
 	codeEnds bool // and all has
 	codeErr  error
 
-	asks int // the number of the last search
-	drop context.CancelFunc
+	looks latest // for the words as they are now
 
 	at, top int
 	free    bool // the wheel moved the rows
@@ -143,26 +142,21 @@ func (m *model) endSearch() {
 	}
 	m.search = nil
 	m.last = searched{p.code, p.text(), p.at}
-	p.drop()
-	p.preview.end()
+	p.looks.end()
+	p.preview.reads.end()
 }
 
 // look searches for the words as they are now, and drops the search before. What
 // that one found stays in sight until something comes.
 func (p *searchPopup) look() tea.Cmd {
-	p.asks++
-	if p.drop != nil {
-		p.drop()
-	}
-	ctx, drop := context.WithCancel(p.m.jobs.ctx)
-	p.drop = drop
+	p.looks.begin(p.m.jobs.ctx)
 	p.going = false
-	return tea.Batch(p.lookInNames(ctx), p.lookInCode(ctx))
+	return tea.Batch(p.lookInNames(), p.lookInCode())
 }
 
-func (p *searchPopup) lookInNames(ctx context.Context) tea.Cmd {
+func (p *searchPopup) lookInNames() tea.Cmd {
 	p.filesLate = true
-	n, words, names := p.asks, p.text(), p.names
+	ctx, n, words, names := p.looks.ctx, p.looks.n, p.text(), p.names
 	// Neither the map nor the list is changed any more once it is there.
 	first, has := p.m.changedPaths(), p.m.byPath
 	return p.m.call(func(context.Context) tea.Msg {
@@ -174,8 +168,8 @@ func (p *searchPopup) lookInNames(ctx context.Context) tea.Cmd {
 	})
 }
 
-func (p *searchPopup) lookInCode(ctx context.Context) tea.Cmd {
-	n, words := p.asks, p.text()
+func (p *searchPopup) lookInCode() tea.Cmd {
+	ctx, n, words := p.looks.ctx, p.looks.n, p.text()
 	p.codeLate, p.codeEnds = true, false
 	if strings.TrimSpace(words) == "" {
 		p.hits, p.ended, p.codeErr, p.codeLate, p.codeEnds = nil, git.SearchedAll, nil, false, true
@@ -229,20 +223,12 @@ func (m *model) onAllNames(msg allNamesMsg) tea.Cmd {
 	if msg.err != nil {
 		m.log.Warn("cannot list the files", logging.KeyError, msg.err)
 	}
-	return p.lookInNames(p.current())
-}
-
-// current is the context of the search that is going on.
-func (p *searchPopup) current() context.Context {
-	ctx, drop := context.WithCancel(p.m.jobs.ctx)
-	before := p.drop
-	p.drop = func() { drop(); before() }
-	return ctx
+	return p.lookInNames()
 }
 
 func (m *model) onFiles(msg filesMsg) tea.Cmd {
 	p := msg.p
-	if m.over != popup(p) || msg.n != p.asks {
+	if m.over != popup(p) || msg.n != p.looks.n {
 		return nil
 	}
 	p.files, p.allFiles = msg.files, msg.all
@@ -255,7 +241,7 @@ func (m *model) onFiles(msg filesMsg) tea.Cmd {
 
 func (m *model) onFound(msg foundMsg) tea.Cmd {
 	p := msg.p
-	if m.over != popup(p) || msg.n != p.asks {
+	if m.over != popup(p) || msg.n != p.looks.n {
 		return nil
 	}
 	first := p.codeLate

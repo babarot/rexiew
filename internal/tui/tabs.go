@@ -205,7 +205,7 @@ func (m *model) follow() tea.Cmd {
 		m.unrender()
 		m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
 	case m.tab == filesTab && l.Path != m.chosen.Path:
-		if m.all.due || m.all.reading == m.asked { // the comments on the file one leaves counted on that
+		if m.all.due || m.all.reading { // the comments on the file one leaves counted on that
 			m.looking.due = true
 		}
 		m.chosen = changes.File{File: git.File{Path: l.Path}}

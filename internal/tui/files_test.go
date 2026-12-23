@@ -241,7 +241,7 @@ func TestFilesTabReadWhileWriting(t *testing.T) {
 		w.wait = 100 * time.Millisecond
 		w.disk.set(func() { w.disk.files["a.go"] = "// one more\n" + longNew })
 		w.pass(150 * time.Millisecond)
-		if w.m.all.reading != w.m.asked {
+		if !w.m.all.reading {
 			t.Fatal("the file is not being read")
 		}
 		w.keys("c")

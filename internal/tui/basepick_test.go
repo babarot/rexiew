@@ -126,7 +126,7 @@ func TestRevision(t *testing.T) {
 		if !ok {
 			t.Fatal("the list is closed")
 		}
-		w.send(revisionMsg{p, p.asks - 1, git.Commit{ID: sha("e4b19c0")}})
+		w.send(revisionMsg{p, p.asks.n - 1, git.Commit{ID: sha("e4b19c0")}})
 		w.want("no branches match")
 	})
 }

@@ -591,7 +591,7 @@ func TestSearchStreams(t *testing.T) {
 		// What a search before this one had on its way is for nobody.
 		if p := w.m.search; p != nil {
 			n := len(p.hits)
-			w.send(foundMsg{p: p, n: p.asks - 1, drop: t.Context(), found: foundPart{hits: p.hits[:1], ends: true}})
+			w.send(foundMsg{p: p, n: p.looks.n - 1, drop: t.Context(), found: foundPart{hits: p.hits[:1], ends: true}})
 			if len(p.hits) != n {
 				t.Error("an old search added to what was found")
 			}

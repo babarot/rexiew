@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"context"
 	"maps"
 
 	tea "charm.land/bubbletea/v2"
@@ -22,14 +21,11 @@ type review struct {
 	err    error          // why the last read failed
 	byPath map[string]changes.File
 
-	// asked is the number of the last file asked for. An answer to an
-	// earlier one is dropped.
-	asked int
-	drop  context.CancelFunc // ends what is asked for
-
-	slow timer // for the file that was asked for
+	asked latest // the text of a file, and then its colors
+	slow  timer  // for that text
 
 	spin spinner
+
 	// listening tells that the reader is asked for the next Update.
 	listening bool
 }
@@ -166,14 +162,11 @@ func (m *model) setFiles(s *changes.State) tea.Cmd {
 	return tea.Batch(m.land(), m.follow())
 }
 
-// forget drops what is asked for.
-func (r *review) forget() {
-	r.asked++
-	r.slow.stop()
-	if r.drop != nil {
-		r.drop()
-		r.drop = nil
-	}
+// forget drops what is asked for of a file.
+func (m *model) forget() {
+	m.asked.end()
+	m.slow.stop()
+	m.all.reading = false
 }
 
 // open shows a file, at once when it is known and else as soon as it is.
@@ -186,7 +179,7 @@ func (m *model) open(f changes.File) tea.Cmd {
 	if m.ready.file == f && m.enough(f, m.ready.prepared) {
 		return m.show(f, m.ready.prepared, nil)
 	}
-	ctx, n := m.request()
+	ctx, n := m.asked.begin(m.jobs.ctx)
 	prepare := m.prepare(f)
 	run := m.jobs.run(func() tea.Msg {
 		p, err := prepare(ctx)
@@ -201,18 +194,8 @@ func (m *model) open(f changes.File) tea.Cmd {
 	return tea.Batch(run, m.slowly())
 }
 
-// request is the context and the number of what is asked for now.
-func (m *model) request() (context.Context, int) {
-	if m.drop != nil {
-		m.drop()
-	}
-	ctx, drop := context.WithCancel(m.jobs.ctx)
-	m.drop = drop
-	return ctx, m.asked
-}
-
 func (m *model) onText(msg textMsg) tea.Cmd {
-	if msg.request != m.asked {
+	if msg.request != m.asked.n {
 		return nil
 	}
 	if !m.enough(m.chosen, msg.prepared) { // it is to be rendered since it was asked for
@@ -222,7 +205,7 @@ func (m *model) onText(msg textMsg) tea.Cmd {
 }
 
 func (m *model) onColors(msg colorsMsg) {
-	if msg.request == m.asked {
+	if msg.request == m.asked.n {
 		m.diff.SetColors(msg.colors.Row)
 	}
 }
@@ -283,7 +266,7 @@ func (m *model) put(f changes.File, p prepared, c *changes.Colors, at diffpane.P
 	if c != nil {
 		return arrived
 	}
-	ctx, n := m.request()
+	ctx, n := m.asked.begin(m.jobs.ctx)
 	return tea.Batch(arrived, m.jobs.run(func() tea.Msg {
 		c, err := m.files.Colors(ctx, f)
 		if err != nil {

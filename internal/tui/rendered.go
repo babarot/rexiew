@@ -22,9 +22,9 @@ type rendering struct {
 	md *changes.Markdown
 	// splitting tells that the file shown is being split, and came is what
 	// that gave.
-	splitting  bool
-	came       markdownMsg
-	dropRender context.CancelFunc // ends what is asked for
+	splitting bool
+	came      markdownMsg
+	splits    latest // the blocks, and then the colors of their code
 	// toldSource is the file that the user was told of why it is not rendered.
 	toldSource string
 }
@@ -112,7 +112,9 @@ func (m *model) render() tea.Cmd {
 	if m.splitting {
 		return nil
 	}
-	ctx, t := m.beginRender(), m.lines
+	m.endRender()
+	ctx, _ := m.splits.begin(m.jobs.ctx)
+	t := m.lines
 	m.splitting = true
 	return m.jobs.run(func() tea.Msg {
 		md, err := m.files.Markdown(ctx, f, t)
@@ -129,18 +131,9 @@ func (m *model) onMarkdown(msg markdownMsg) {
 	}
 }
 
-func (m *model) beginRender() context.Context {
-	m.endRender()
-	ctx, stop := context.WithCancel(m.jobs.ctx)
-	m.dropRender = stop
-	return ctx
-}
-
 func (m *model) endRender() {
-	if m.dropRender != nil {
-		m.dropRender()
-	}
-	m.dropRender, m.splitting, m.came = nil, false, markdownMsg{}
+	m.splits.end()
+	m.splitting, m.came = false, markdownMsg{}
 }
 
 // unrender forgets the file shown as Markdown.
@@ -162,7 +155,8 @@ func (m *model) blocks(md *changes.Markdown) (*diffpane.Rendered, tea.Cmd) {
 	if all {
 		return r, nil
 	}
-	ctx := m.beginRender()
+	m.endRender()
+	ctx, _ := m.splits.begin(m.jobs.ctx)
 	return r, m.jobs.run(func() tea.Msg {
 		c, err := m.files.Code(ctx, md)
 		if err != nil {
