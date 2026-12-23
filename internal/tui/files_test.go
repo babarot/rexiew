@@ -751,6 +751,82 @@ func TestCommentInClosedFolder(t *testing.T) {
 	})
 }
 
+// TestLateClosedFolder goes to a comment in a folder that cannot be opened, and to
+// another comment before that is known. The first is told of, and the second is
+// gone to.
+func TestLateClosedFolder(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, nil, func(w *world) {
+		scoped(w)
+		w.disk.hide = func(p string) bool { return strings.HasPrefix(p, "build/") }
+		w.disk.set(func() {
+			w.disk.ignored = []string{"build/"}
+			w.disk.in = map[string]git.Inside{"build/": {Paths: []string{"build/out.js"}}}
+			w.disk.files["build/out.js"] = "let a\nlet b\n"
+		})
+		w.tree.files["build/out.js"] = "let a\nlet b\n"
+		w.keys("shift+tab")
+		w.pickCommit()
+		w.writes("in one commit", "on a commit")
+		w.keys("shift+tab", "2")
+		w.clickOn("▸ build/")
+		w.clickOn("out.js")
+		w.keys("enter")
+		w.writes("let b", "in a folder")
+		w.clickOn("▾ build/")
+
+		w.disk.set(func() {
+			delete(w.disk.in, "build/")
+			w.disk.wait = func() time.Duration { return 200 * time.Millisecond }
+		})
+		w.toItem("in a folder")
+		w.take(keyPress("enter"))
+		w.take(keyPress("C"))
+		for !w.onItem("on a commit") {
+			w.take(keyPress("k"))
+		}
+		w.read.mu.Lock()
+		w.read.first = nil
+		w.read.mu.Unlock()
+		w.take(keyPress("enter"))
+		w.pass(time.Second)
+		w.want("cannot open build/")
+		w.read.answers <- changes.Update{Scope: oneCommit, Changed: true, State: &changes.State{
+			Files: []changes.File{changed("cart/cart.go", oldCart, oldCart+"// in one commit\n")}}}
+		w.settle()
+		if c, _ := w.m.diff.Cursor(); w.m.tab != changesTab || c.Comment == "" {
+			t.Errorf("the cursor is not on the comment that was asked for last:\n%s", w.text())
+		}
+	})
+}
+
+// TestPRWhileFilesLooks opens the PR tab while Files is still on its way to the
+// line one was on. It goes on below.
+func TestPRWhileFilesLooks(t *testing.T) {
+	in(t, 170, 40, nil, func(w *world) {
+		w.whole(shop()...)
+		w.openPR(shopPR())
+		w.keys("2", "1")
+		w.files(changed("made.go", "", "package made\n\nvar a, b int\n"))
+		w.toLine("var a, b")
+		w.tree.files["made.go"] = "package made\n\nvar a, b int\n"
+		w.disk.mu.Lock() // which is not told, so that the list is older than the file
+		w.disk.files["made.go"] = "package made\n\nvar a, b int\n"
+		w.disk.wait = func() time.Duration { return 200 * time.Millisecond }
+		w.disk.mu.Unlock()
+		w.take(keyPress("2"))
+		w.take(keyPress("3"))
+		for range 10 {
+			w.pass(100 * time.Millisecond)
+		}
+		if !w.m.pr.open {
+			t.Fatal("the PR tab is left")
+		}
+		w.keys("2")
+		w.atLine("made.go", 3)
+	})
+}
+
 // TestBackBeforeTheNextFile leaves Changes while the next file is still being
 // opened, and comes back to the one that is on the screen. The other is not
 // waited for: every key would be held for good.

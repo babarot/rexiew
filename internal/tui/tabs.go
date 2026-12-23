@@ -110,7 +110,7 @@ func (m *model) switchTab(t tab, at spot) tea.Cmd {
 	m.diff.ClearChoice()
 	m.forget()
 	m.unrender()
-	m.target, m.heading, m.all.sought = target{}, false, sought{}
+	m.target, m.heading, m.all.sought, m.all.opening = target{}, false, sought{}, false
 	m.held = nil
 	m.tab = t
 	m.desk, m.away = m.away, m.desk

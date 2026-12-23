@@ -167,6 +167,7 @@ type (
 	}
 	// openedToMsg is what is in the folders on the way to a file.
 	openedToMsg struct {
+		to   target
 		path string // of the one that err is about
 		in   opened
 		err  error
@@ -189,7 +190,7 @@ type wholeMsg struct {
 // openAll is for coming to the tab. The file is read again before it is shown,
 // as nobody looked at it since.
 func (m *model) openAll() tea.Cmd {
-	m.shown, m.lines, m.all.followed, m.all.opening = changes.File{}, nil, "", false
+	m.shown, m.lines, m.all.followed = changes.File{}, nil, ""
 	m.looking.due = true
 	cmds := []tea.Cmd{m.listAll()}
 	if m.all.known == nil {
@@ -366,12 +367,12 @@ func (m *model) openTo(t target) tea.Cmd {
 		for {
 			in, err := m.all.from.InFolder(ctx, folder)
 			if err != nil {
-				return openedToMsg{folder, nil, err}
+				return openedToMsg{t, folder, nil, err}
 			}
 			out[folder] = inside(folder, in, needed)
 			i := strings.IndexByte(t.path[len(folder):], '/')
 			if i < 0 {
-				return openedToMsg{folder, out, nil}
+				return openedToMsg{t, folder, out, nil}
 			}
 			folder = t.path[:len(folder)+i+1]
 		}
@@ -380,7 +381,7 @@ func (m *model) openTo(t target) tea.Cmd {
 
 func (m *model) onOpenedTo(msg openedToMsg) tea.Cmd {
 	if msg.err != nil {
-		if m.all.opening {
+		if m.all.opening && m.target == msg.to { // else one is on the way to another by now
 			m.all.opening, m.heading, m.target = false, false, target{}
 		}
 		return m.cannotOpen(msg.path, msg.err)
