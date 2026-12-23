@@ -2,7 +2,6 @@ package changes
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -30,6 +29,9 @@ const (
 
 // Update is what Reader.Next has to tell.
 type Update struct {
+	// Scope is what State is of. It is not the one asked for last when that
+	// was after the read: drop the Update then, another one comes.
+	Scope Scope
 	// State is what to show. After a failure it is the last one that was
 	// read, and nil when there is none.
 	State *State
@@ -47,12 +49,13 @@ type Update struct {
 // changed. It has no goroutine: all is done by the one who waits in Next.
 type Reader struct {
 	repo  repo
-	scope scope
-	watch func() watcher // makes one that knows nothing yet
+	watch func(Scope) watcher // makes one that knows nothing yet
 	log   *slog.Logger
 
-	turn chan struct{} // holds one while a Next runs, which guards these:
-	w    watcher
+	turn  chan struct{} // holds one while a Next runs, which guards these:
+	scope Scope         // what all below is of
+	taken int           // what calls was when scope was taken over
+	w     watcher
 	// again tells that the next read needs no change to begin: the last one
 	// failed, was stopped, or may have seen what w has not. A new watcher is
 	// made for it, since w can only tell what changed since it looked.
@@ -65,7 +68,10 @@ type Reader struct {
 
 	mu    sync.Mutex
 	asked bool
+	want  Scope                   // the one asked for last, which scope becomes
+	calls int                     // how often one was asked for
 	wake  context.CancelCauseFunc // ends the wait of Next; nil when it does not wait
+	stop  context.CancelCauseFunc // ends the read of Next; nil when it does not read
 }
 
 // watcher is what a Reader needs of a *watch.Watcher.
@@ -74,14 +80,14 @@ type watcher interface {
 	Written(ctx context.Context, from, to time.Time) (bool, error)
 }
 
-// NewReader makes a Reader for what is not committed in r. It does nothing
-// until Next is called, and needs no closing.
-func NewReader(r *git.Repo, log *slog.Logger) *Reader {
-	return newReader(r, func() watcher { return watch.New(r, log) }, log)
+// NewReader makes a Reader for s in r. It does nothing until Next is called,
+// and needs no closing.
+func NewReader(r *git.Repo, s Scope, log *slog.Logger) *Reader {
+	return newReader(r, s, func(s Scope) watcher { return watch.New(r, log, s.revs()...) }, log)
 }
 
-func newReader(r repo, w func() watcher, log *slog.Logger) *Reader {
-	return &Reader{repo: r, scope: uncommitted, watch: w, log: log, turn: make(chan struct{}, 1), again: true}
+func newReader(r repo, s Scope, w func(Scope) watcher, log *slog.Logger) *Reader {
+	return &Reader{repo: r, scope: s, want: s, watch: w, log: log, turn: make(chan struct{}, 1), again: true}
 }
 
 // Next waits until there is something new to show and returns it. The first
@@ -107,38 +113,81 @@ func (r *Reader) Next(ctx context.Context) (Update, error) {
 		if err := r.wait(ctx); err != nil {
 			return Update{}, err
 		}
-		asked := r.takeAsked()
-		s, t, err := r.read(ctx, asked)
-		if ctx.Err() != nil {
+		rctx, asked, ok := r.begin(ctx)
+		if !ok {
+			continue
+		}
+		s, t, err := r.read(rctx, asked)
+		if stopped := r.end(rctx); stopped || ctx.Err() != nil {
 			r.again = true // the read may have been done, and is dropped here
 			if asked {
 				r.Refresh()
 			}
-			return Update{}, context.Cause(ctx)
+			if ctx.Err() != nil {
+				return Update{}, context.Cause(ctx)
+			}
+			continue
 		}
 		if u, ok := r.take(s, t, err); ok || asked {
-			u.Asked = asked
+			u.Scope, u.Asked = r.scope, asked
 			return u, nil
 		}
 	}
 }
 
-// Once reads the changes as they are at this moment, without the numbers of
-// lines. It has nothing to do with Next: they can run at the same time, and
-// Next still tells of what Once has seen. There are none when more changed than
-// can be shown.
-func (r *Reader) Once(ctx context.Context) ([]git.File, error) {
-	ctx, cancel := context.WithTimeoutCause(ctx, readTimeout, timeoutError{})
-	defer cancel()
-	t, err := r.scope(ctx, r.repo)
-	if err != nil {
-		return nil, err
+// SetScope changes what is read. A read under way is ended, and all that is
+// known of the scope before is dropped: the next Update is one of s, and comes
+// as the first one of a Reader does. That is so for the scope there already is
+// as well: whoever asks has dropped what it had, and may have been at another
+// scope since, which the Reader never got to. It returns at once and may be
+// called at any time.
+func (r *Reader) SetScope(s Scope) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.want = s
+	r.calls++
+	for _, end := range []context.CancelCauseFunc{r.wake, r.stop} {
+		if end != nil {
+			end(nil)
+		}
 	}
-	files, err := r.repo.Diff(ctx, t.from, t.to)
-	if _, ok := errors.AsType[*git.TooManyFilesError](err); ok {
-		return nil, nil
+}
+
+// adopt makes the scope asked for the one to read.
+func (r *Reader) adopt() {
+	r.mu.Lock()
+	want, calls := r.want, r.calls
+	r.mu.Unlock()
+	if calls == r.taken {
+		return
 	}
-	return files, err
+	r.scope, r.taken, r.again = want, calls, true
+	r.last, r.trees, r.err = nil, trees{}, ""
+	r.due, r.retry = time.Time{}, 0
+}
+
+// begin is for a read of scope, whose context SetScope ends. ok is false when
+// a scope was asked for since.
+func (r *Reader) begin(ctx context.Context) (rctx context.Context, asked, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.calls != r.taken {
+		return nil, false, false
+	}
+	asked, r.asked = r.asked, false
+	rctx, r.stop = context.WithCancelCause(ctx)
+	return rctx, asked, true
+}
+
+// end is for after the read, and tells whether it was stopped: by the caller of
+// Next, or as a scope was asked for since.
+func (r *Reader) end(rctx context.Context) (stopped bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	stopped = rctx.Err() != nil
+	r.stop(nil)
+	r.stop = nil
+	return stopped
 }
 
 // Refresh has the changes read once more, now and even when nothing seems to
@@ -153,16 +202,9 @@ func (r *Reader) Refresh() {
 	}
 }
 
-func (r *Reader) takeAsked() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	asked := r.asked
-	r.asked = false
-	return asked
-}
-
 // wait returns when it is time to read: after a change, or at once when asked.
 func (r *Reader) wait(ctx context.Context) error {
+	r.adopt()
 	if wctx, stop, ok := r.wakeable(ctx); ok {
 		err := r.waitChange(wctx, r.due)
 		stop()
@@ -173,16 +215,17 @@ func (r *Reader) wait(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
+	r.adopt()
 	r.again = true
 	return r.waitChange(ctx, time.Time{})
 }
 
-// wakeable is ctx, but ended by Refresh too. ok is false when Refresh was
-// called already.
+// wakeable is ctx, but ended by Refresh and SetScope too. ok is false when one
+// of them was called already.
 func (r *Reader) wakeable(ctx context.Context) (wctx context.Context, stop func(), ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.asked {
+	if r.asked || r.calls != r.taken {
 		return nil, nil, false
 	}
 	wctx, r.wake = context.WithCancelCause(ctx)
@@ -201,7 +244,7 @@ func (r *Reader) waitChange(ctx context.Context, due time.Time) error {
 		return err
 	}
 	if r.again {
-		r.w = r.watch()
+		r.w = r.watch(r.scope)
 	}
 	// A failed look is a reason to read as well, and the watcher logs it.
 	if _, err := r.w.Next(ctx); err != nil {
@@ -259,7 +302,7 @@ func (timeoutError) Error() string { return "timed out after " + readTimeout.Str
 func (timeoutError) Unwrap() error { return context.DeadlineExceeded }
 
 func (r *Reader) readTrees(ctx context.Context, anyway bool) (*State, trees, error) {
-	t, err := r.scope(ctx, r.repo)
+	t, err := r.scope.trees(ctx, r.repo)
 	if err != nil {
 		return nil, t, err
 	}

@@ -297,6 +297,48 @@ func TestProgram(t *testing.T) {
 	}
 }
 
+// TestProgramScopes goes from scope to scope in a repository, and finds the base
+// that was chosen again the next time.
+func TestProgramScopes(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	gittest.Init(t, dir)
+	gittest.Write(t, dir, "start.go", "package main\n")
+	gittest.Commit(t, dir, "start")
+	gittest.Git(t, dir, "branch", "release")
+	gittest.Git(t, dir, "switch", "-qc", "topic")
+	gittest.Write(t, dir, "kept.go", "package main\n\nconst kept = \"in a commit\"\n")
+	gittest.Commit(t, dir, "keep a word")
+	gittest.Write(t, dir, "greeting.go", "package main\n\nconst word = \"good morning\"\n")
+	refs := gittest.Git(t, dir, "for-each-ref")
+	p := startProgram(t, dir, nil)
+	p.wants("greeting.go  +3 -0", "Changes (1)")
+	p.types("\x1b[Z")
+	p.wants("branch vs ", "Changes (2)", "A kept.go")
+	p.types("B")
+	p.wants("base branch (3)", "release")
+	p.types("rel")
+	p.wants("base branch (1/3)")
+	p.types("\r")
+	p.wants("branch vs release", "Changes (2)")
+	p.types("G")
+	p.wants("keep a word", "commits on topic since release (1)")
+	p.types("\r")
+	p.wants("Changes (1)", "in a commit")
+	p.types("q")
+	p.ends()
+
+	p = startProgram(t, dir, nil)
+	p.wants("greeting.go  +3 -0")
+	p.types("\x1b[Z")
+	p.wants("branch vs release", "Changes (2)")
+	p.types("q")
+	p.ends()
+	if got := gittest.Git(t, dir, "for-each-ref"); got != refs {
+		t.Errorf("the refs were\n%sand are\n%s", refs, got)
+	}
+}
+
 // TestProgramEnds ends it in every way there is from outside.
 func TestProgramEnds(t *testing.T) {
 	t.Parallel()

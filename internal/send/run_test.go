@@ -69,9 +69,9 @@ func (p *pane) save(ctx context.Context) error {
 func (p *pane) job() Job {
 	return Job{
 		Store: p.store, Comments: p.set.Copy(), To: Agent{App: "claude"}, Worktree: "/shop", Clock: time.Now,
-		Now: func(context.Context, []comment.Item) (comment.Now, error) {
+		Now: func(context.Context, []comment.Item) ([]comment.Now, error) {
 			p.atNow()
-			return comment.Now{View: uncommitted, Files: []comment.File{p.now}}, nil
+			return []comment.Now{{View: uncommitted, Files: []comment.File{p.now}}}, nil
 		},
 		Paste: func(_ context.Context, t text.Prose) error {
 			if p.fails != nil {

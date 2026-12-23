@@ -82,6 +82,11 @@ func TestLookup(t *testing.T) {
 		{"q", InList, Quit}, {"?", InDiff, KeyList}, {"tab", InDiff, Focus}, {"ctrl+c", InPopup, Interrupt},
 		{"enter", InText, Enter}, {"shift+enter", InText, NewLine}, {"esc", InText, Escape}, {"ctrl+c", InText, Interrupt},
 		{"q", InText, ""}, {"?", InText, ""}, {"s", InText, ""}, {"ctrl+u", InText, ""},
+		// The list of commits stretches a range as the diff does. Above the list
+		// of branches a letter is text, and the arrows move below it.
+		{"v", InCommits, Select}, {"v", InPopup, ""}, {"j", InCommits, Down}, {"c", InCommits, ""},
+		{"j", InFilter, ""}, {"down", InFilter, Down}, {"pgup", InFilter, PageUp}, {"down", InText, ""},
+		{"q", InFilter, ""}, {"tab", InFilter, ""}, {"esc", InFilter, Escape}, {"ctrl+u", InFilter, ""},
 		{"x", InDiff, ""}, {"", InDiff, ""},
 	} {
 		got, ok := m.Lookup(tt.key, tt.in)
@@ -98,6 +103,9 @@ func TestLookup(t *testing.T) {
 	}
 	if got := m.Live(Send, InList); len(got) > 0 || m.Hint(Send, InList) != "" {
 		t.Errorf("send has the keys %q in the list, all hidden", got)
+	}
+	if got := m.Live(Up, InFilter); !slices.Equal(got, []string{"up"}) {
+		t.Errorf("the keys that go up below a filter are %q", got)
 	}
 	if got := m.Hint(ScopeNext, InDiff) + " " + m.Hint(Quit, InDiff); got != "⇧tab q" {
 		t.Errorf("the hints are %q", got)

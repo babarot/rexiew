@@ -21,9 +21,9 @@
 │                   chosen, or the line; open a  │
 │                   fold                         │
 │ ▸ the file list (2) · not on a narrow screen   │
-│ ▸ anywhere (20) ─────────────────────────────  │
+│ ▸ anywhere (23) ─────────────────────────────  │
 │ ▸ writing a comment (3) · only while writing   │
-│ ▸ a popup (4) · only in a popup ─────────────  │
+│ ▸ a popup (6) · only in a popup ─────────────  │
 │ ▸ this list (7) ─────────────────────────────  │
 │ ▸ mouse (8) ─────────────────────────────────  │
 │                                                │

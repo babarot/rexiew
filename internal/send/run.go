@@ -42,8 +42,9 @@ type Job struct {
 	// comments that were sent, and with a file that cannot be written nothing
 	// else tells that they were.
 	Comments *comment.Set
-	// Now reads the files as they are at this moment, for following items to.
-	Now func(ctx context.Context, items []comment.Item) (comment.Now, error)
+	// Now reads the files as they are at this moment, for following items to:
+	// once for each view they were written in, as comment.Follow tells.
+	Now func(ctx context.Context, items []comment.Item) ([]comment.Now, error)
 
 	To Agent
 	// Paste puts the text in the input of To. It looks at the state of the
@@ -145,7 +146,7 @@ func Run(ctx context.Context, j Job) (Done, error) {
 	if err != nil {
 		return d, err
 	}
-	places, err := comment.Follow(ctx, set.List(nil), now)
+	places, err := comment.Follow(ctx, set.List(nil), now...)
 	if err != nil {
 		return d, err
 	}

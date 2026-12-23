@@ -30,6 +30,31 @@ type popup interface {
 	view() (title []draw.Run, lines []draw.Line, places draw.Places)
 }
 
+// writer is a popup that has a line to write in, which gets what is typed.
+type writer interface {
+	insert(s string) tea.Cmd
+	// key is a key that writes nothing, and is no action of the popup.
+	key(name string) tea.Cmd
+	// cursor is where the terminal's cursor is to be, inside of the frame.
+	cursor() draw.Point
+}
+
+// typeInto is a key press while w is open.
+func (m *model) typeInto(w writer, k tea.Key) tea.Cmd {
+	m.hush()
+	if k = shifted(k); k.Text != "" {
+		return w.insert(k.Text)
+	}
+	return m.controlOf(w, k.Keystroke())
+}
+
+func (m *model) controlOf(w writer, name string) tea.Cmd {
+	if a, ok := m.settings.Keys.Lookup(name, m.over.keys()); ok {
+		return m.do(a)
+	}
+	return w.key(name)
+}
+
 // popupRows are the rows a popup can take: all above the keys.
 func (m *model) popupRows() int { return max(m.height-m.layout().keys, 0) }
 

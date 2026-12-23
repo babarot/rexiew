@@ -53,7 +53,7 @@ func TestScreens(t *testing.T) {
 		{"files-narrow", 50, 40, nil, func(w *world) { cart(w); w.keys("z") }},
 		{"loading", 100, 12, nil, func(w *world) { w.pass(time.Second) }},
 		{"loading-narrow", 50, 12, nil, func(w *world) { w.pass(time.Second) }},
-		{"empty", 100, 12, nil, answer(changes.Update{State: &changes.State{Head: git.Commit{ID: "8d0e4b7", Subject: "cart: add Remove"}}, Changed: true})},
+		{"empty", 100, 12, nil, answer(changes.Update{State: &changes.State{Head: git.Commit{ID: sha("8d0e4b7"), Short: "8d0e4b7", Subject: "cart: add Remove"}}, Changed: true})},
 		{"failed", 100, 12, func(o *Options) { o.Problems = mistakes(1) }, answer(changes.Update{Err: errors.New("git diff: fatal: unable to read tree")})},
 		{"many", 100, 12, nil, answer(changes.Update{State: &changes.State{TooMany: 20431}, Changed: true})},
 	} {
@@ -116,8 +116,8 @@ func TestMessage(t *testing.T) {
 		w.files(shop()...)
 		say := func() {
 			t.Helper()
-			w.keys("B")
-			w.want("not in this version yet: the branch the branch")
+			w.keys("/")
+			w.want("not in this version yet: search the files")
 			w.wantNot("q quit")
 		}
 		say()
@@ -143,7 +143,7 @@ func TestMessage(t *testing.T) {
 	in(t, 50, 50, nil, func(w *world) {
 		w.files(shop()...)
 		_, before := w.at("return false")
-		w.keys("B")
+		w.keys("/")
 		if _, y := w.at("return false"); y != before {
 			t.Errorf("the message moved the diff from row %d to %d", before, y)
 		}

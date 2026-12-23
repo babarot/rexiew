@@ -44,7 +44,7 @@
 │   m               Markdown: rendered / source  │
 │   z               open the file list           │
 │   shift+tab       next scope: uncommitted,     │
-│                   branch, last turn            │
+│                   branch, commits              │
 │   pgup            a page up                    │
 │   pgdown          a page down                  │
 │   ctrl+u          half a page up               │

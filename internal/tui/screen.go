@@ -71,6 +71,10 @@ func (m *model) screen() picture {
 	if m.over != nil {
 		p = m.lay(p)
 		p.cursor = nil
+		if w, ok := m.over.(writer); ok {
+			at, c := m.framedPopup(), w.cursor()
+			p.cursor = &draw.Point{X: min(at.x+1+c.X, max(m.width-1, 0)), Y: at.y + 1 + c.Y}
+		}
 	}
 	if p.cursor != nil && p.cursor.Y >= m.height {
 		p.cursor = nil

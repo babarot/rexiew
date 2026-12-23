@@ -74,9 +74,6 @@ const (
 	lastSave = 5 * time.Second
 )
 
-// view is what the changes on the screen are compared with.
-var view = comment.View{Scope: comment.Uncommitted}
-
 // load reads the comments that were kept.
 func (m *model) load() tea.Cmd {
 	return tea.Batch(m.call(func(ctx context.Context) tea.Msg {
@@ -123,7 +120,7 @@ func (m *model) takeComments(r comment.Result) tea.Cmd {
 	}
 	if m.set.Take(r) {
 		m.revision++
-		m.unplaced = true
+		m.unplaced, m.looking.due = true, true
 		for _, i := range m.set.List(nil) {
 			if was[i.ID] != i.Code {
 				m.lost[i.ID] = true
@@ -282,7 +279,7 @@ func (m *model) current() bool {
 
 // boxes are the comments of the file on the screen, for the pane.
 func (m *model) boxes() []diffpane.Comment {
-	m.page = m.set.Page(view, commented(m.shown), m.lines.Rows)
+	m.page = m.set.Page(m.view, commented(m.shown), m.lines.Rows)
 	out := make([]diffpane.Comment, 0, len(m.page.Boxes))
 	for _, b := range m.page.Boxes {
 		if !m.lost[b.ID] {
@@ -309,7 +306,7 @@ func (m *model) showComments() {
 
 // countComments tells the lists how many comments there are.
 func (m *model) countComments() {
-	m.list.SetComments(m.set.Count(view))
+	m.list.SetComments(m.set.Count(m.view))
 	if p, ok := m.over.(*commentsPopup); ok && !p.reload() {
 		m.over = nil
 	}

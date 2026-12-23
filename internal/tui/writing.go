@@ -211,13 +211,18 @@ func (m *model) onTyped(k tea.Key) tea.Cmd {
 
 // typeName is onTyped for a key that was held back, by its name.
 func (m *model) typeName(name string) tea.Cmd {
-	switch {
-	case name == "space":
-		return m.insert(" ")
-	case len([]rune(name)) == 1:
-		return m.insert(name)
+	if s, ok := typed(name); ok {
+		return m.insert(s)
 	}
 	return m.control(name)
+}
+
+// typed is what a key writes, by its name.
+func typed(name string) (string, bool) {
+	if name == "space" {
+		return " ", true
+	}
+	return name, len([]rune(name)) == 1
 }
 
 func (m *model) control(name string) tea.Cmd {
@@ -240,6 +245,10 @@ func (m *model) insert(s string) tea.Cmd {
 }
 
 func (m *model) onPaste(s string) tea.Cmd {
+	if w, ok := m.over.(writer); ok && !m.writing() {
+		m.hush()
+		return w.insert(s)
+	}
 	if !m.writing() {
 		m.unask()
 		if p, ok := m.over.(*agentsPopup); ok {

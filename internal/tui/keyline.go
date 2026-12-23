@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"slices"
 
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
@@ -73,6 +74,12 @@ func (m *model) hints() []hint {
 	case blank:
 		if m.state == nil && m.err != nil {
 			add(keymap.Refresh, text.Const("try again"))
+			if m.view.Scope == comment.Branch {
+				add(keymap.BasePick, text.Const("base branch"))
+			}
+		}
+		if !m.narrow() {
+			add(keymap.ScopeNext, text.Const("scope"))
 		}
 		out = append(out, m.sendHint(in))
 	case m.narrow():
@@ -87,6 +94,9 @@ func (m *model) hints() []hint {
 			add(keymap.Focus, text.Const("diff pane"))
 		case m.hasList():
 			add(keymap.Focus, text.Const("list pane"))
+		}
+		if !m.behind() {
+			add(keymap.ScopeNext, text.Const("scope"))
 		}
 		if in == keymap.InDiff && c.Folded > 0 {
 			add(keymap.Enter, text.Const("open"))

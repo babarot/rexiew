@@ -1,0 +1,40 @@
+ commits · 1      ‹ 1 Changes ›               1/3 
+ ‹  cart/cart.go  ›                      ●1 +1 -0 
+╭ Comments (4) ──────────────────────────────────╮
+│ cart/cart.go  4                                │
+│   24 (removed) in branch vs main · on a line … │
+│   31 (removed) in uncommitted · on an old line │
+│ ▎ 35     on a commit                           │
+│   40     in uncommitted · on a new line        │
+╰────────────────────────────────────────────────╯
+╰─ edit · delete ───────────────────────────────╯ 
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+ enter jump · e edit · d delete · s send 4        
+ y copy · esc close                               

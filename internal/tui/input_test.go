@@ -294,12 +294,12 @@ func TestNotYet(t *testing.T) {
 	}
 	in(t, 170, 30, nil, func(w *world) {
 		w.files(shop()...)
-		for _, s := range []string{"2 Files", "PR", "branch", "last turn", "commits"} {
+		for _, s := range []string{"2 Files", "PR", "last turn"} {
 			w.clickOn(s)
 			w.want("not in this version yet: ")
 			w.keys("1")
 		}
-		for _, s := range []string{"1 Changes", "uncommitted", "rexiew"} {
+		for _, s := range []string{"1 Changes", " uncommitted", "rexiew"} {
 			w.clickOn(s)
 			w.want("q quit")
 		}

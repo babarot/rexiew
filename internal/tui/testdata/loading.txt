@@ -9,4 +9,4 @@
 │                                                                           │ │                    │
 │                                                                           │ │                    │
 ╰───────────────────────────────────────────────────────────────────────────╯ ╰────────────────────╯
- ● 0 unsent comments  ? all keys  q quit                                                            
+ ● 0 unsent comments  ⇧tab scope  ? all keys  q quit                                                

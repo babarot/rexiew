@@ -44,8 +44,10 @@ type model struct {
 	over popup
 
 	review
+	scoping
 	comments
 	following
+	looking looking
 	out     outgoing
 	message message
 	drag    drag
@@ -79,13 +81,15 @@ type model struct {
 
 func newModel(ctx context.Context, o Options) (*model, error) {
 	m := &model{
-		log:       o.Log,
-		jobs:      newJobs(ctx, o.Log),
-		settings:  o.Settings,
-		problems:  o.Problems,
-		version:   o.Version,
-		position:  o.Settings.FileList.Position,
-		review:    review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
+		log:      o.Log,
+		jobs:     newJobs(ctx, o.Log),
+		settings: o.Settings,
+		problems: o.Problems,
+		version:  o.Version,
+		position: o.Settings.FileList.Position,
+		review:   review{reader: o.Changes, files: o.Files, places: map[string]diffpane.Place{}},
+		scoping: scoping{refs: o.Refs, view: comment.View{Scope: comment.Uncommitted}, known: map[comment.View]picked{},
+			kept: map[comment.Scope]map[string]diffpane.Place{}},
 		comments:  comments{store: o.Comments, set: comment.NewSet(time.Now), lost: map[string]bool{}},
 		following: following{tree: o.Worktree},
 		out:       outgoing{agents: o.Agents, why: o.NoAgents, beside: o.Beside, root: o.Root, over: make(chan sent, 1)},
@@ -107,7 +111,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.nextUpdate(), m.load(), m.nextAgents(), waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
@@ -118,12 +122,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.ended {
 		return m, nil
 	}
-	cmd := tea.Batch(m.take(msg), m.bringIn())
+	cmd := tea.Batch(m.take(msg), m.bringIn(), m.lookElsewhere())
 	// What was taken in can have been what held keys were waiting for.
 	for len(m.held) > 0 && !m.waiting() {
 		key := m.held[0]
 		m.held = m.held[1:]
-		cmd = tea.Batch(cmd, m.pressHeld(key), m.bringIn())
+		cmd = tea.Batch(cmd, m.pressHeld(key), m.bringIn(), m.lookElsewhere())
 	}
 	m.arrange()
 	return m, cmd
@@ -153,9 +157,23 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onWheel(msg.Mouse())
 
 	case updateMsg:
-		m.pending = &msg.Update
+		return m.onRead(msg.Update)
+	case baseMsg:
+		return m.onBase(msg)
+	case savedBaseMsg:
+		return m.onSavedBase(msg)
+	case branchesMsg:
+		return m.onBranches(msg)
+	case revisionMsg:
+		m.onRevision(msg)
+	case historyMsg:
+		m.onHistory(msg)
+	case pickTapOverMsg:
+		m.onPickTapOver(msg)
 	case followedMsg:
 		return m.onFollowed(msg)
+	case lookedMsg:
+		m.onLooked(msg)
 	case loadedMsg:
 		return m.onLoaded(msg)
 	case nextCommentsMsg:
@@ -194,7 +212,7 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	case slowMsg:
 		m.onSlow(msg)
 	case spinMsg:
-		return m.onSpin()
+		return m.onSpin(msg)
 	case messageOverMsg:
 		if msg.id == m.message.id {
 			m.hush()
@@ -232,8 +250,11 @@ func (m *model) setPen(p draw.Pen) {
 	m.pen = p
 	m.diff.SetPen(p)
 	m.list.SetPen(p)
-	if k, ok := m.over.(*keysPopup); ok {
-		k.help.SetPen(p)
+	switch over := m.over.(type) {
+	case *keysPopup:
+		over.help.SetPen(p)
+	case *basesPopup:
+		over.filter.SetPen(p)
 	}
 }
 

@@ -37,4 +37,4 @@
 │       47 +     return false                                                                 █│ │                         │
 │       48 + }                                                                                ↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- ● 2 unsent comments  tab list pane  c edit comment  s send to agent  ↑↓ move  ? all keys  q quit                           
+ ● 2 unsent comments  tab list pane  ⇧tab scope  c edit comment  s send to agent  ↑↓ move  ? all keys  q quit               

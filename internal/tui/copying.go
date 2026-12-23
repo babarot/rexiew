@@ -18,6 +18,8 @@ const copyLimit = 10 * time.Second
 type copiedMsg struct {
 	text text.Prose
 	n    int
+	// asWritten is as that of sent.
+	asWritten int
 }
 
 // copyComments copies what an agent would be sent. The comments stay, since a
@@ -32,7 +34,7 @@ func (m *model) copyComments() tea.Cmd {
 		return nil
 	}
 	m.out.copying = true
-	set, state := m.set.Copy(), m.state
+	set, state, view := m.set.Copy(), m.state, m.view
 	review := send.Review{Prefix: m.settings.Agent.ReviewPrefix, Worktree: m.out.root}
 	return m.call(func(ctx context.Context) tea.Msg {
 		items := set.List(nil)
@@ -44,9 +46,9 @@ func (m *model) copyComments() tea.Cmd {
 			if state != nil {
 				files = commentedAll(state.Files)
 			}
-			n = now(files, items, m.tree)
+			n = []comment.Now{now(view, files, items, m.tree)}
 		}
-		places, err := comment.Follow(ctx, items, n)
+		places, err := comment.Follow(ctx, items, n...)
 		if err != nil { // the program has ended
 			return nil
 		}
@@ -56,14 +58,14 @@ func (m *model) copyComments() tea.Cmd {
 		if err != nil {
 			return nil
 		}
-		return copiedMsg{t, len(review.Items)}
+		return copiedMsg{t, len(review.Items), len(comment.Untold(items, n...))}
 	})
 }
 
 func (m *model) onCopied(msg copiedMsg) tea.Cmd {
 	m.out.copying = false
 	return tea.Batch(tea.SetClipboard(msg.text.String()),
-		m.say(text.Concat(text.Const("copied "), m.count(msg.n), text.Const(" · still unsent"))))
+		m.say(text.Concat(text.Const("copied "), m.count(msg.n), text.Const(" · still unsent"), asWritten(msg.asWritten))))
 }
 
 // copySent copies what was sent once more, for another agent.

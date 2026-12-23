@@ -53,26 +53,12 @@ func (s *State) equal(other *State) bool {
 // repo is what a Reader needs of a *git.Repo.
 type repo interface {
 	HeadTree(ctx context.Context) (git.Tree, error)
+	CommitTree(ctx context.Context, rev string) (git.Tree, error)
+	ParentTree(ctx context.Context, rev string) (git.Tree, error)
+	MergeBaseTree(ctx context.Context, base string) (git.Tree, error)
 	HeadCommit(ctx context.Context) (git.Commit, error)
 	Snapshot(ctx context.Context) (git.Tree, error)
 	Diff(ctx context.Context, from, to git.Tree) ([]git.File, error)
-}
-
-// trees are two trees to compare.
-type trees struct{ from, to git.Tree }
-
-// scope finds the trees to compare. Whatever is reviewed comes down to two
-// trees, and all the rest of the package sees only those.
-type scope func(ctx context.Context, r repo) (trees, error)
-
-// uncommitted is the working tree against the commit checked out.
-func uncommitted(ctx context.Context, r repo) (trees, error) {
-	from, err := r.HeadTree(ctx)
-	if err != nil {
-		return trees{}, err
-	}
-	to, err := r.Snapshot(ctx)
-	return trees{from, to}, err
 }
 
 // load is the State between two trees. What last has of a file whose content

@@ -76,6 +76,50 @@ func (i Item) follows(v View) bool {
 	return v.Scope != Commits && (i.Code.View == v || i.Code.Now())
 }
 
+// sight is a Now to look files up in.
+type sight struct {
+	view View
+	known
+}
+
+func sightsOf(ns []Now) []sight {
+	out := make([]sight, len(ns))
+	for i, n := range ns {
+		out[i] = sight{n.View, n.known()}
+	}
+	return out
+}
+
+// sightFor is the one of sights that tells where i is, or nil. The view it was
+// written in is the only one that has its deleted lines. For lines of the file
+// as it is now any view does that has it, and the first one is taken.
+func sightFor(sights []sight, i Item) *sight {
+	var any *sight
+	for n := range sights {
+		s := &sights[n]
+		if !i.follows(s.view) {
+			continue
+		}
+		if i.Code.View == s.view {
+			return s
+		}
+		if any == nil {
+			any = s
+		}
+	}
+	return any
+}
+
+// Untold are those of items that no one of nows can tell of. Follow leaves them
+// where they are, though their lines may be others by now. Comments on commits
+// are never among them: what they are on does not change.
+func Untold(items []Item, nows ...Now) []Item {
+	return slices.DeleteFunc(slices.Clone(items), func(i Item) bool {
+		return i.Code.View.Scope == Commits ||
+			slices.ContainsFunc(nows, func(n Now) bool { return i.follows(n.View) })
+	})
+}
+
 // names is what the file of i may be called now, the likeliest first. A name
 // it had since then is of use when it was renamed and that was committed:
 // nothing tells of the renaming any more.
@@ -100,25 +144,30 @@ type place struct {
 // Follow finds where items are in the files as they are now. It depends on
 // nothing but its arguments, and changes none.
 //
+// One Now is enough for the comments that its view shows. For all of them there
+// have to be as many as they were written in, but for Commits: a deleted line is
+// looked for in the version its own view compares with, and stays where it was
+// when that is not among nows. Were it looked for in another, it would be stale
+// only because of what is on the screen.
+//
 // Each comment is followed from the version of the file it was written on, as
 // Git follows a line, by what changed around it: a line that only moved takes
 // its comment with it. Looking for the same text instead would take a comment
 // on a "}" to any other. So a comment that was stale is not any more when its
 // lines are back.
 //
-// A comment stays where it was when n does not have its file. The error is the
+// A comment stays where it was when no Now has its file. The error is the
 // cause of the end of ctx, and there is no other.
-func Follow(ctx context.Context, items []Item, n Now) (Places, error) {
-	k := n.known()
-	t := tracks{}
+func Follow(ctx context.Context, items []Item, nows ...Now) (Places, error) {
+	sights, t := sightsOf(nows), tracks{}
 	out := Places{make(map[string]place, len(items))}
 	for _, i := range items {
 		if ctx.Err() != nil {
 			return Places{}, context.Cause(ctx)
 		}
 		at := i.Place
-		if i.follows(n.View) {
-			at = i.in(k, n.View, t)
+		if s := sightFor(sights, i); s != nil {
+			at = i.in(s.known, s.view, t)
 		}
 		out.byID[i.ID] = place{i.Code, at}
 	}

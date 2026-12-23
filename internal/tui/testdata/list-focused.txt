@@ -27,4 +27,4 @@
 │       42 +             return true                                                          ││ │                         │
 │       43 +         }                                                                        ↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- ● 0 unsent comments  tab diff pane  ↑↓ move  ←→ fold  ? all keys  q quit                                                   
+ ● 0 unsent comments  tab diff pane  ⇧tab scope  ↑↓ move  ←→ fold  ? all keys  q quit                                       

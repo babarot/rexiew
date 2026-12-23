@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -34,6 +35,8 @@ type world struct {
 	reads, diffs, running int
 	looks                 int
 	lookFails             error
+	lost                  string // the base that cannot be found
+	watched               Scope  // of the last watcher that was made
 	onHead                func() // called when a read begins
 	onSnapshot            func() // called when one has seen the files and is not done
 	onWritten             func() // called when a read is done but for its last question
@@ -85,6 +88,23 @@ func (w *world) HeadTree(context.Context) (git.Tree, error) {
 	return "0", nil
 }
 
+// The tree of a branch or a commit has its name.
+
+func (w *world) MergeBaseTree(_ context.Context, base string) (git.Tree, error) {
+	if base == w.lost {
+		return "", errors.New("no " + base)
+	}
+	return git.Tree(base), nil
+}
+
+func (w *world) ParentTree(_ context.Context, rev string) (git.Tree, error) {
+	return git.Tree("before " + rev), nil
+}
+
+func (w *world) CommitTree(_ context.Context, rev string) (git.Tree, error) {
+	return git.Tree(rev), nil
+}
+
 func (w *world) HeadCommit(context.Context) (git.Commit, error) {
 	return git.Commit{ID: "1", Subject: w.head}, nil
 }
@@ -106,8 +126,11 @@ func (w *world) Snapshot(ctx context.Context) (git.Tree, error) {
 	return git.Tree(strconv.Itoa(seen)), fail
 }
 
-func (w *world) Diff(_ context.Context, _, to git.Tree) ([]git.File, error) {
+func (w *world) Diff(ctx context.Context, from, to git.Tree) ([]git.File, error) {
 	w.diffs++
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
+	}
 	if to == "0" {
 		return nil, nil
 	}
@@ -122,7 +145,7 @@ func (w *world) Diff(_ context.Context, _, to git.Tree) ([]git.File, error) {
 	for i := range n {
 		text += fmt.Sprintln(i)
 	}
-	return []git.File{{Path: "a", Status: git.Added, New: git.Version{ID: string(to), Content: git.Content{Text: text, Lines: n}}}}, nil
+	return []git.File{{Path: "since " + string(from), Status: git.Added, New: git.Version{ID: string(to), Content: git.Content{Text: text, Lines: n}}}}, nil
 }
 
 // worldWatch looks at a world every second, as the real watcher does.
@@ -169,7 +192,7 @@ func inWorld(t *testing.T, test func(t *testing.T, w *world, r *Reader)) {
 	synctest.Test(t, func(t *testing.T) {
 		w := &world{took: 10 * time.Millisecond, head: "h"}
 		w.write(1)
-		test(t, w, newReader(w, func() watcher { return &worldWatch{w: w} }, quiet))
+		test(t, w, newReader(w, Uncommitted{}, func(s Scope) watcher { w.watched = s; return &worldWatch{w: w} }, quiet))
 	})
 }
 
@@ -505,14 +528,11 @@ func TestOnce(t *testing.T) {
 	inWorld(t, func(t *testing.T, w *world, r *Reader) {
 		once := func() int {
 			t.Helper()
-			files, err := r.Once(t.Context())
-			if err != nil {
-				t.Fatal(err)
+			got := r.Once(t.Context(), Uncommitted{})[0]
+			if got.Err != nil {
+				t.Fatal(got.Err)
 			}
-			if len(files) == 0 {
-				return 0
-			}
-			return files[0].New.Lines
+			return got.Files[0].New.Lines
 		}
 		if n := once(); n != 1 {
 			t.Errorf("before Next it has %d lines", n)
@@ -527,16 +547,40 @@ func TestOnce(t *testing.T) {
 		}
 		nothing(t, r, time.Minute)
 		w.write(20_431)
-		if n := once(); n != 0 {
-			t.Errorf("of too many it has %d lines", n)
+		if got := r.Once(t.Context(), Uncommitted{})[0]; got.Err == nil || got.Files != nil {
+			t.Errorf("of too many it has %+v", got)
 		}
 		w.set(0, errors.New("no luck"))
-		if _, err := r.Once(t.Context()); err == nil {
+		if got := r.Once(t.Context(), Uncommitted{})[0]; got.Err == nil {
 			t.Error("a failure is not told")
 		}
 		w.set(time.Hour, nil)
-		if _, err := r.Once(t.Context()); !errors.Is(err, context.DeadlineExceeded) {
-			t.Errorf("a read that hangs gave %v", err)
+		if got := r.Once(t.Context(), Uncommitted{})[0]; !errors.Is(got.Err, context.DeadlineExceeded) {
+			t.Errorf("a read that hangs gave %v", got.Err)
+		}
+	})
+}
+
+// TestOnceOfSeveral reads the working tree a single time, so that the scopes
+// cannot tell of two different ones.
+func TestOnceOfSeveral(t *testing.T) {
+	inWorld(t, func(t *testing.T, w *world, r *Reader) {
+		w.lost = "gone"
+		w.onSnapshot = func() { w.write(w.lines + 1) }
+		got := r.Once(t.Context(), Branch{"gone"}, Branch{"main"}, Commits{"6", "7"}, Uncommitted{})
+		var is []string
+		for _, g := range got {
+			if g.Err != nil {
+				is = append(is, g.Err.Error())
+				continue
+			}
+			is = append(is, fmt.Sprint(g.Files[0].Path, " ", g.Files[0].New.Lines))
+		}
+		if want := []string{"no gone", "since main 1", "since before 6 7", "since 0 1"}; !slices.Equal(is, want) {
+			t.Errorf("Once = %q, want %q", is, want)
+		}
+		if w.reads != 1 {
+			t.Errorf("the working tree was read %d times", w.reads)
 		}
 	})
 }
@@ -576,19 +620,30 @@ func TestAnyOrder(t *testing.T) {
 		inWorld(t, func(t *testing.T, w *world, r *Reader) {
 			rnd := rand.New(rand.NewPCG(seed, 0))
 			var mu sync.Mutex // for rnd
+			scopes := []Scope{Uncommitted{}, Branch{"main"}, Branch{"old"}, Commits{"2", "1"}}
+			// check tells that u is one scope from its beginning to its end.
+			check := func(u Update) {
+				t.Helper()
+				from := map[Scope]string{scopes[0]: "since 0", scopes[1]: "since main", scopes[2]: "since old", scopes[3]: "since before 2"}[u.Scope]
+				if u.State != nil && len(u.State.Files) > 0 && u.State.Files[0].Path != from {
+					t.Fatalf("seed %d: %q is told of as %+v", seed, u.State.Files[0].Path, u.Scope)
+				}
+			}
 			ms := func(n int) time.Duration { return time.Duration(rnd.IntN(n)) * time.Millisecond }
 			for i := range 40 {
 				time.AfterFunc(ms(60_000), func() {
 					mu.Lock()
 					defer mu.Unlock()
 					lines, took, fail := w.now()
-					switch rnd.IntN(5) {
+					switch rnd.IntN(7) {
 					case 0:
 						r.Refresh()
 					case 1:
 						w.set(took, errors.New("no luck"))
 					case 2:
 						w.set(ms(3000), fail)
+					case 3, 4:
+						r.SetScope(scopes[rnd.IntN(len(scopes))])
 					default:
 						w.set(took, nil)
 						w.write(lines + 1 + i%2)
@@ -606,6 +661,10 @@ func TestAnyOrder(t *testing.T) {
 				if err != nil {
 					continue
 				}
+				check(u)
+				if u.Scope == scopes[3] {
+					continue
+				}
 				if u.Err == nil && added(u) < shown {
 					t.Fatalf("seed %d: %d lines are shown after %d", seed, added(u), shown)
 				}
@@ -613,14 +672,19 @@ func TestAnyOrder(t *testing.T) {
 			}
 			w.set(0, nil)
 			want, _, _ := w.now()
-			for shown != want {
+			scope := scopes[rnd.IntN(3)]
+			// No Refresh: the change of scope alone has to bring them.
+			r.SetScope(scope)
+			var at Scope
+			for shown != want || at != scope {
 				ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 				u, err := r.Next(ctx)
 				cancel()
 				if err != nil {
-					t.Fatalf("seed %d: %d lines are shown, want %d", seed, shown, want)
+					t.Fatalf("seed %d: %d lines of %+v are shown, want %d of %+v", seed, shown, at, want, scope)
 				}
-				shown = added(u)
+				check(u)
+				shown, at = added(u), u.Scope
 			}
 		})
 	}

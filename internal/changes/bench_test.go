@@ -42,7 +42,7 @@ func manyFiles(b *testing.B) string {
 func BenchmarkFirstList(b *testing.B) {
 	dir := manyFiles(b)
 	for b.Loop() {
-		if u := next(b, NewReader(open(b, dir), quiet)); len(u.State.Files) != 3000 {
+		if u := next(b, NewReader(open(b, dir), Uncommitted{}, quiet)); len(u.State.Files) != 3000 {
 			b.Fatalf("%d files, %v", len(u.State.Files), u.Err)
 		}
 	}
@@ -52,7 +52,7 @@ func BenchmarkFirstList(b *testing.B) {
 // wait for the look that finds it.
 func BenchmarkReadAgain(b *testing.B) {
 	dir := manyFiles(b)
-	r := NewReader(open(b, dir), quiet)
+	r := NewReader(open(b, dir), Uncommitted{}, quiet)
 	next(b, r)
 	for i := 0; b.Loop(); i++ {
 		gittest.Write(b, dir, "d0/f0.go", source(100, fmt.Sprintf(" + %d", i+2)))

@@ -1,0 +1,40 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits 8d0e4b7 cart: add Remove                                        rexiew // send → claude · cart-total 
+╭ cart/cart.go  +1 -0 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ ╭ Changes (1) ──────────────────────╮
+│    …   …  ⋯ 31 unmodified lines  @@ -32,3 +32,4 @@                                                                               │ │ ▾ cart/                           │
+│   32  32       }                                                                                                                 │ │   M cart.go              ●1 +1 -0 │
+│   33  33       return sum, nil                                                                                                   │ │                                   │
+│   34  34   }                                                                                                                     │ │                                   │
+│▎      35 + // in one commit                                                                                                      │ │                                   │
+│    ╭─ comment · cart.go:35 ─────────────────────────────────────────────────────────────────────────────────── edit · delete ─╮  │ │                                   │
+│    │ on a commit                                                                                                              │  │ │                                   │
+│    ╰───────────────────────────────────╭ commits on feat/cart-total since main (6) ───────────────────────────────────────────╮  │ │                                   │
+│                                        │   5c1a9e2  cart: test Remove with a SKU that is not in the …  Aki                1h  │  │ │                                   │
+│                                        │ ▎ 8d0e4b7  cart: add Remove  in use · ●1                      Aki                8h  │  │ │                                   │
+│                                        │   b11f0c4  Merge branch 'main' into feat/cart-total  merge    Aki                1d  │  │ │                                   │
+│                                        │   2e8c6a1  cart: count the quantity                           日本語の長い名…    2d  │  │ │                                   │
+│                                        │   0a9d3f5  price: round half up                               Robin              4d  │  │ │                                   │
+│                                        │   77c2e10  cart: say what Total does                          Aki                1w  │  │ │                                   │
+│                                        ╰──────────────────────────────────────────────────────────────────────────────────────╯  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │⋮│                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+│                                                                                                                                  │ │                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
+ enter open  v range  ↑↓ move  esc close                                                                                                                                  

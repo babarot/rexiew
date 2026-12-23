@@ -146,39 +146,109 @@ func numbered(word string, n int) string {
 	return b.String()
 }
 
-// reader is a Reader the test gives the answers for.
+// reader is a Reader the test gives the answers for. One that names no scope is
+// of the scope there is when it is given.
 type reader struct {
 	answers chan changes.Update
 
 	mu    sync.Mutex
 	asked int
+	scope changes.Scope
+	// first gives the first answer of a scope, and again that of a Refresh.
+	// Without them the test gives those too.
+	first func(changes.Scope) changes.Update
+	again func() changes.Update
+	// fresh is what first gave, until Next takes it. A scope that was left
+	// before that is never told of, and one that was come back to is again.
+	fresh *changes.Update
+	wake  chan struct{}
 	now   func(context.Context) ([]git.File, error)
+	// of is what a send reads of a scope, and now is that of the others.
+	of map[changes.Scope]func(context.Context) ([]git.File, error)
+	// any is what it reads of every scope, when it is set.
+	any  func(changes.Scope) []git.File
+	once int // how many scopes were read that way
 }
 
 func (r *reader) Next(ctx context.Context) (changes.Update, error) {
-	select {
-	case u := <-r.answers:
-		return u, nil
-	case <-ctx.Done():
-		return changes.Update{}, context.Cause(ctx)
+	for {
+		r.mu.Lock()
+		u := r.fresh
+		r.fresh = nil
+		r.mu.Unlock()
+		if u != nil {
+			return *u, nil
+		}
+		select {
+		case <-r.wake:
+		case u := <-r.answers:
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if u.Scope == nil {
+				u.Scope = r.at()
+			}
+			return u, nil
+		case <-ctx.Done():
+			return changes.Update{}, context.Cause(ctx)
+		}
 	}
 }
 
-// Once gives what now says, or what was read last.
-func (r *reader) Once(ctx context.Context) ([]git.File, error) {
-	r.mu.Lock()
-	now := r.now
-	r.mu.Unlock()
-	if now == nil {
-		return nil, nil
+func (r *reader) at() changes.Scope {
+	if r.scope == nil {
+		return changes.Uncommitted{}
 	}
-	return now(ctx)
+	return r.scope
+}
+
+// SetScope drops what was not taken yet and begins anew, for the same scope as
+// well, as the real one does.
+func (r *reader) SetScope(s changes.Scope) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.scope, r.fresh = s, nil
+	for len(r.answers) > 0 {
+		<-r.answers
+	}
+	if r.first != nil {
+		u := r.first(s)
+		r.fresh = &u
+		select {
+		case r.wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// Once gives what of or now says, or nothing.
+func (r *reader) Once(ctx context.Context, scopes ...changes.Scope) []changes.Read {
+	out := make([]changes.Read, len(scopes))
+	for i, s := range scopes {
+		r.mu.Lock()
+		now := r.now
+		if of := r.of[s]; of != nil {
+			now = of
+		}
+		if r.any != nil {
+			files := r.any(s)
+			now = func(context.Context) ([]git.File, error) { return files, nil }
+		}
+		r.once++
+		r.mu.Unlock()
+		if now != nil {
+			out[i].Files, out[i].Err = now(ctx)
+		}
+	}
+	return out
 }
 
 func (r *reader) Refresh() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.asked++
+	if r.again != nil && len(r.answers) == 0 { // several before a read are one
+		r.answers <- r.again()
+	}
 }
 
 // preparer takes a while to answer, as long as wait says.
@@ -291,6 +361,7 @@ type world struct {
 	store *store
 	notes *notes
 	tree  *tree
+	refs  *refs
 	rex   *session
 	quit  bool
 	// copied is what went to the clipboard.
@@ -315,9 +386,9 @@ func in(t *testing.T, w, h int, change func(*Options), f func(w *world)) {
 
 func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	dir := t.TempDir()
-	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100)}, store: &store{},
-		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, rex: newSession(claude)}
-	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Comments: x.notes, Worktree: x.tree, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
+	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100), wake: make(chan struct{}, 1)}, store: &store{},
+		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude)}
+	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Worktree: x.tree, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
 		Files: preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration {
 			if x.rnd != nil {
 				x.read.mu.Lock()
@@ -437,17 +508,20 @@ func (w *world) files(files ...changes.File) {
 	w.settle()
 }
 
+// reads gives these files whenever it is asked.
+func reads(files ...changes.File) func(context.Context) ([]git.File, error) {
+	out := make([]git.File, len(files))
+	for i, f := range files {
+		out[i] = f.File
+	}
+	return func(context.Context) ([]git.File, error) { return out, nil }
+}
+
 // now has these files be what a send reads, whatever is on the screen.
 func (w *world) now(files ...changes.File) {
 	w.read.mu.Lock()
 	defer w.read.mu.Unlock()
-	w.read.now = func(context.Context) ([]git.File, error) {
-		out := make([]git.File, len(files))
-		for i, f := range files {
-			out[i] = f.File
-		}
-		return out, nil
-	}
+	w.read.now = reads(files...)
 }
 
 // keys presses keys by the names they have in the config file.

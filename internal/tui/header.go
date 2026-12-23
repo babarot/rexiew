@@ -2,7 +2,9 @@ package tui
 
 import (
 	"image/color"
+	"slices"
 
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
@@ -30,19 +32,66 @@ func (m *model) header() (draw.Line, draw.Places) {
 		m.label(text.Const("3"), ink.Text, true, keymap.TabPR),
 		m.label(text.Const(" PR  "), ink.Faint, false, keymap.TabPR),
 		m.label(text.Const("│"), ink.Faint, false, ""),
-		m.label(text.Const(" uncommitted"), ink.Text, true, ""),
-		m.label(text.Const(" "), nil, false, ""),
-		m.label(text.Const(" branch"), ink.Faint, false, keymap.ScopeNext),
-		m.label(text.Const(" "), nil, false, ""),
-		m.label(text.Const(" last turn"), ink.Faint, false, keymap.ScopeNext),
-		m.label(text.Const(" "), nil, false, ""),
-		m.label(text.Const(" commits"), ink.Faint, false, keymap.CommitPick),
 	}
+	at := 0
+	for i, s := range []comment.Scope{comment.Uncommitted, comment.Branch, comment.LastTurn, comment.Commits} {
+		if i > 0 {
+			labels = append(labels, m.label(text.Const(" "), nil, false, ""))
+		}
+		l := m.label(text.Concat(text.Const(" "), scopeName(s)), ink.Faint, false, "")
+		l.Target = scopePlace{s}
+		if s == m.view.Scope {
+			l.Target, l.Ink, l.Bold = nil, ink.Text, true
+			at = len(labels) + 1
+		}
+		labels = append(labels, l)
+	}
+	names, _ := m.pen.Labels(labels...)
+	labels = slices.Insert(labels, at, m.compared(m.width-names.Width()-1)...)
 	left, places := m.pen.Labels(labels...)
 	right, more := m.sendTarget(m.width - left.Width() - 1)
-	at := m.width - right.Width()
-	return draw.Join(m.pen.Fit(left, at, ink.Ground), right), append(places, more.Move(at, 0)...)
+	if left.Width()+right.Width() > m.width { // what is compared matters more
+		return m.pen.Fit(left, m.width, ink.Ground), places
+	}
+	end := m.width - right.Width()
+	return draw.Join(m.pen.Fit(left, end, ink.Ground), right), append(places, more.Move(end, 0)...)
 }
+
+// compared is what stands after the name of the scope, in at most room columns:
+// what the branch is compared with, or which commits are shown. The subject of
+// a commit takes nothing from who the comments go to.
+func (m *model) compared(room int) []draw.Label {
+	ink := m.theme.Plain
+	switch v := m.view; {
+	case v.Scope == comment.Branch && v.Base != "":
+		vs := text.Const(" vs ")
+		return []draw.Label{m.label(vs, ink.Faint, false, keymap.BasePick),
+			m.label(m.cut(text.Name(v.Base), room-m.pen.Width(vs)), ink.Heading, false, keymap.BasePick)}
+	case v.Scope == comment.Commits:
+		which := m.cut(text.Concat(text.Const(" "), commitRange(v)), room)
+		out := []draw.Label{m.label(which, ink.Heading, false, keymap.CommitPick)}
+		room -= m.pen.Width(which)
+		var more text.Line
+		if k := m.known[v]; k.n > 1 {
+			more = text.Concat(text.Const(" ("), text.Int(k.n), text.Const(")"))
+		} else if s := text.Clean(k.subject).Line(); s != (text.Line{}) {
+			target, _ := m.sendTarget(m.width)
+			more = text.Concat(text.Const(" "), s)
+			if room -= target.Width(); room < leastSubject {
+				return out
+			}
+			more = m.cut(more, room)
+		}
+		if m.pen.Width(more) > room {
+			return out
+		}
+		return append(out, m.label(more, ink.Faint, false, keymap.CommitPick))
+	}
+	return nil
+}
+
+// leastSubject is the narrowest that the subject of a commit is worth showing.
+const leastSubject = 10
 
 // narrowHeader is two rows: where one is, and the file on the screen.
 func (m *model) narrowHeader(p *picture) {
@@ -52,7 +101,14 @@ func (m *model) narrowHeader(p *picture) {
 	tab, tabs := m.pen.Labels(m.label(text.Const("‹ "), ink.Faint, false, keymap.TabPR), name,
 		m.label(text.Const(" ›"), ink.Faint, false, keymap.TabAllFiles))
 	at := max((m.width-tab.Width())/2, 0)
-	scope, scopes := m.pen.Labels(m.label(text.Const(" uncommitted"), ink.Faint, false, keymap.ScopeNext))
+	word := text.Concat(text.Const(" "), scopeName(m.view.Scope))
+	labels := []draw.Label{m.label(word, ink.Faint, false, keymap.ScopeNext)}
+	if which, pick := m.comparedShort(); which != (text.Line{}) {
+		dot := text.Const(" · ")
+		which = m.cut(which, at-1-m.pen.Width(word)-m.pen.Width(dot))
+		labels = append(labels, m.label(text.Concat(dot, which), ink.Heading, false, pick))
+	}
+	scope, scopes := m.pen.Labels(labels...)
 	count, _ := m.pen.Labels(m.label(text.Const("1/3 "), ink.Faint, false, ""))
 	left := draw.Join(m.pen.Fit(scope, at, ink.Ground), tab)
 	p.row(m.ends(left, count), append(scopes, tabs.Move(at, 0)...))
@@ -63,7 +119,7 @@ func (m *model) narrowHeader(p *picture) {
 	}
 	f := m.chosen
 	var noted text.Line
-	if n := m.set.Count(view)[f.Path]; n > 0 {
+	if n := m.set.Count(m.view)[f.Path]; n > 0 {
 		noted = text.Concat(text.Const("●"), text.Int(n), text.Const(" "))
 	}
 	counts, _ := m.pen.Labels(m.label(noted, ink.Comment, true, ""))
@@ -80,6 +136,20 @@ func (m *model) narrowHeader(p *picture) {
 	file := m.label(m.cut(text.Name(f.Path), room), ink.Name, false, keymap.ListHide)
 	line, places := m.pen.Labels(m.label(text.Const(" "), nil, false, ""), prev, file, next)
 	p.row(m.ends(line, counts), places)
+}
+
+// comparedShort is compared for a narrow screen, and what a tap on it does.
+func (m *model) comparedShort() (text.Line, keymap.Action) {
+	switch v := m.view; v.Scope {
+	case comment.Branch:
+		return text.Name(v.Base), keymap.BasePick
+	case comment.Commits:
+		if k := m.known[v]; k.n > 0 {
+			return text.Int(k.n), keymap.CommitPick
+		}
+		return commitRange(v), keymap.CommitPick
+	}
+	return text.Line{}, ""
 }
 
 // ends is a row with one part at its left end and one at its right. The left

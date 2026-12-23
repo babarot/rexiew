@@ -41,7 +41,7 @@ func TestPanic(t *testing.T) {
 		}
 		defer func() { _ = log.Close() }()
 		r := panics{&reader{}}
-		err = Run(t.Context(), Options{Settings: config.Default(), Changes: r, Files: preparer{}, Store: &store{}, Comments: comment.Open(t.TempDir(), "/shop"), Worktree: &tree{},
+		err = Run(t.Context(), Options{Settings: config.Default(), Changes: r, Refs: newRefs(), Files: preparer{}, Store: &store{}, Comments: comment.Open(t.TempDir(), "/shop"), Worktree: &tree{},
 			Log: slog.New(slog.NewTextHandler(log, nil)), Out: os.Stdout, Env: os.Environ()})
 		if err == nil || errors.Is(err, context.Canceled) {
 			t.Fatalf("Run returned %v", err)
@@ -96,7 +96,7 @@ type panicsLater struct {
 func (p panicsLater) Next(context.Context) (changes.Update, error) {
 	if !*p.given {
 		*p.given = true
-		return changes.Update{State: &changes.State{Files: shop()[:1]}, Changed: true}, nil
+		return changes.Update{State: &changes.State{Files: shop()[:1]}, Scope: changes.Uncommitted{}, Changed: true}, nil
 	}
 	for {
 		if _, err := os.Stat(filepath.Join(p.dir, "now")); err == nil {
@@ -111,7 +111,7 @@ func (p panicsLater) Next(context.Context) (changes.Update, error) {
 func TestPanicKeepsDraft(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	if dir := os.Getenv(draftEnv); dir != "" {
-		err := Run(t.Context(), Options{Settings: config.Default(), Changes: panicsLater{&reader{}, dir, new(bool)},
+		err := Run(t.Context(), Options{Settings: config.Default(), Changes: panicsLater{&reader{}, dir, new(bool)}, Refs: newRefs(),
 			Files: changes.NewPreparer(highlight.New(), log), Store: &store{}, Comments: comment.Open(dir, "/shop"), Worktree: &tree{},
 			Log: log, Out: os.Stdout, Env: os.Environ()})
 		if err == nil || !strings.Contains(err.Error(), "a bug in rexiew") {

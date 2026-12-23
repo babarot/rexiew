@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
@@ -23,6 +24,7 @@ type (
 	messagePlace struct{}
 	pickPlace    struct{} // what sends to the agent chosen in the list
 	configPlace  struct{} // the count of mistakes in the config file
+	scopePlace   struct{ scope comment.Scope }
 )
 
 // wheelRows is how far a step of the wheel scrolls.
@@ -88,6 +90,9 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 			return m.ask(askSend)
 		}
 		return m.do(t)
+	case scopePlace:
+		m.unask()
+		return m.toScope(t.scope)
 	case pickPlace:
 		p, ok := m.over.(*agentsPopup)
 		if !ok {

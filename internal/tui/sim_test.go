@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -43,6 +44,7 @@ func TestSimulation(t *testing.T) {
 				for _, p := range simPaths {
 					w.tree.files[p] = simOld
 				}
+				w.read.first, w.read.again = s.first, s.again
 				w.guard = s.nothingLost
 				for range 150 {
 					s.step()
@@ -71,6 +73,7 @@ func TestSendSimulation(t *testing.T) {
 						w.tree.files[p] = simOld
 						s.files[p] = "new\n" + simOld
 					}
+					w.read.first, w.read.again = s.first, s.again
 					w.guard = s.nothingLost
 					s.change()
 					w.settle()
@@ -93,9 +96,9 @@ type simulation struct {
 	deleted map[string]bool // the comments that the other rexiew deleted
 	*world
 	rnd   *rand.Rand
-	files map[string]string // what is changed now, by path
+	files map[string]string // what is not committed now, by path
 	log   []string          // the steps, for when it fails
-	state *changes.State    // the last one read
+	state *changes.State    // the last one read, of the scope there is
 	err   error
 	down  bool         // the button of the mouse
 	other *comment.Set // of another rexiew
@@ -141,10 +144,13 @@ func (s *simulation) step() {
 		s.take(keyPress("c"))
 		s.take(tea.KeyPressMsg{Code: tea.KeyExtended, Text: what})
 		msg = keyPress("enter")
+	case n < 23:
+		what = "there and back"
+		defer s.thereAndBack()
 	case n < 40:
 		keys := simKeys()
 		if s.sending {
-			keys = []string{"c", "enter", "s", "s", "s", "s", "s", "S", "1", "2", "j", "k", "f", "n", "C", "y", "esc", "esc"}
+			keys = []string{"shift+tab", "G", "c", "enter", "s", "s", "s", "s", "s", "S", "1", "2", "j", "k", "f", "n", "C", "y", "esc", "esc"}
 		}
 		k := keys[s.rnd.IntN(len(keys))]
 		what, msg = "key "+k, keyPress(k)
@@ -208,24 +214,118 @@ func (s *simulation) step() {
 	}
 }
 
+// thereAndBack leaves the scope and comes back to it at once, which the reader
+// may get to know of when it is over. The changes have to be shown again, though
+// they are what they were.
+func (s *simulation) thereAndBack() {
+	s.t.Helper()
+	was, left := s.m.view, false
+	for range 3 {
+		s.take(keyPress("shift+tab"))
+		left = left || s.m.view != was
+		if left && s.m.view == was {
+			break
+		}
+	}
+	if !left {
+		return // the key went somewhere else
+	}
+	s.pass(5 * time.Second)
+	if s.m.loading() {
+		s.t.Fatal("the changes are not shown after leaving their scope and coming back")
+	}
+}
+
+// compared is what a scope compares: the base has other text in one folder, and
+// the commits have versions of their own that never change.
+func (s *simulation) compared(scope changes.Scope) *changes.State {
+	return simCompared(s.files, scope)
+}
+
+func simCompared(files map[string]string, scope changes.Scope) *changes.State {
+	state := &changes.State{}
+	add := func(p, old, now string) {
+		if old == now {
+			return
+		}
+		f := changed(p, old, now)
+		if h := len(p) + len(now); h%6 == 0 {
+			f.Skip = git.Binary
+		}
+		state.Files = append(state.Files, f)
+	}
+	for _, p := range simPaths {
+		now, ok := files[p]
+		if !ok {
+			now = simOld
+		}
+		switch c := scope.(type) {
+		case changes.Uncommitted:
+			add(p, simOld, now)
+		case changes.Branch:
+			old := simOld
+			if strings.HasPrefix(p, "b/") {
+				old = c.Base + "\n" + simOld
+			}
+			add(p, old, now)
+		case changes.Commits:
+			if len(p)%2 == 0 {
+				add(p, simOld, c.From+"\n"+c.To+"\n"+simOld)
+			}
+		}
+	}
+	slices.SortFunc(state.Files, func(a, b changes.File) int { return strings.Compare(a.Path, b.Path) })
+	return state
+}
+
+// first is what the reader tells first of a scope that was gone to.
+func (s *simulation) first(scope changes.Scope) changes.Update {
+	s.log = append(s.log, fmt.Sprintf("the scope is %#v", scope))
+	s.state, s.err = s.compared(scope), nil
+	if s.rnd.IntN(6) == 0 {
+		s.state, s.err = nil, errors.New("git merge-base: no luck")
+	}
+	return changes.Update{Scope: scope, State: s.state, Err: s.err, Changed: s.state != nil}
+}
+
+// again is what the reader tells when it is asked to read once more.
+func (s *simulation) again() changes.Update {
+	return changes.Update{Scope: s.read.at(), State: s.state, Err: s.err, Asked: true}
+}
+
+// told has a send read what there is now.
+func (s *simulation) told() {
+	files := maps.Clone(s.files) // a send reads them while they change
+	s.read.mu.Lock()
+	defer s.read.mu.Unlock()
+	s.read.any = func(scope changes.Scope) []git.File {
+		var out []git.File
+		for _, f := range simCompared(files, scope).Files {
+			out = append(out, f.File)
+		}
+		return out
+	}
+}
+
 // change writes to a file, takes one out, or has the read fail, and has the
 // reader tell of it.
 func (s *simulation) change() string {
+	defer s.told()
 	switch s.rnd.IntN(8) {
 	case 0:
 		s.err = errors.New("git diff: no luck")
-		s.read.answers <- changes.Update{State: s.state, Err: s.err}
+		s.read.answers <- changes.Update{Scope: s.read.at(), State: s.state, Err: s.err}
 		return "the read fails"
 	case 1:
 		s.state, s.err = &changes.State{TooMany: 30_000}, nil
-		s.read.answers <- changes.Update{State: s.state, Changed: true}
+		s.read.answers <- changes.Update{Scope: s.read.at(), State: s.state, Changed: true}
 		return "too many files"
 	case 2:
 		clear(s.files)
 	case 3:
 		if s.state != nil {
 			s.err = nil
-			s.read.answers <- changes.Update{State: s.state, Asked: true}
+			s.read.answers <- changes.Update{Scope: s.read.at(), State: s.state, Asked: true}
 			return "nothing new"
 		}
 	default:
@@ -238,17 +338,9 @@ func (s *simulation) change() string {
 			}
 		}
 	}
-	state := &changes.State{}
-	for p, now := range s.files {
-		f := changed(p, simOld, now)
-		if s.rnd.IntN(6) == 0 {
-			f.Skip = git.Binary
-		}
-		state.Files = append(state.Files, f)
-	}
-	slices.SortFunc(state.Files, func(a, b changes.File) int { return strings.Compare(a.Path, b.Path) })
+	state := s.compared(s.read.at())
 	s.state, s.err = state, nil
-	s.read.answers <- changes.Update{State: state, Changed: true}
+	s.read.answers <- changes.Update{Scope: s.read.at(), State: state, Changed: true}
 	return fmt.Sprintf("%d files", len(state.Files))
 }
 
@@ -257,17 +349,19 @@ func (s *simulation) session() string {
 	r := s.rex
 	switch s.rnd.IntN(6) {
 	case 0:
+		s.refs.set(func() { s.refs.wait = time.Duration(s.rnd.IntN(3000)) * time.Millisecond })
 		r.set(func() {
 			r.slow, r.pasting = time.Duration(s.rnd.IntN(3000))*time.Millisecond, time.Duration(s.rnd.IntN(3000))*time.Millisecond
 		})
-		return "rex is slow"
+		return "rex and git are slow"
 	case 1:
 		err := []error{ErrAgentGone, ErrAtPrompt, &PartlyError{1, 2, ErrAtPrompt}, errors.New("no luck")}[s.rnd.IntN(4)]
 		r.set(func() { r.fails = err })
 		return "pastes fail: " + err.Error()
 	case 2:
+		s.refs.set(func() { s.refs.wait = 0 })
 		r.set(func() { r.slow, r.pasting, r.fails = 0, 0, nil })
-		return "rex works"
+		return "rex and git work"
 	}
 	if s.rnd.IntN(2) == 0 {
 		r.tell(nil, claude)
@@ -355,6 +449,13 @@ func (s *simulation) quiet() {
 	if m.pending != nil || m.running || m.unplaced && m.state != nil {
 		s.t.Errorf("the changes still wait: pending %v, running %v, unplaced %v", m.pending != nil, m.running, m.unplaced)
 	}
+	if m.looking.due || m.looking.on {
+		s.t.Errorf("comments of other scopes still wait: due %v, on %v", m.looking.due, m.looking.on)
+	}
+	s.keys("esc", "esc", "esc", "C") // which looks once more
+	s.pass(time.Second)
+	m.over = nil
+	s.placed()
 	s.sameInFile()
 	if m.state == nil || len(m.state.Files) == 0 {
 		if m.shown.Path != "" {
@@ -372,6 +473,31 @@ func (s *simulation) quiet() {
 	s.send(tea.WindowSizeMsg{Width: 200, Height: 60})
 	m.over = nil
 	s.want(content(m.shown, &changes.Text{}, nil).Name.String())
+}
+
+// placed fails unless every comment is where a look at all scopes finds it,
+// whichever of them is on the screen.
+func (s *simulation) placed() {
+	s.t.Helper()
+	if s.state == nil || s.state.TooMany > 0 {
+		return // nothing on the screen tells of the files
+	}
+	items := s.m.set.List(nil)
+	var nows []comment.Now
+	for _, v := range viewsOf(comment.Untold(items)) {
+		nows = append(nows, now(v, commentedAll(s.compared(scopeOf(v)).Files), items, s.tree))
+	}
+	want := s.m.set.Copy()
+	p, err := comment.Follow(context.Background(), items, nows...)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	want.Move(p)
+	for _, i := range items {
+		if w, _ := want.Get(i.ID); w.Place.Stale != i.Place.Stale || !i.Place.Stale && w.Place.New != i.Place.New {
+			s.t.Errorf("%q of %+v is at %+v, and its scope has it at %+v", i.Text, i.Code.View, i.Place, w.Place)
+		}
+	}
 }
 
 // saves has the file of the comments fail or be slow, or another rexiew write to
@@ -416,7 +542,7 @@ func (s *simulation) saves() string {
 		f := changed(simPaths[s.rnd.IntN(len(simPaths))], simOld, simOld+"more\n")
 		rows := textOf(f).Rows
 		row := s.rnd.IntN(len(rows))
-		s.other.Save(s.other.Page(view, commented(f), rows).Start(row, row, nil), what)
+		s.other.Save(s.other.Page(uncommitted, commented(f), rows).Start(row, row, nil), what)
 	}
 	c, _ := s.other.Unsaved()
 	r, err = s.notes.other.Save(ctx, c)

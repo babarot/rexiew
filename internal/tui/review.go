@@ -36,7 +36,10 @@ type review struct {
 	// places are where one was in each file.
 	places map[string]diffpane.Place
 
-	spin int // steps of the spinner, 0 while it is not shown yet
+	spin  int // steps of the spinner, 0 while it is not shown yet
+	spins int // the number of the last wait it is for
+	// listening tells that the reader is asked for the next Update.
+	listening bool
 }
 
 type (
@@ -50,7 +53,7 @@ type (
 		colors  *changes.Colors
 	}
 	slowMsg struct{ request int }
-	spinMsg struct{}
+	spinMsg struct{ wait int }
 )
 
 const (
@@ -73,6 +76,7 @@ func (m *model) waiting() bool {
 // nextUpdate waits for what the reader tells next. It is called once at the start,
 // and again when the last answer was taken in.
 func (m *model) nextUpdate() tea.Cmd {
+	m.listening = true
 	return m.jobs.run(func() tea.Msg {
 		u, err := m.reader.Next(m.jobs.ctx)
 		if err != nil { // the program has ended
@@ -80,6 +84,17 @@ func (m *model) nextUpdate() tea.Cmd {
 		}
 		return updateMsg{u}
 	})
+}
+
+// onRead takes what the reader told. What is of another scope than the one asked
+// for was on its way when that changed, and is for nobody.
+func (m *model) onRead(u changes.Update) tea.Cmd {
+	m.listening = false
+	if u.Scope != scopeOf(m.view) {
+		return m.nextUpdate()
+	}
+	m.pending = &u
+	return nil
 }
 
 func (m *model) onUpdate(u changes.Update) tea.Cmd {
@@ -92,9 +107,13 @@ func (m *model) onUpdate(u changes.Update) tea.Cmd {
 	case u.Err == nil && u.Asked && !u.Changed:
 		cmds = append(cmds, m.say(text.Const("read the changes again: nothing new")))
 	}
+	if u.State == nil && m.heading {
+		m.heading, m.target = false, target{}
+	}
+	m.looking.due = m.looking.due || u.Changed || u.Asked
 	if u.State != nil && u.State != m.state {
 		m.state = u.State
-		cmds = append(cmds, m.setFiles(u.State))
+		cmds = append(cmds, m.setFiles(u.State), m.landed())
 	}
 	m.showNote()
 	return tea.Batch(cmds...)
@@ -243,18 +262,24 @@ func (m *model) show(f changes.File, t *changes.Text, c *changes.Colors) tea.Cmd
 	}))
 }
 
-// waitForSpinner starts the spinner when the first read takes long.
-func waitForSpinner() tea.Cmd {
-	return tea.Tick(patience, func(time.Time) tea.Msg { return spinMsg{} })
+// waitForSpinner starts the spinner when the first read of a scope takes long.
+func (m *model) waitForSpinner() tea.Cmd {
+	m.spins++
+	return m.nextSpin(patience)
 }
 
-func (m *model) onSpin() tea.Cmd {
-	if !m.loading() {
+func (m *model) nextSpin(after time.Duration) tea.Cmd {
+	n := m.spins
+	return tea.Tick(after, func(time.Time) tea.Msg { return spinMsg{n} })
+}
+
+func (m *model) onSpin(msg spinMsg) tea.Cmd {
+	if !m.loading() || msg.wait != m.spins {
 		return nil
 	}
 	m.spin++
 	m.showNote()
-	return tea.Tick(spinnerGap, func(time.Time) tea.Msg { return spinMsg{} })
+	return m.nextSpin(spinnerGap)
 }
 
 // showNote says in place of a file why there is none.

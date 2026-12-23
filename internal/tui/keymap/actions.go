@@ -105,6 +105,13 @@ const (
 	// InComments is the list of the comments. It is a popup that also reads
 	// the keys that change and delete a comment in the diff.
 	InComments
+	// InCommits is the list of commits, a popup that also reads the key that
+	// selects lines in the diff.
+	InCommits
+	// InFilter is a line to write in above a list. What is not read in InText
+	// is not here either, but for the arrows and the page keys, which move in
+	// the list whatever the config file says: letters are text there.
+	InFilter
 )
 
 // Def is an action the config file can bind.
@@ -145,7 +152,7 @@ func Defs() []Def {
 		{TabChanges, Keys, false, []string{"1"}, "Changes tab"},
 		{TabAllFiles, Keys, false, []string{"2"}, "Files tab"},
 		{TabPR, Keys, false, []string{"3"}, "PR tab"},
-		{ScopeNext, Keys, false, []string{"shift+tab"}, "next scope: uncommitted, branch, last turn"},
+		{ScopeNext, Keys, false, []string{"shift+tab"}, "next scope: uncommitted, branch, commits"},
 		{PageUp, Keys, false, []string{"pgup"}, "a page up"},
 		{PageDown, Keys, false, []string{"pgdown"}, "a page down"},
 		{HalfUp, Keys, false, []string{"ctrl+u"}, "half a page up"},
@@ -199,6 +206,12 @@ func Fixed() []FixedKey {
 		{"z", FoldSection, true, "folds a section of the list of keys"},
 		{"space", ScrollPage, true, "scrolls the list of keys"},
 	}
+}
+
+// filterMoves are the keys that move in a list below a line to write in.
+var filterMoves = []FixedKey{
+	{Key: "down", Action: Down}, {Key: "up", Action: Up},
+	{Key: "pgdown", Action: PageDown}, {Key: "pgup", Action: PageUp},
 }
 
 // keyListMoves are the actions of [keys] that the list of keys reads.

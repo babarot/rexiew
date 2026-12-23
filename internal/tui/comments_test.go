@@ -586,7 +586,7 @@ func TestRereadWaits(t *testing.T) {
 		w.wait = 300 * time.Millisecond
 		files[1] = changed("cart/cart.go", oldCart, "// new\n"+newCart)
 		w.files(files...)
-		w.keys("G") // not in this version yet
+		w.keys("/") // not in this version yet
 		w.toLine("SKU ==")
 		w.keys("c")
 		w.types("why")
@@ -650,7 +650,7 @@ func TestSaveFailsAndWorksAgain(t *testing.T) {
 func (w *world) other(f changes.File, row int, s string) {
 	w.t.Helper()
 	set, rows := comment.NewSet(time.Now), textOf(f).Rows
-	set.Save(set.Page(view, commented(f), rows).Start(row, row, nil), s)
+	set.Save(set.Page(uncommitted, commented(f), rows).Start(row, row, nil), s)
 	c, _ := set.Unsaved()
 	if _, err := w.notes.other.Save(context.Background(), c); err != nil {
 		w.t.Fatal(err)

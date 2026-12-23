@@ -33,12 +33,12 @@ func Default() Map {
 // Lookup tells which action the press of key is in a place. The fixed keys
 // come first, then the table of the place, then [keys].
 func (m Map) Lookup(key string, in Place) (Action, bool) {
-	for _, f := range Fixed() {
-		if f.Key == key && (!f.InKeyList || in == InKeyList) && (in != InText || f.inText()) {
+	for _, f := range fixedIn(in) {
+		if f.Key == key {
 			return f.Action, true
 		}
 	}
-	if in == InText {
+	if in.writes() {
 		return "", false
 	}
 	var anywhere Action
@@ -56,6 +56,20 @@ func (m Map) Lookup(key string, in Place) (Action, bool) {
 	return anywhere, anywhere != ""
 }
 
+// writes reports whether a letter is text there.
+func (p Place) writes() bool { return p == InText || p == InFilter }
+
+// fixedIn are the keys the config file does not change in a place.
+func fixedIn(in Place) []FixedKey {
+	out := slices.DeleteFunc(Fixed(), func(f FixedKey) bool {
+		return f.InKeyList && in != InKeyList || in.writes() && !f.inText()
+	})
+	if in == InFilter {
+		out = append(out, filterMoves...)
+	}
+	return out
+}
+
 // own reports whether d is of the place itself rather than of anywhere.
 func (d Def) own(in Place) bool {
 	switch in {
@@ -67,6 +81,8 @@ func (d Def) own(in Place) bool {
 		return d.InKeyList
 	case InComments:
 		return d.Action == Edit || d.Action == Delete
+	case InCommits:
+		return d.Action == Select
 	}
 	return false
 }
@@ -89,10 +105,13 @@ func (m Map) Bound(a Action) []string { return slices.Clone(m.keys[a]) }
 // of keys: those of Bound that nothing takes first there, or the fixed key.
 func (m Map) Live(a Action, in Place) []string {
 	var out []string
-	for _, f := range Fixed() {
+	for _, f := range fixedIn(in) {
 		if f.Action == a && m.Is(f.Key, a, in) {
 			out = append(out, f.Key)
 		}
+	}
+	if in.writes() {
+		return out
 	}
 	for _, k := range m.keys[a] {
 		if m.Is(k, a, in) {

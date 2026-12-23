@@ -61,7 +61,7 @@ func reviewOf(t testing.TB, s *comment.Set, prefix, worktree string, v comment.V
 		t.Fatal(err)
 	}
 	s.Move(p)
-	got, err := Review{Prefix: prefix, Worktree: worktree, Items: s.List(nil), Now: now}.Text(t.Context())
+	got, err := Review{Prefix: prefix, Worktree: worktree, Items: s.List(nil), Now: []comment.Now{now}}.Text(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

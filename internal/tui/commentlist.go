@@ -55,6 +55,7 @@ func (m *model) openComments() tea.Cmd {
 	if m.set.Len() == 0 && m.out.history.Len() == 0 {
 		return m.say(text.Const("no comments yet"))
 	}
+	m.looking.due = true // what they are compared with may have moved
 	p := &commentsPopup{m: m, items: m.set.List(m.list.Paths()), sends: m.out.history.Len()}
 	m.over = p
 	if m.current() {
@@ -396,11 +397,14 @@ func (p *commentsPopup) row(i int) draw.Line {
 	runs[0].Ground = p.m.theme.Plain.Ground
 	add(mark, draw.Style{Ink: on.Frame, Bold: true})
 	add(text.Concat(text.Const(" "), lines, text.Const(" ").Repeat(max(column-p.m.pen.Width(lines), 0))), draw.Style{Ink: on.Faint})
-	if it.Place.Gone || !p.m.has(it.Place.Path) {
-		add(text.Const(" not among the changes ·"), draw.Style{Ink: on.Faint, Italic: true})
+	if n := p.m.elsewhere(it); n != (text.Line{}) {
+		add(text.Concat(text.Const(" "), n, text.Const(" ·")), draw.Style{Ink: on.Faint, Italic: true})
 	}
 	if it.Place.Stale {
 		add(text.Const(" stale"), draw.Style{Ink: on.Modified, Bold: true})
+	}
+	if p.m.looking.unseen[it.ID] {
+		add(text.Const(" not looked at ·"), draw.Style{Ink: on.Modified, Italic: true})
 	}
 	if p.asked == it.ID {
 		k := p.m.settings.Keys.Hint(keymap.Delete, p.keys())
@@ -410,8 +414,21 @@ func (p *commentsPopup) row(i int) draw.Line {
 	return draw.Join(p.m.pen.Fit(p.m.pen.Line(runs...), max(p.width-1, 0), on.Ground), draw.Blank(min(1, p.width), p.m.theme.Plain.Ground))
 }
 
+// elsewhere is where a comment is to be seen when it is not in what is on the
+// screen, and empty when it is there.
+func (m *model) elsewhere(i comment.Item) text.Line {
+	if i.ShownIn(m.view) && m.has(i.Place.Path) {
+		return text.Line{}
+	}
+	if i.Place.Gone || i.Code.View == m.view {
+		return text.Const("not among the changes")
+	}
+	return text.Concat(text.Const("in "), viewName(i.Code.View))
+}
+
 // goTo puts the cursor on a comment, in whichever file it is, and opens it to
-// be changed when edit is set.
+// be changed when edit is set. For one that is not in what is on the screen, the
+// view it was written in is read first.
 func (m *model) goTo(id string, edit bool) tea.Cmd {
 	i, ok := m.set.Get(id)
 	if !ok {
@@ -420,9 +437,17 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 	if m.lost[id] && m.state != nil { // without any changes there is no place to wait for
 		return m.placing()
 	}
-	if i.Place.Gone || !m.has(i.Place.Path) || !m.list.ShowFile(i.Place.Path) {
-		return m.say(text.Concat(text.Name(i.Place.Path), text.Const(" is not among the changes: its lines cannot be shown")))
+	if m.elsewhere(i) != (text.Line{}) {
+		v := i.Code.View
+		if i.Place.Gone || v == m.view || scopeOf(v) == nil {
+			return m.notHere(i)
+		}
+		m.over, m.inList = nil, false
+		cmd := m.lookFor(v)
+		m.target, m.heading = target{id, i.Place.Path, edit}, true
+		return cmd
 	}
+	m.list.ShowFile(i.Place.Path)
 	m.over, m.inList = nil, false
 	m.target = target{id, i.Place.Path, edit}
 	if cmd := m.follow(); cmd != nil {
@@ -431,10 +456,32 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 	return m.arrive()
 }
 
+func (m *model) notHere(i comment.Item) tea.Cmd {
+	return m.say(text.Concat(text.Name(i.Place.Path), text.Const(" is not among the changes: its lines cannot be shown")))
+}
+
+// landed goes on to the comment that another scope was opened for, now that its
+// changes are here. Where the comment is can be known better by now.
+func (m *model) landed() tea.Cmd {
+	if !m.heading {
+		return nil
+	}
+	t := m.target
+	m.heading, m.target = false, target{}
+	i, ok := m.set.Get(t.id)
+	switch {
+	case !ok || m.over != nil: // something else was opened meanwhile
+		return nil
+	case m.elsewhere(i) != (text.Line{}):
+		return m.notHere(i)
+	}
+	return tea.Batch(m.goTo(t.id, t.edit), m.say(text.Concat(text.Const("went to "), viewName(m.view))))
+}
+
 // arrive goes to the comment that was asked for, once its file is there.
 func (m *model) arrive() tea.Cmd {
 	t := m.target
-	if t.id == "" || !m.current() {
+	if t.id == "" || m.heading || !m.current() {
 		return nil
 	}
 	m.target = target{}

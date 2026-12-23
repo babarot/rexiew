@@ -29,9 +29,26 @@ import (
 type Reader interface {
 	Next(ctx context.Context) (changes.Update, error)
 	Refresh()
-	// Once reads the changes as they are now, for a send. It can run beside
+	// SetScope changes what Next tells of. Updates tell their scope, as one of
+	// the scope before can be on its way.
+	SetScope(s changes.Scope)
+	// Once reads each of scopes as it is now, for a send. It can run beside
 	// Next and takes nothing from it.
-	Once(ctx context.Context) ([]git.File, error)
+	Once(ctx context.Context, scopes ...changes.Scope) []changes.Read
+}
+
+// Refs tells of the branches and the commits there are to compare. Every method
+// can block.
+type Refs interface {
+	Branches(ctx context.Context) ([]git.Branch, error)
+	// CurrentBranch is empty when no branch is checked out.
+	CurrentBranch(ctx context.Context) (string, error)
+	DefaultBase(ctx context.Context) (string, error)
+	// SavedBase is what SaveBase kept for this worktree, or empty.
+	SavedBase(ctx context.Context) (string, error)
+	SaveBase(ctx context.Context, name string) error
+	History(ctx context.Context, base string) (git.History, error)
+	FindCommit(ctx context.Context, rev string) (git.Commit, error)
 }
 
 // Preparer makes a file ready to draw. Ready does not block, and gives nil
@@ -75,8 +92,10 @@ type Options struct {
 	Kept  state.State
 	Store Store
 
+	// Changes starts with what is not committed.
 	Changes Reader
 	Files   Preparer
+	Refs    Refs
 
 	Comments Comments
 	Worktree Worktree

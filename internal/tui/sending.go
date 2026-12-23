@@ -10,7 +10,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/send"
@@ -63,6 +62,9 @@ type sent struct {
 	to   send.Agent
 	done send.Done
 	err  error
+	// asWritten is how many comments went out as they were written, as what
+	// their scopes compare could not be read.
+	asWritten int
 }
 
 type (
@@ -211,33 +213,24 @@ func promptWords(a send.Agent) text.Line {
 // before is taken in.
 func (m *model) deliver(to send.Agent) tea.Cmd {
 	m.out.running, m.out.to = true, to
+	unread := 0
 	j := send.Job{
 		Store: m.store, Comments: m.set.Copy(), To: to, Clock: time.Now,
 		Prefix: m.settings.Agent.ReviewPrefix, Worktree: m.out.root,
-		Now: m.readNow,
+		Now: func(ctx context.Context, items []comment.Item) ([]comment.Now, error) {
+			nows, err := m.readNow(ctx, items)
+			unread = len(comment.Untold(items, nows...))
+			return nows, err
+		},
 		Paste: func(ctx context.Context, t text.Prose) error {
 			return m.paste(ctx, to, t)
 		},
 	}
 	return tea.Batch(m.tellWhenSlow(), m.jobs.run(func() tea.Msg {
 		done, err := send.Run(m.jobs.ctx, j)
-		m.out.over <- sent{to, done, err}
+		m.out.over <- sent{to, done, err, unread}
 		return sentMsg{}
 	}))
-}
-
-// readNow reads the changes as they are at this moment. Those on the screen
-// can be older.
-func (m *model) readNow(ctx context.Context, items []comment.Item) (comment.Now, error) {
-	read, err := m.reader.Once(ctx)
-	if err != nil {
-		return comment.Now{}, err
-	}
-	files := make([]comment.File, len(read))
-	for i, f := range read {
-		files[i] = commented(changes.File{File: f})
-	}
-	return now(files, items, m.tree), nil
 }
 
 // paste gives the text to an agent. The end of the program does not begin one,
@@ -278,7 +271,7 @@ func (m *model) onSent() tea.Cmd {
 		return tea.Batch(append(cmds, m.say(m.notSent(s.to, s.err)))...)
 	}
 	m.log.Info("sent", "comments", len(s.done.Comments))
-	words := text.Concat(text.Const("sent "), m.count(len(s.done.Comments)), text.Const(" to "), s.to.Name())
+	words := text.Concat(text.Const("sent "), m.count(len(s.done.Comments)), text.Const(" to "), s.to.Name(), asWritten(s.asWritten))
 	if s.done.Left != nil {
 		m.log.Warn("the comments that were sent are still in the file", logging.KeyError, s.done.Left)
 		m.told = s.done.Left.Error() // the next save tells no more than this

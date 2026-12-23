@@ -161,6 +161,13 @@ func (p *Pane) SetFiles(files []File) {
 	p.count = len(files)
 }
 
+// SetUnknown empties the list until its files are given: they are being read. It
+// keeps where it was, as SetFiles tells.
+func (p *Pane) SetUnknown() {
+	p.replace(nil)
+	p.count = -1
+}
+
 // SetTooMany empties the list because n files changed, more than are shown.
 func (p *Pane) SetTooMany(n int) {
 	p.replace(nil)

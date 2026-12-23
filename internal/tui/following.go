@@ -67,7 +67,7 @@ func (m *model) bringIn() tea.Cmd {
 	}
 
 	m.running = true
-	items, revision := m.set.List(nil), m.revision
+	items, revision, view := m.set.List(nil), m.revision, m.view
 	return m.call(func(ctx context.Context) tea.Msg {
 		out := followedMsg{state: s, revision: revision, file: f, text: t}
 		var err error
@@ -76,7 +76,7 @@ func (m *model) bringIn() tea.Cmd {
 				return nil // the program has ended
 			}
 		}
-		if out.places, err = comment.Follow(ctx, items, now(commentedAll(s.Files), items, m.tree)); err != nil {
+		if out.places, err = comment.Follow(ctx, items, now(view, commentedAll(s.Files), items, m.tree)); err != nil {
 			return nil
 		}
 		return out
@@ -92,9 +92,9 @@ func commentedAll(files []changes.File) []comment.File {
 	return out
 }
 
-// now is the files that comments are followed to: those that changed, and
-// those of the working tree with a comment.
-func now(changed []comment.File, items []comment.Item, tree Worktree) comment.Now {
+// now is the files that comments are followed to in a view: those that changed,
+// and those of the working tree with a comment.
+func now(view comment.View, changed []comment.File, items []comment.Item, tree Worktree) comment.Now {
 	n := comment.Now{View: view, Files: changed}
 	for _, p := range n.Missing(items) {
 		c, skip, err := tree.ReadFile(p)

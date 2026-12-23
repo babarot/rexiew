@@ -20,7 +20,7 @@ type Review struct {
 	// Items are the comments in the order to tell them.
 	Items []comment.Item
 	// Now is what Items were followed to.
-	Now comment.Now
+	Now []comment.Now
 }
 
 // LogValue leaves the text out.
@@ -45,7 +45,7 @@ func (r Review) LogValue() slog.Value { return slog.IntValue(len(r.Items)) }
 // for Run to refuse what is too long to paste. It computes, and its error is
 // the cause of the end of ctx.
 func (r Review) Text(ctx context.Context) (text.Prose, error) {
-	code, err := comment.CodeNow(ctx, r.Items, r.Now)
+	code, err := comment.CodeNow(ctx, r.Items, r.Now...)
 	if err != nil {
 		return text.Prose{}, err
 	}

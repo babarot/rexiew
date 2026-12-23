@@ -354,7 +354,7 @@ func TestHeldSend(t *testing.T) {
 	in(t, 170, 40, nil, func(w *world) {
 		w.elsewhere(func(s *comment.Set) {
 			rows := textOf(shop()[1]).Rows
-			s.Save(s.Page(view, commented(shop()[1]), rows).Start(3, 3, nil), "from before")
+			s.Save(s.Page(uncommitted, commented(shop()[1]), rows).Start(3, 3, nil), "from before")
 		})
 		w.pass(3 * time.Second)
 		w.wantTexts("from before")

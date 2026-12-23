@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"slices"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/config"
@@ -46,11 +48,14 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	if m.writing() {
 		return m.onTyped(k)
 	}
+	if w, ok := m.over.(writer); ok && len(m.held) == 0 {
+		return m.typeInto(w, k)
+	}
 	m.presses++
 	var cmds []tea.Cmd
 	for _, name := range keyNames(k) {
 		if len(m.held) > 0 || m.waiting() {
-			if a, ok := m.lookup(name); (!ok || !worksWhileWaiting(a)) && !m.goesOut(a) {
+			if a, ok := m.lookup(name); (!ok || !worksWhileWaiting(a)) && !m.goesOut(a) && !m.goesOn(a) && !m.readsAgain(a) {
 				m.held = append(m.held, heldKey{name, m.presses})
 				continue
 			}
@@ -79,6 +84,34 @@ func worksWhileWaiting(a keymap.Action) bool {
 func (m *model) goesOut(a keymap.Action) bool {
 	_, picking := m.over.(*agentsPopup)
 	return len(m.held) == 0 && (picking || sends(a))
+}
+
+// goesOn reports whether a key is to look at something else, which is no reason
+// to wait for what is being read. As those that send it waits with the keys
+// that are held.
+func (m *model) goesOn(a keymap.Action) bool {
+	switch m.over.(type) {
+	case *commitsPopup, *basesPopup:
+		return len(m.held) == 0
+	case nil:
+		return len(m.held) == 0 && m.loading() && (a == keymap.ScopeNext || a == keymap.BasePick || a == keymap.CommitPick)
+	}
+	return false
+}
+
+// readsAgain reports whether a key asks for one more read, which does not wait
+// for the one it may be a way out of. That one goes on, and the other comes after
+// it, so a slow read is not begun over and over. Only behind a key that can open
+// something to write in it waits, since it can be a letter of what is typed.
+func (m *model) readsAgain(a keymap.Action) bool {
+	return a == keymap.Refresh && !slices.ContainsFunc(m.held, func(k heldKey) bool {
+		opens, _ := m.lookup(k.name)
+		switch opens {
+		case keymap.Comment, keymap.Edit, keymap.Enter, keymap.BasePick, keymap.Comments:
+			return true
+		}
+		return false
+	})
 }
 
 func sends(a keymap.Action) bool {
@@ -119,6 +152,13 @@ func (m *model) pressKey(k heldKey) tea.Cmd {
 	if m.writing() {
 		m.hush()
 		return m.typeName(k.name)
+	}
+	if w, ok := m.over.(writer); ok {
+		m.hush()
+		if s, ok := typed(k.name); ok {
+			return w.insert(s)
+		}
+		return m.controlOf(w, k.name)
 	}
 	if m.asking == askSend { // that is for the mouse
 		m.asking = noQuestion
@@ -195,6 +235,12 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.follow()
 	case keymap.Refresh:
 		m.reader.Refresh()
+	case keymap.ScopeNext:
+		return m.nextScope()
+	case keymap.BasePick:
+		return m.openBases()
+	case keymap.CommitPick:
+		return m.openCommits()
 	case keymap.Wrap:
 		m.settings.Diff.Wrap = !m.settings.Diff.Wrap
 		m.diff.SetSettings(m.settings.Diff)
@@ -385,7 +431,8 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.FoldSection, keymap.ScrollPage,
 		keymap.Comment, keymap.Edit, keymap.Delete, keymap.NextComment, keymap.PrevComment,
 		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine,
-		keymap.Send, keymap.SendTo, keymap.Copy:
+		keymap.Send, keymap.SendTo, keymap.Copy,
+		keymap.ScopeNext, keymap.BasePick, keymap.CommitPick:
 		return true
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
 		keymap.ListGrow, keymap.ListShrink, keyhelp.DragBorder:

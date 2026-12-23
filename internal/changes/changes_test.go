@@ -71,7 +71,7 @@ func TestUncommitted(t *testing.T) {
 		}
 	}
 
-	u := next(t, NewReader(open(t, dir), quiet))
+	u := next(t, NewReader(open(t, dir), Uncommitted{}, quiet))
 	if !u.Changed || u.Err != nil || u.Asked {
 		t.Errorf("the first Update is %+v", u)
 	}
@@ -93,7 +93,7 @@ func TestNoChanges(t *testing.T) {
 	t.Parallel() // it waits for a real second or more
 	dir := filepath.Join(t.TempDir(), "repo")
 	gittest.Init(t, dir)
-	r := NewReader(open(t, dir), quiet)
+	r := NewReader(open(t, dir), Uncommitted{}, quiet)
 	if s := next(t, r).State; !reflect.DeepEqual(s, &State{}) {
 		t.Errorf("with no commit and no file, State = %+v", s)
 	}
@@ -113,7 +113,7 @@ func TestFollows(t *testing.T) {
 	gittest.Init(t, dir)
 	gittest.Write(t, dir, "a.txt", "one\n")
 	gittest.Commit(t, dir, "first")
-	r := NewReader(open(t, dir), quiet)
+	r := NewReader(open(t, dir), Uncommitted{}, quiet)
 	next(t, r)
 
 	until := func(what, want string) *State {
@@ -156,7 +156,7 @@ func TestGoneAfterRefresh(t *testing.T) {
 	gittest.Init(t, dir)
 	gittest.Write(t, dir, "a.txt", "one\n")
 	gittest.Commit(t, dir, "first")
-	r := NewReader(open(t, dir), quiet)
+	r := NewReader(open(t, dir), Uncommitted{}, quiet)
 	next(t, r)
 	gittest.Write(t, dir, "fresh.txt", "x\n")
 	r.Refresh()

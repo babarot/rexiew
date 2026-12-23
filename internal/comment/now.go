@@ -15,25 +15,29 @@ type CodeLine struct {
 }
 
 // CodeNow is the code each of items is on, in their order, for telling someone
-// who has the files as they are now. n is what the items were followed to.
+// who has the files as they are now. nows are what the items were followed to.
 //
-// A comment that found its lines has them as they are in n, along with those
-// that came in between. Lines that were folded away when it was written stay
-// out. One that is stale, or that n does not tell of, has its code as it was
+// A comment that found its lines has them as they are now, along with
+// those that came in between. Lines that were folded away when it was written
+// stay out. One that is stale, or that nows do not tell of, has its code as it was
 // written: that is what the comment is about.
 //
 // It computes as Follow does, and its error is as that of Follow.
-func CodeNow(ctx context.Context, items []Item, n Now) ([][]CodeLine, error) {
-	k, t, kinds := n.known(), tracks{}, map[*File]*lineKinds{}
+func CodeNow(ctx context.Context, items []Item, nows ...Now) ([][]CodeLine, error) {
+	sights, t, kinds := sightsOf(nows), tracks{}, map[*File]*lineKinds{}
 	out := make([][]CodeLine, len(items))
 	for at, i := range items {
 		if ctx.Err() != nil {
 			return nil, context.Cause(ctx)
 		}
-		f := k.byPath[i.Place.Path]
-		if f != nil && !i.Place.Stale && i.follows(n.View) {
+		var f *File
+		s := sightFor(sights, i)
+		if s != nil {
+			f = s.byPath[i.Place.Path]
+		}
+		if f != nil && !i.Place.Stale {
 			var known *lineKinds
-			if i.Code.View == n.View && f.Old.known() && f.New.known() {
+			if i.Code.View == s.view && f.Old.known() && f.New.known() {
 				if known = kinds[f]; known == nil {
 					known = newLineKinds(f)
 					kinds[f] = known

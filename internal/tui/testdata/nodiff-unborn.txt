@@ -1,0 +1,20 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch vs main  last turn  commits           rexiew // send → claude · cart-total 
+╭──────────────────────────────────────────────────────────────────────────────────────────────╮ ╭ Changes ────────────────╮
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                       No commits yet                                         │ │                         │
+│                                                                                              │ │                         │
+│                          What is compared here starts at a commit.                           │ │                         │
+│                                                                                              │⋮│                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ ● 0 unsent comments  r try again  B base branch  ⇧tab scope  ? all keys  q quit                                            

@@ -1,7 +1,10 @@
 package tui
 
 import (
+	"errors"
+
 	"github.com/babarot/rexiew/internal/changes"
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
@@ -76,6 +79,25 @@ func size(v git.Version) int64 {
 	return v.Size
 }
 
+// nothingChanged is for a scope with no file in it.
+func (m *model) nothingChanged() diffpane.Note {
+	switch m.view.Scope {
+	case comment.Branch:
+		return diffpane.Note{Head: text.Concat(text.Const("No changes since "), text.Name(m.view.Base))}
+	case comment.Commits:
+		if m.view.From == m.view.To {
+			return diffpane.Note{Head: text.Const("This commit changes no files")}
+		}
+		return diffpane.Note{Head: text.Const("These commits change no files")}
+	}
+	n := diffpane.Note{Head: text.Const("No uncommitted changes")}
+	if h := m.state.Head; h.ID != "" {
+		n.Why = []text.Line{text.Const("The files are as in the last commit:"),
+			text.Clean(h.Short + " " + h.Subject).Line()}
+	}
+	return n
+}
+
 // note is why there is no file to show, and false when there is one.
 func (m *model) note() (diffpane.Note, bool) {
 	const spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
@@ -86,6 +108,8 @@ func (m *model) note() (diffpane.Note, bool) {
 		turns := []rune(spinner)
 		mark := text.Code(string(turns[(m.spin-1)%len(turns)]))
 		return diffpane.Note{Head: text.Concat(mark, text.Const(" Loading changes…")), Tone: diffpane.Quiet}, true
+	case m.state == nil && errors.Is(m.err, git.ErrNoCommits):
+		return diffpane.Note{Head: text.Const("No commits yet"), Why: []text.Line{text.Const("What is compared here starts at a commit.")}}, true
 	case m.state == nil:
 		return diffpane.Note{Head: text.Const("Could not read the changes"), Tone: diffpane.Bad,
 			Why: []text.Line{text.Clean(m.err.Error()).Line(), text.Const("rexiew keeps trying by itself.")}}, true
@@ -96,12 +120,7 @@ func (m *model) note() (diffpane.Note, bool) {
 				text.Const("Generated files missing from .gitignore?"),
 			}}, true
 	case len(m.byPath) == 0:
-		n := diffpane.Note{Head: text.Const("No uncommitted changes")}
-		if h := m.state.Head; h.ID != "" {
-			n.Why = []text.Line{text.Const("The files are as in the last commit:"),
-				text.Clean(h.ID + " " + h.Subject).Line()}
-		}
-		return n, true
+		return m.nothingChanged(), true
 	}
 	return diffpane.Note{}, false
 }
