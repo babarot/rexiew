@@ -12,6 +12,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -381,6 +382,7 @@ type world struct {
 	rex   *session
 	disk  *disk
 	turns *told
+	desk  *desktop
 	quit  bool
 	// copied is what went to the clipboard.
 	copied []string
@@ -405,10 +407,10 @@ func in(t *testing.T, w, h int, change func(*Options), f func(w *world)) {
 func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	dir := t.TempDir()
 	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100), wake: make(chan struct{}, 1)}, store: &store{},
-		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude), turns: &told{make(chan lastturn.Update, 100)}}
+		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude), desk: &desktop{}, turns: &told{make(chan lastturn.Update, 100)}}
 	x.turns.updates <- lastturn.Update{Here: lastturn.Somebody}
 	x.disk = newDisk(func() time.Duration { return x.waits() })
-	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Worktree: x.tree, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
+	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Worktree: x.tree, Search: &finder{tree: x.tree}, Editor: x.desk, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
 		Files:    preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration { return x.waits() }},
 		AllFiles: x.disk, Turns: x.turns}
 	if change != nil {
@@ -439,7 +441,18 @@ func (w *world) run(cmd tea.Cmd) {
 		return
 	}
 	go func() {
-		switch msg := cmd().(type) {
+		msg := cmd()
+		if s := reflect.ValueOf(msg); fmt.Sprintf("%T", msg) == "tea.sequenceMsg" {
+			for i := range s.Len() {
+				if c, ok := reflect.TypeAssert[tea.Cmd](s.Index(i)); ok {
+					if msg := c(); msg != nil {
+						w.msgs <- msg
+					}
+				}
+			}
+			return
+		}
+		switch msg := msg.(type) {
 		case nil:
 		case tea.BatchMsg:
 			for _, c := range msg {
@@ -478,6 +491,11 @@ func (w *world) take(msg tea.Msg) {
 	w.t.Helper()
 	if _, ok := msg.(tea.QuitMsg); ok {
 		w.quit = true
+		return
+	}
+	if fmt.Sprintf("%T", msg) == "tea.execMsg" {
+		w.desk.taken++
+		w.run(func() tea.Msg { return w.desk.back() })
 		return
 	}
 	if fmt.Sprintf("%T", msg) == "tea.setClipboardMsg" {

@@ -166,7 +166,7 @@ func Defs() []Def {
 		{WhatsNew, Keys, true, []string{"w"}, "what's new: the release notes"},
 
 		{Comment, KeysDiff, false, []string{"c"}, "comment on the line, or on the selection"},
-		{Edit, KeysDiff, false, []string{"e"}, "edit the comment on the line"},
+		{Edit, KeysDiff, false, []string{"e"}, "edit the comment, else open the editor"},
 		{Delete, KeysDiff, false, []string{"d"}, "delete the comment the cursor is on"},
 		{NextChange, KeysDiff, false, []string{"]"}, "next change"},
 		{PrevChange, KeysDiff, false, []string{"["}, "previous change"},

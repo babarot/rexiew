@@ -68,6 +68,7 @@ type Pane struct {
 	choice choice
 	asking question
 	mouse  mouse
+	find   finding
 }
 
 // lines is a range of line numbers, the last one included.
@@ -175,12 +176,22 @@ func (p *Pane) Show(c Content, at Place) {
 	p.opened, p.left = slices.Clone(at.opened), at
 	p.cursor, p.within, p.on, p.top, p.across = 0, 0, "", 0, at.across
 	p.asking, p.mouse = question{}, mouse{}
+	same := p.find.diff != nil && p.find.diff == at.diff
+	defer func() {
+		p.look()
+		if !same { // of another file
+			p.find.from = p.cursor
+		}
+	}()
 	if !p.hasLines() {
 		p.build()
 		return
 	}
 	p.digits = digitsOf(c.Diff)
 	rows := []*int{&at.cursor, &at.anchor.row}
+	if same {
+		rows = append(rows, &p.find.from)
+	}
 	if ch := &p.choice; ch.how != ByCursor {
 		if ch.diff != at.diff {
 			*ch = choice{}

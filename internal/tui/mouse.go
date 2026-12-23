@@ -69,7 +69,8 @@ func (m *model) onClick(e tea.Mouse) tea.Cmd {
 		case gapPlace, messagePlace:
 			m.unask()
 		default:
-			if e.Y < m.height-l.keys {
+			// Where there is hardly any room the header is in their place.
+			if _, scope := hit.Target.(scopePlace); scope || e.Y < m.height-l.keys {
 				return tea.Batch(m.leaveDraft(), m.press(e, hit, l))
 			}
 		}
@@ -93,6 +94,11 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 	case scopePlace:
 		m.unask()
 		return m.toScope(t.scope)
+	case modePlace:
+		if p, ok := m.over.(*searchPopup); ok {
+			return p.switchTo(t.code)
+		}
+		return nil
 	case pickPlace:
 		p, ok := m.over.(*agentsPopup)
 		if !ok {
@@ -189,7 +195,7 @@ func (m *model) onRelease() tea.Cmd {
 }
 
 // onWheel scrolls what is under the mouse, whichever pane has the focus.
-func (m *model) onWheel(e tea.Mouse) {
+func (m *model) onWheel(e tea.Mouse) tea.Cmd {
 	if m.asking == askQuit {
 		m.unask()
 	}
@@ -199,11 +205,14 @@ func (m *model) onWheel(e tea.Mouse) {
 		n = -n
 	case tea.MouseWheelDown:
 	default:
-		return
+		return nil
+	}
+	if p, ok := m.over.(*searchPopup); ok {
+		return p.wheel(m.screen().places.At(e.X, e.Y), n)
 	}
 	if m.over != nil {
 		m.over.scroll(n)
-		return
+		return nil
 	}
 	switch m.screen().places.At(e.X, e.Y).Target.(type) {
 	case diffPlace:
@@ -211,4 +220,5 @@ func (m *model) onWheel(e tea.Mouse) {
 	case listPlace:
 		m.list.Scroll(n)
 	}
+	return nil
 }

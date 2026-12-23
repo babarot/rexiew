@@ -4,8 +4,8 @@
 │ ▾ the diff pane ─────────────────────────────  │
 │   c               comment on the line, or on   │
 │                   the selection                │
-│   e               edit the comment on the      │
-│                   line                         │
+│   e               edit the comment, else open  │
+│                   the editor                   │
 │   d               delete the comment the       │
 │                   cursor is on                 │
 │   ]               next change                  │

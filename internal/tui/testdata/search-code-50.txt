@@ -1,0 +1,50 @@
+ uncommitted      ‹ 1 Changes ›               1/3 
+╭ search ────────────────────────────────────────╮
+│ › cart                        files 3 │ code 8 │
+│ ────────────────────────────────────────────── │
+│  M cart/cart.go  5                             │
+│       1  package cart                          │
+│ ▎    25  func (c *Cart) Total() (int, error) { │
+│      36  … out of the cart. It reports whether │
+│      37  // the cart had the item.             │
+│      38  func (c *Cart) Remove(sku string) bo… │
+│    cart/price.go  1                            │
+│       1  package cart                          │
+│    docs/日本語.md  1                           │
+│       3  cart を使う。                         │
+│    internal/tax/rate.go  1                     │
+│       3  // Rate is for a cart of any country. │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│ ─ cart/cart.go ─────────────────────────────── │
+│    18  // line 18                            ↑ │
+│    19  // line 19                            │ │
+│    20  // line 20                            │ │
+│    21  // line 21                            │ │
+│    22  // line 22                            │ │
+│    23  // line 23                            │ │
+│    24  // Total adds up the price times the …│ │
+│ ▎  25  func (c *Cart) Total() (int, error) { │ │
+│    26    if len(c.items) == 0 {              █ │
+│    27      return 0, ErrEmpty                █ │
+│    28    }                                   █ │
+│    29    sum := 0                            █ │
+│    30    for _, it := range c.items {        █ │
+│    31      sum += it.Price * it.Qty          █ │
+│    32    }                                   █ │
+│    33    return sum, nil                     █ │
+│    34  }                                     █ │
+│    35                                        █ │
+│    36  // Remove takes the item with the SKU…│ │
+│    37  // the cart had the item.             │ │
+│    38  func (c *Cart) Remove(sku string) boo…│ │
+│    39    for i, it := range c.items {        ↓ │
+╰────────────────────────────────────────────────╯
+ enter open · tab files · esc close               

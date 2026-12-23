@@ -216,6 +216,9 @@ func (s *simulation) step() {
 	x, y := s.rnd.IntN(s.m.width+2)-1, s.rnd.IntN(s.m.height+2)-1
 	var what string
 	var msg tea.Msg
+	if !s.sending && !s.reading && s.rnd.IntN(25) == 0 {
+		s.asksForField()
+	}
 	switch n := s.rnd.IntN(100); {
 	case s.m.writing() && n < 25:
 		what = fmt.Sprintf("text %d ", s.rnd.IntN(1000))
@@ -223,6 +226,10 @@ func (s *simulation) step() {
 		if n < 8 {
 			msg = tea.PasteMsg{Content: what + "\n長い行"}
 		}
+	case s.m.typesInto() != nil && n < 20:
+		what = []string{"same", "old", "a.go:7", "本", "12", "b"}[s.rnd.IntN(6)]
+		msg = tea.KeyPressMsg{Code: tea.KeyExtended, Text: what}
+		what = "search " + what
 	case (s.sending || s.reading) && n < 20:
 		what = fmt.Sprintf("comment %d", s.rnd.IntN(1000))
 		for range s.rnd.IntN(8) {
@@ -664,6 +671,9 @@ func (s *simulation) quiet() {
 	if m.state != s.state && !late || !errors.Is(m.err, s.err) {
 		s.t.Errorf("the changes of %+v are not those read last: %v, %v, listening %v, reading %#v", m.view, m.state == s.state, m.err, m.listening, s.read.at())
 	}
+	if f := s.finder(); f.now != 0 || f.most > 1 || m.all.sought.path != "" || m.landing.path != "" && m.state != nil {
+		s.t.Errorf("%d searches still run, %d did at one time, and %+v or %+v is still to go to", f.now, f.most, m.all.sought, m.landing)
+	}
 	if m.message.shown() {
 		s.t.Errorf("a message stays: %s", m.message.text)
 	}
@@ -745,6 +755,9 @@ func (s *simulation) rendersRight() {
 func (s *simulation) quietFiles() {
 	s.t.Helper()
 	m := s.m
+	if m.all.sought.path != "" || m.landing.path != "" && len(m.all.known.Paths) > 0 {
+		s.t.Errorf("%+v or %+v is still to go to", m.all.sought, m.landing)
+	}
 	if m.all.pending != nil || m.all.due || m.all.reading != 0 && m.all.reading == m.asked || m.looking.due || m.looking.on {
 		s.t.Errorf("the files still wait: %v, due %v, reading %v, looking %+v", m.all.pending != nil, m.all.due, m.all.reading, m.looking)
 	}

@@ -19,8 +19,8 @@
 │                   keys.diff.coment: not an     │
 │                   action; c is used (did you   │
 │                   mean keys.diff.comment?)     │
-│   e               edit the comment on the      │
-│                   line                         │
+│   e               edit the comment, else open  │
+│                   the editor                   │
 │                   config.toml:                 │
 │                   keys.diff.edit: its key is   │
 │                   taken in the same table:     │

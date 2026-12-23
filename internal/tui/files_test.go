@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/git"
@@ -167,7 +169,7 @@ func TestFilesTabKinds(t *testing.T) {
 				if w.m.writing() {
 					t.Error("a comment is written on nothing")
 				}
-				w.keys("f")
+				w.keys("esc", "f")
 				w.want("package b")
 			})
 		})
@@ -458,6 +460,22 @@ func TestTabWhileWriting(t *testing.T) {
 		w.wantKept("12")
 		w.clickOn("Changes")
 		w.want("Changes (2)", "12")
+	})
+}
+
+// TestScopeWhileWritingLow keeps what was typed when a scope is pressed on a
+// screen of one row, where the header is in the place of the keys.
+func TestScopeWhileWritingLow(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, nil, func(w *world) {
+		folded(w)
+		w.keys("c")
+		w.types("kept")
+		w.send(tea.WindowSizeMsg{Width: 170, Height: 1})
+		w.clickOn("last turn")
+		if w.m.writing() || w.m.set.Len() != 1 {
+			t.Errorf("writing %v, and %d comments are kept", w.m.writing(), w.m.set.Len())
+		}
 	})
 }
 

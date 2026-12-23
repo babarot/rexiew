@@ -294,7 +294,7 @@ func (m *model) boxes() []diffpane.Comment {
 // placing tells that a comment is there, on lines that are still to be looked
 // for: it cannot be opened yet, and nothing else be written in its place.
 func (m *model) placing() tea.Cmd {
-	return m.say(text.Const("a comment here is just being placed: try again"))
+	return m.refuse(text.Const("a comment here is just being placed: try again"))
 }
 
 // showComments draws the comments as they are now. The lines on the screen

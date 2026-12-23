@@ -17,7 +17,8 @@ import (
 
 // fakeRex is a rex that answers from files in its folder: view is the session,
 // <method>.<block> what a method of a block gives, and events.<n> a named pipe
-// with what the nth rex events writes. It puts what the nth paste was given in
+// with what the nth rex events writes. It puts what a split was given in split, and runs its
+// command with the environment of another shell, as a pane has it. It puts what the nth paste was given in
 // paste.<n>, and then runs the shell commands of after.<n>, if any.
 const fakeRex = `#!/bin/sh
 D='%s'
@@ -25,6 +26,12 @@ if [ "$1" = events ]; then
 	n=1; while [ -e "$D/started.$n" ]; do n=$((n+1)); done; echo yes > "$D/started.$n"
 	[ -p "$D/events.$n" ] || { echo "Error: no server" >&2; exit 4; }
 	exec cat "$D/events.$n"
+fi
+if [ "$1" = split ]; then
+	for a; do printf '%%s\n' "$a"; done > "$D/split"
+	[ -e "$D/nosplit" ] && { echo "Error: no room" >&2; exit 5; }
+	while [ "$1" != -- ]; do shift; done; shift
+	env -i PATH=.:/usr/bin:/bin "$@" < /dev/null; exit 0
 fi
 in=$(cat)
 b=${in#*'"block_id":"'}; b=${b%%%%'"'*}

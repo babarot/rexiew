@@ -1,28 +1,8 @@
  1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
 ╭ a.go ────────────────────────────────────────────────────────────────────────────────────────╮ ╭ Files (3) ──────────────╮
-│   68  line 68                                                                               ↑│ │  a.go                   │
-│   69  line 69                                                                               ││ │  LICENSE                │
-│   70  line 70                                                                               ││ │  README.md              │
-│   71  line 71                                                                               ││ │                         │
-│   72  line 72                                                                               ││ │                         │
-│   73  line 73                                                                               ││ │                         │
-│   74  line 74                                                                               ││ │                         │
-│   75  line 75                                                                               ││ │                         │
-│   76  line 76                                                                               ││ │                         │
-│   77  line 77                                                                               ││ │                         │
-│   78  line 78                                                                               ││ │                         │
-│   79  line 79                                                                               ││ │                         │
-│   80  line 80                                                                               █│ │                         │
-│   81  line 81                                                                               █│ │                         │
-│   82  line 82                                                                               █│ │                         │
-│   83  line 83                                                                               █│ │                         │
-│   84  line 84                                                                               █│ │                         │
-│   85  line 85                                                                               █│ │                         │
-│   86  line 86                                                                               ││⋮│                         │
-│   87  line 87                                                                               ││ │                         │
-│   88  line 88                                                                               ││ │                         │
-│   89  line 89                                                                               ││ │                         │
-│   90  line 90                                                                               ││ │                         │
+│   88  line 88                                                                               ↑│ │  a.go                   │
+│   89  line 89                                                                               ││ │  LICENSE                │
+│   90  line 90                                                                               ││ │  README.md              │
 │   91  line 91                                                                               ││ │                         │
 │   92  line 92                                                                               ││ │                         │
 │   93  line 93                                                                               ││ │                         │
@@ -35,6 +15,26 @@
 │▎ 100  line 100 is another                                                                   ││ │                         │
 │  101  line 101                                                                              ││ │                         │
 │  102  line 102                                                                              ││ │                         │
-│  103  line 103                                                                              ↓│ │                         │
+│  103  line 103                                                                              ││ │                         │
+│  104  line 104                                                                              █│ │                         │
+│  105  line 105                                                                              █│ │                         │
+│  106  line 106                                                                              █│⋮│                         │
+│  107  line 107                                                                              █│ │                         │
+│  108  line 108                                                                              █│ │                         │
+│  109  line 109                                                                              █│ │                         │
+│  110  line 110                                                                              ││ │                         │
+│  111  line 111                                                                              ││ │                         │
+│  112  line 112                                                                              ││ │                         │
+│  113  line 113                                                                              ││ │                         │
+│  114  line 114                                                                              ││ │                         │
+│  115  line 115                                                                              ││ │                         │
+│  116  line 116                                                                              ││ │                         │
+│  117  line 117                                                                              ││ │                         │
+│  118  line 118                                                                              ││ │                         │
+│  119  line 119                                                                              ││ │                         │
+│  120  line 120                                                                              ││ │                         │
+│  121  line 121                                                                              ││ │                         │
+│  122  line 122                                                                              ││ │                         │
+│  123  line 123                                                                              ↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
  ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  ↑↓ move  ? all keys  q quit                                     

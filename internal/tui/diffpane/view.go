@@ -315,7 +315,8 @@ func (p *Pane) newSide(row, n int, cursor, inRange bool) side {
 		draw.Run{Text: text.Concat(p.numbers(r, n), mark, text.Const(" ")), Style: draw.Style{Ink: ink, Ground: line.Ground}})
 	sh := p.shape(row, s.cells)
 	s.shaped = *sh
-	s.paint = paint{pen: p.pen, text: sh.text, code: sh.code, line: line, word: word, spans: p.spansOf(row, sh)}
+	s.paint = paint{pen: p.pen, text: sh.text, code: sh.code, line: line, word: word, spans: p.spansOf(row, sh),
+		marks: p.marks(row, sh), fill: p.foundFill(cursor), strong: cursor}
 	return s
 }
 
@@ -380,6 +381,10 @@ type paint struct {
 	code       int // where the code ends in text
 	line, word theme.Surface
 	*spans
+	// marks are the words that are looked for, in fill, and bold when strong.
+	marks  []diff.Span
+	fill   theme.Fill
+	strong bool
 }
 
 // spans are the parts of a line, by the bytes of the text as it is shown.
@@ -432,8 +437,12 @@ func (c *paint) part(start, end int) draw.Line {
 	// A long line has many spans before the row to draw.
 	syntax := c.syntax[sort.Search(len(c.syntax), func(i int) bool { return c.syntax[i].End > start }):]
 	words := c.words[sort.Search(len(c.words), func(i int) bool { return c.words[i].End > start }):]
+	marks := c.marks[sort.Search(len(c.marks), func(i int) bool { return c.marks[i].End > start }):]
 	at := start
 	for at < min(end, c.code) {
+		for len(marks) > 0 && marks[0].End <= at {
+			marks = marks[1:]
+		}
 		for len(syntax) > 0 && syntax[0].End <= at {
 			syntax = syntax[1:]
 		}
@@ -455,9 +464,19 @@ func (c *paint) part(start, end int) draw.Line {
 				next = min(next, syntax[0].Start)
 			}
 		}
+		marked := len(marks) > 0 && marks[0].Start <= at
+		switch {
+		case marked:
+			next = min(next, marks[0].End)
+		case len(marks) > 0:
+			next = min(next, marks[0].Start)
+		}
 		next = min(c.pen.Boundary(c.text, at, next), end)
 		style := mdrow.CodeStyle(on.Inks, kind)
 		style.Ground = on.Ground
+		if marked {
+			style = draw.Style{Ink: c.fill.Text, Ground: c.fill.Ground, Bold: c.strong}
+		}
 		runs = append(runs, draw.Run{Text: c.text.Slice(at, next), Style: style})
 		at = next
 	}

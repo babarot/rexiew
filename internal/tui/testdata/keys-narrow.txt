@@ -5,14 +5,16 @@
 │ ▾ the diff pane ─────────────────────────────  │
 │   c               comment on the line, or on   │
 │                   the selection                │
-│   e               edit the comment on the      │
-│                   line                         │
+│   e               edit the comment, else open  │
+│                   the editor                   │
 │   d               delete the comment the       │
 │                   cursor is on                 │
 │   ]               next change                  │
 │   [               previous change              │
 │   n               next comment                 │
 │   N               previous comment             │
+│   :               go to a line                 │
+│   ctrl+f          find in this file            │
 │   v               select lines (j/k stretch)   │
 │   space           select the line and go down  │
 │   h left          scroll left; fold; old side  │
@@ -21,13 +23,11 @@
 │                   chosen, or the line; open a  │
 │                   fold                         │
 │ ▸ the file list (2) · not on a narrow screen   │
-│ ▸ anywhere (25) ─────────────────────────────  │
+│ ▸ anywhere (26) ─────────────────────────────  │
 │ ▸ writing a comment (3) · only while writing   │
 │ ▸ a popup (6) · only in a popup ─────────────  │
 │ ▸ this list (7) ─────────────────────────────  │
 │ ▸ mouse (8) ─────────────────────────────────  │
-│                                                │
-│                                                │
 │                                                │
 │                                                │
 │                                                │

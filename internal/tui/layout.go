@@ -88,7 +88,8 @@ func (m *model) framed() bool { return m.settings.Panes.Frame != config.FrameNon
 // hasList reports whether the list has a pane on the screen.
 func (m *model) hasList() bool { return !m.hidden && !m.narrow() }
 
-func (m *model) listFocused() bool { return m.inList && m.hasList() }
+// listFocused is also false while something is written below the diff.
+func (m *model) listFocused() bool { return m.inList && m.hasList() && m.bar == nil }
 
 // inside is the part of a pane within its frame, or below its title when it
 // has none.
@@ -102,11 +103,25 @@ func (m *model) inside(a area, narrow bool) area {
 	return area{a.x, a.y + 1, a.w, max(a.h-1, 0)}
 }
 
+// diffRows is where the lines of the diff are. The bar takes the last row.
+func (m *model) diffRows(l layout) area {
+	a := m.inside(l.diff, l.narrow)
+	if m.bar != nil {
+		a.h = max(a.h-1, 0)
+	}
+	return a
+}
+
 // arrange gives the panes their sizes. It is done after every message, since
 // much can change them, and costs nothing when they stay.
 func (m *model) arrange() {
+	m.endSearch()
+	m.barStays()
 	l := m.layout()
-	in := m.inside(l.diff, l.narrow)
+	in := m.diffRows(l)
+	if m.bar != nil {
+		m.bar.arrange(in.w)
+	}
 	m.diff.SetSize(in.w, in.h, l.narrow)
 
 	files := filesPopup{m}

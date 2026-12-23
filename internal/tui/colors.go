@@ -88,8 +88,11 @@ func (m *model) retheme() tea.Cmd {
 	for _, l := range m.lists() {
 		l.SetTheme(t)
 	}
-	if k, ok := m.over.(*keysPopup); ok {
-		k.help.SetTheme(t)
+	switch over := m.over.(type) {
+	case *keysPopup:
+		over.help.SetTheme(t)
+	case *searchPopup:
+		over.preview.pane.SetTheme(t)
 	}
 	if t.Name == ownColors && was != ownColors {
 		return m.askTerminal()

@@ -358,7 +358,7 @@ func (p *Pane) drawBlock(i, from, to int, zones []zone) ([]draw.Line, draw.Place
 		}
 		var l draw.Line
 		if k := n - gap; k < len(rows) {
-			l = paint.Row(&r.Doc.Blocks[at.Block], rows[k], on)
+			l = p.markDrawn(paint.Row(&r.Doc.Blocks[at.Block], rows[k], on), cursor)
 		} else {
 			l = run(said[k-len(rows)], saying)
 		}

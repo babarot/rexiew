@@ -1,0 +1,40 @@
+ uncommitted      ‹ 1 Changes ›               1/3 
+╭ search ────────────────────────────────────────╮
+│ › Rate                       files 0 │ code 2+ │
+│ ────────────────────────────────────────────── │
+│    internal/tax/rate.go  2                     │
+│ ▎     3  // Rate is for a cart of any country. │
+│       4  func Rate(country string) int { retu… │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│   ended after 2 s: there can be more           │
+│ ─ internal/tax/rate.go ─────────────────────── │
+│     1  package tax                             │
+│     2                                          │
+│ ▎   3  // Rate is for a cart of any country.   │
+│     4  func Rate(country string) int { retur…  │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+│                                                │
+╰────────────────────────────────────────────────╯
+ enter open · tab files · esc close               

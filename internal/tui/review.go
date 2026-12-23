@@ -84,7 +84,7 @@ func (m *model) behind() bool {
 
 // waiting reports that keys have nothing to act on yet, but soon will.
 func (m *model) waiting() bool {
-	return m.loading() || m.chosen.Path != m.shown.Path
+	return m.loading() || m.chosen.Path != m.shown.Path || m.all.sought.path != ""
 }
 
 // nextUpdate waits for what the reader tells next. It is called once at the start,

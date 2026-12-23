@@ -45,7 +45,7 @@ func TestFocus(t *testing.T) {
 				w.keys("tab")
 				w.want("tab diff pane", "enter diff")
 				at := w.m.diffRow()
-				w.keys("]", "c", "k")
+				w.keys("]", "v", "k")
 				w.want("←→ fold")
 				if got := w.m.diffRow(); got != at {
 					t.Errorf("a key in the list moved the cursor of the diff from row %d to %d", at, got)

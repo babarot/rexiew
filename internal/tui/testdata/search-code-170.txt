@@ -1,0 +1,40 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                                                                 rexiew // send → claude · cart-total 
+╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ ╭ Changes (4) ──────────────────────╮
+│    …   …  ⋯ 20 unmodifi╭ search ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮                        │
+│   21  21   // line 21  │ › cart                                                                                              files 3 │ code 8 │o                +14 -2 │
+│   22  22   // line 22  │ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │est.go           +14 -0 │
+│   23  23   // line 23  │  M cart/cart.go  5                                                                                                   │                  +1 -1 │
+│▎  24     - // Total add│       1  package cart                                                                                                │d               +60 -45 │
+│       24 + // Total add│ ▎    25  func (c *Cart) Total() (int, error) {                                                                       │                        │
+│   25  25   func (c *Car│      36  // Remove takes the item with the SKU out of the cart. It reports whether                                   │                        │
+│   26  26       if len(c│      37  // the cart had the item.                                                                                   │                        │
+│   27  27           retu│      38  func (c *Cart) Remove(sku string) bool {                                                                    │                        │
+│   28  28       }       │    cart/price.go  1                                                                                                  │                        │
+│   29  29       sum := 0│       1  package cart                                                                                                │                        │
+│   30  30       for _, i│    docs/日本語.md  1                                                                                                 │                        │
+│   31     -         sum │       3  cart を使う。                                                                                               │                        │
+│       31 +         sum │    internal/tax/rate.go  1                                                                                           │                        │
+│   32  32       }       │       3  // Rate is for a cart of any country.                                                                       │                        │
+│   33  33       return s│                                                                                                                      │                        │
+│   34  34   }           │                                                                                                                      │                        │
+│       35 +             │                                                                                                                      │                        │
+│       36 + // Remove ta│ ─ cart/cart.go ───────────────────────────────────────────────────────────────────────────────────────────────────── │                        │
+│       37 + // the cart │    20  // line 20                                                                                                  ↑ │                        │
+│       38 + func (c *Car│    21  // line 21                                                                                                  │ │                        │
+│       39 +     for i, i│    22  // line 22                                                                                                  │ │                        │
+│       40 +         if i│    23  // line 23                                                                                                  │ │                        │
+│       41 +             │    24  // Total adds up the price times the quantity of each item.                                                 │ │                        │
+│       42 +             │ ▎  25  func (c *Cart) Total() (int, error) {                                                                       │ │                        │
+│       43 +         }   │    26    if len(c.items) == 0 {                                                                                    │ │                        │
+│       44 +     }       │    27      return 0, ErrEmpty                                                                                      █ │                        │
+│       45 +     return f│    28    }                                                                                                         █ │                        │
+│       46 + }           │    29    sum := 0                                                                                                  █ │                        │
+│                        │    30    for _, it := range c.items {                                                                              █ │                        │
+│                        │    31      sum += it.Price * it.Qty                                                                                █ │                        │
+│                        │    32    }                                                                                                         │ │                        │
+│                        │    33    return sum, nil                                                                                           │ │                        │
+│                        │    34  }                                                                                                           │ │                        │
+│                        │    35                                                                                                              ↓ │                        │
+│                        ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
+ enter open  tab files  ↑↓ move  pgup/pgdn scroll the file  esc close                                                                                                     

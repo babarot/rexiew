@@ -95,6 +95,7 @@ type Theme struct {
 
 	Match       Fill // text that was searched for
 	MatchCursor Fill // the same, on the cursor's line
+	Chosen      Fill // text in a field that what is typed takes the place of
 	Button      Fill // a button in the diff, such as + comment
 	ButtonMain  Fill // the main button of a popup
 	ButtonFaint Fill // a button that drops something
@@ -307,6 +308,7 @@ func build(p palette, dark bool, plain Surface) Theme {
 		Bar:         surface(raised(0.09)),
 		Match:       Fill{match.Ground, match.Text},
 		MatchCursor: inverse(p.yellow, plain.Modified),
+		Chosen:      Fill{p.fg, p.inverseOn(p.fg)},
 		Button:      Fill{button.Ground, button.Comment},
 		ButtonMain:  inverse(p.blue, plain.Comment),
 		ButtonFaint: Fill{buttonFaint.Ground, buttonFaint.Faint},

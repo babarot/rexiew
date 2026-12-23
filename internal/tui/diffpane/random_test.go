@@ -191,6 +191,28 @@ func comments(t *testing.T, p *Pane, pick source) (moved bool) {
 	return moved
 }
 
+// found does something that has to do with searching.
+func found(p *Pane, pick source) (moved bool) {
+	switch pick(8) {
+	case 0:
+		p.EndFind()
+	case 1:
+		p.StartFind()
+	case 2, 3:
+		p.Find(strings.Repeat(pieces[pick(len(pieces))], pick(3)))
+		return p.free()
+	case 4, 5:
+		p.NextFound(1 - 2*pick(2))
+		_, n := p.Found()
+		return n > 0 && p.free()
+	case 6:
+		return p.ToLine(pick(70))
+	case 7:
+		p.LineNow()
+	}
+	return false
+}
+
 // exercise does things at random to a pane with random text, and checks after
 // each that what it draws is whole, and that its places agree with it.
 func exercise(t *testing.T, pick source, steps int) {
@@ -219,9 +241,11 @@ func exercise(t *testing.T, pick source, steps int) {
 	var before []Content
 	for range steps {
 		moved := false
-		switch pick(28) {
+		switch pick(32) {
 		case 20, 21, 22, 23, 24, 25, 26, 27:
 			moved = comments(t, p, pick)
+		case 28, 29, 30, 31:
+			moved = found(p, pick)
 		case 0:
 			p.SetSize(pick(200), pick(40), pick(3) == 0)
 		case 1:

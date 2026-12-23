@@ -74,15 +74,19 @@ func (m *model) writing() bool {
 // comment begins to write: on the lines chosen, on the line of the cursor, or
 // in the comment that is there.
 func (m *model) comment() tea.Cmd {
-	if !m.current() {
-		return nil
+	if m.coming() {
+		return m.refuse(text.Const("the file is still loading: press it again after that"))
 	}
 	c, ok := m.diff.Chosen()
-	if !ok {
-		if c, _ := m.diff.Cursor(); c.Comment != "" {
-			m.rewrite(c.Comment)
-		}
-		return nil
+	switch at, _ := m.diff.Cursor(); {
+	case ok:
+	case at.Comment != "":
+		return m.rewrite(at.Comment)
+	case at.Folded > 0:
+		return m.refuse(text.Const("these lines are folded away: open them first"))
+	}
+	if !ok || !m.current() {
+		return m.refuse(text.Const("no lines to comment on here"))
 	}
 	if b, there := m.page.At(c.From, c.To); there && m.lost[b.ID] {
 		return m.placing()
@@ -92,18 +96,16 @@ func (m *model) comment() tea.Cmd {
 }
 
 // rewrite opens a comment that is on the screen to be changed.
-func (m *model) rewrite(id string) {
-	if !m.current() || m.lost[id] {
-		return
-	}
-	for _, b := range m.page.Boxes {
-		if b.ID == id {
-			if d, ok := m.page.Edit(id, m.diff.Folded); ok {
+func (m *model) rewrite(id string) tea.Cmd {
+	if m.current() && !m.lost[id] {
+		for _, b := range m.page.Boxes {
+			if d, ok := m.page.Edit(id, m.diff.Folded); ok && b.ID == id {
 				m.write(d, b.From, b.To)
+				return nil
 			}
-			return
 		}
 	}
+	return m.placing()
 }
 
 func (m *model) write(d comment.Draft, from, to int) {
@@ -114,7 +116,7 @@ func (m *model) write(d comment.Draft, from, to int) {
 		c.Where = where(m.shown.Path, d.Code.Range())
 	}
 	if m.diff.Write(c) {
-		m.draft = d
+		m.draft, m.all.sought = d, sought{}
 		m.inList = false
 	}
 }
@@ -125,8 +127,7 @@ func (m *model) editHere() tea.Cmd {
 	if !ok {
 		return m.say(text.Const("no comment here"))
 	}
-	m.rewrite(id)
-	return nil
+	return m.rewrite(id)
 }
 
 // deleteHere deletes the comment of the cursor the second time.
@@ -246,7 +247,7 @@ func (m *model) insert(s string) tea.Cmd {
 }
 
 func (m *model) onPaste(s string) tea.Cmd {
-	if w, ok := m.over.(writer); ok && !m.writing() {
+	if w := m.typesInto(); w != nil && !m.writing() {
 		m.hush()
 		return w.insert(s)
 	}
@@ -279,6 +280,10 @@ func (m *model) doWriting(a keymap.Action) tea.Cmd {
 
 // pressDiff is a press in the pane of the diff, in row y of the screen.
 func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
+	if _, ok := h.Target.(barPlace); ok {
+		m.bar.press(h.X - m.bar.at)
+		return nil
+	}
 	now := time.Now()
 	soon := now.Sub(m.pressed) < doublePress
 	m.pressed = now
@@ -286,7 +291,7 @@ func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
 	switch m.diff.Press(h, soon) {
 	case diffpane.OnBar:
 		l := m.layout()
-		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, y, m.inside(l.diff, l.narrow).h)
+		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, y, m.diffRows(l).h)
 	case diffpane.OnLine:
 		m.drag.lines, m.drag.y = true, y
 	case diffpane.Waits:

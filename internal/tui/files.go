@@ -121,6 +121,9 @@ type all struct {
 	// written nothing moves.
 	pending *allMsg
 	asked   bool // by the user, who is told that it was done
+	// sought is a place whose file is not in the list, until the next listing
+	// tells whether it is there now.
+	sought sought
 
 	// due tells that the file on the screen is to be read again, and reading the
 	// request that does it.
@@ -138,6 +141,16 @@ type all struct {
 	followed string
 	// recent are the files that places are kept of, the latest last.
 	recent []string
+}
+
+// sought is a place to go to, and the file that was on the screen when it was
+// asked for: who goes elsewhere meanwhile stays there.
+type sought struct {
+	spot
+	from string
+	// listed tells that the files were listed since, and that only the list on
+	// the screen is still to come.
+	listed bool
 }
 
 type allMsg struct {
@@ -261,20 +274,26 @@ func (m *model) takeAll(u allMsg) tea.Cmd {
 	m.all.err = u.Err
 	asked := m.all.asked
 	m.all.asked = false
+	at := m.all.sought
+	m.all.sought = sought{}
 	if u.Err != nil {
 		m.log.Debug("the files are not listed", logging.KeyError, u.Err)
 		m.showNote()
-		if m.all.known != nil && (was == nil || asked) {
+		if m.all.known != nil && (was == nil || asked || at.path != "") {
 			return m.say(text.Concat(text.Const("refresh failed: "), text.Clean(u.Err.Error()).Line()))
 		}
 		return nil
 	}
 	m.all.due, m.looking.due = true, true
+	if m.all.known == nil {
+		at, m.landing = sought{spot: m.landing}, spot{}
+	} else if l, _ := m.list.Shown(); l.Path != at.from {
+		at = sought{}
+	}
 	var cmds []tea.Cmd
 	if asked {
 		cmds = append(cmds, m.say(text.Const("read the files again")))
 	}
-	first := m.all.known == nil
 	if u.list != nil {
 		m.all.known = u.Files
 	}
@@ -282,13 +301,15 @@ func (m *model) takeAll(u allMsg) tea.Cmd {
 	case len(m.all.opened) > 0 || u.list != nil && u.list.turn != m.all.turn:
 		// The list was begun with the folders as they were before, and to show it
 		// could take the file on the screen away.
+		m.all.sought = at
+		m.all.sought.listed = true
 		cmds = append(cmds, m.relist(true))
 	case u.list != nil:
 		m.list.Set(u.list.list, u.Files.Left)
 		m.forgetGone()
-		if first {
-			cmds = append(cmds, m.land())
-		}
+		fallthrough
+	default:
+		cmds = append(cmds, m.landSought(at.spot))
 	}
 	m.showNote()
 	return tea.Batch(append(cmds, m.follow())...)
@@ -407,10 +428,35 @@ func (m *model) takeRelisted() tea.Cmd {
 	if l.turn != m.all.turn || l.files != m.all.known {
 		return nil
 	}
+	was, _ := m.list.Shown() // the list goes elsewhere by itself when that is gone
 	m.all.opened, m.all.opening = l.opened, false
 	m.list.Set(l.list, l.files.Left)
 	m.forgetGone()
-	return m.follow()
+	at := m.all.sought
+	if !at.listed {
+		return m.follow()
+	}
+	m.all.sought = sought{}
+	if at.from != "" && was.Path != at.from {
+		at = sought{}
+	}
+	return tea.Batch(m.landSought(at.spot), m.follow())
+}
+
+// landSought goes to a file that the list may have now, and else tells why it
+// has not.
+func (m *model) landSought(at spot) tea.Cmd {
+	switch {
+	case at.path == "":
+	case m.list.ShowFile(at.path):
+		m.landing = at
+	case m.all.known.Left > 0:
+		return m.say(text.Concat(text.Name(at.path), text.Const(" is not among the "), draw.Grouped(len(m.all.known.Paths)),
+			text.Const(" files listed: Files stays where it was")))
+	default:
+		return m.say(text.Concat(text.Name(at.path), text.Const(" is not there any more: Files stays where it was")))
+	}
+	return nil
 }
 
 // readWhole reads the file that is chosen, and follows its comments to the
@@ -487,6 +533,7 @@ func (m *model) onWhole(msg wholeMsg) tea.Cmd {
 	switch {
 	case same: // nothing on the screen is to be disturbed
 		m.showComments()
+		m.goLand()
 	case msg.text == nil:
 		at := m.leave(m.chosen)
 		m.unrender()

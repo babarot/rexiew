@@ -50,6 +50,9 @@ type model struct {
 	turns turns
 	comments
 	following
+	seeking
+	searching
+	editing
 	looking looking
 	out     outgoing
 	message message
@@ -98,6 +101,8 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		rendering: rendering{rendered: o.Settings.Start.Markdown == config.MarkdownRendered},
 		comments:  comments{store: o.Comments, set: comment.NewSet(time.Now), lost: map[string]bool{}},
 		following: following{tree: o.Worktree},
+		searching: searching{searcher: o.Search},
+		editing:   editing{editor: o.Editor},
 		out:       outgoing{agents: o.Agents, why: o.NoAgents, beside: o.Beside, root: o.Root, over: make(chan sent, 1)},
 		size: listSize{store: o.Store, columns: o.Kept.ListWidth, rows: o.Kept.ListHeight,
 			set: o.Settings.FileList.Width},
@@ -131,10 +136,13 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	cmd := tea.Batch(m.take(msg), m.goOn())
 	// What was taken in can have been what held keys were waiting for.
-	for len(m.held) > 0 && !m.waiting() {
+	for len(m.held) > 0 && !m.waiting() && !m.needsLines(m.held[0].name) {
 		key := m.held[0]
 		m.held = m.held[1:]
 		cmd = tea.Batch(cmd, m.pressHeld(key), m.goOn())
+		if m.opening { // the rest was typed for the editor
+			m.held = nil
+		}
 	}
 	m.arrange()
 	return m, cmd
@@ -160,13 +168,14 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	case tea.PasteMsg:
 		return m.onPaste(msg.Content)
 	case tea.MouseClickMsg:
+		m.message.drops = false
 		return m.onClick(msg.Mouse())
 	case tea.MouseMotionMsg:
 		return m.onDrag(msg.Mouse())
 	case tea.MouseReleaseMsg:
 		return m.onRelease()
 	case tea.MouseWheelMsg:
-		m.onWheel(msg.Mouse())
+		return m.onWheel(msg.Mouse())
 
 	case updateMsg:
 		return m.onRead(msg.Update)
@@ -182,6 +191,22 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onHistory(msg)
 	case pickTapOverMsg:
 		m.onPickTapOver(msg)
+	case allNamesMsg:
+		return m.onAllNames(msg)
+	case filesMsg:
+		return m.onFiles(msg)
+	case foundMsg:
+		return m.onFound(msg)
+	case searchTapOverMsg:
+		m.onSearchTapOver(msg)
+	case previewMsg:
+		return m.onPreview(msg)
+	case previewColorsMsg:
+		m.onPreviewColors(msg)
+	case editorMsg:
+		return m.onEditor(msg)
+	case editedMsg:
+		return m.onEdited(msg)
 	case followedMsg:
 		return m.onFollowed(msg)
 	case lookedMsg:
@@ -285,6 +310,12 @@ func (m *model) setPen(p draw.Pen) {
 		over.help.SetPen(p)
 	case *basesPopup:
 		over.filter.SetPen(p)
+	case *searchPopup:
+		over.field.SetPen(p)
+		over.preview.pane.SetPen(p)
+	}
+	if m.bar != nil {
+		m.bar.field.SetPen(p)
 	}
 }
 

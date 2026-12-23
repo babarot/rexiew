@@ -5,7 +5,6 @@ import (
 
 	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/comment"
-	"github.com/babarot/rexiew/internal/diff"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
@@ -90,26 +89,7 @@ func (m *model) here() spot {
 	if m.lines == nil || m.shown.Path == "" {
 		return spot{path: m.chosen.Path}
 	}
-	at := spot{path: m.shown.Path}
-	c, ok := m.diff.Cursor()
-	if !ok {
-		return at
-	}
-	return spot{at.path, lineNow(m.lines.Rows, c.Row)}
-}
-
-func lineNow(rows []diff.Row, at int) int {
-	for _, r := range rows[at:] {
-		if r.New != 0 {
-			return r.New
-		}
-	}
-	for at--; at >= 0; at-- {
-		if n := rows[at].New; n != 0 {
-			return n
-		}
-	}
-	return 0
+	return spot{m.shown.Path, m.diff.LineNow()}
 }
 
 // toTab goes to a tab, to the same line of the same file when the tab has it.
@@ -125,11 +105,12 @@ func (m *model) switchTab(t tab, at spot) tea.Cmd {
 	if m.lines != nil && m.has(m.shown.Path) { // it can be gone, with the next one on its way
 		m.places[m.shown.Path] = m.diff.Place()
 	}
+	m.closeBar()
 	m.unask()
 	m.diff.ClearChoice()
 	m.forget()
 	m.unrender()
-	m.target, m.heading = target{}, false
+	m.target, m.heading, m.all.sought = target{}, false, sought{}
 	m.held = nil
 	m.tab = t
 	m.desk, m.away = m.away, m.desk
@@ -185,7 +166,8 @@ func (m *model) backToChanges() tea.Cmd {
 }
 
 // land has the list show the file that was on the screen in the other tab, when
-// it is here too, and tells when it is not.
+// it is here too, and tells when it is not. Files looks for it once more first,
+// as its list can be older than the file.
 func (m *model) land() tea.Cmd {
 	at := m.landing
 	if at.path == "" {
@@ -196,7 +178,10 @@ func (m *model) land() tea.Cmd {
 	}
 	m.landing = spot{}
 	if m.tab == filesTab {
-		return m.say(text.Concat(text.Name(at.path), text.Const(" is not there any more: Files stays where it was")))
+		l, _ := m.list.Shown()
+		m.all.sought = sought{spot: at, from: l.Path}
+		m.all.from.Refresh()
+		return nil
 	}
 	return m.say(text.Concat(text.Name(at.path), text.Const(" has no changes: Changes stays where it was")))
 }

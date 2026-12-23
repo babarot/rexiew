@@ -88,8 +88,14 @@ func (m *model) screen() picture {
 // panes draws the panes and what is between them.
 func (m *model) panes(p *picture, l layout) {
 	v := m.diff.View()
-	diff := m.pane(l.diff, l.narrow, m.diff.Title(), v.Lines, !m.listFocused())
 	at := m.inside(l.diff, l.narrow)
+	if m.bar != nil && at.h > 0 {
+		row, places := m.bar.view()
+		v.Lines = append(slices.Clip(v.Lines), row)
+		v.Places = append(slices.Clip(v.Places), places.Move(0, len(v.Lines)-1)...)
+		v.Cursor = &draw.Point{X: m.bar.cursor().X, Y: len(v.Lines) - 1}
+	}
+	diff := m.pane(l.diff, l.narrow, m.diff.Title(), v.Lines, !m.listFocused())
 	p.places = append(p.places, draw.Place{X: l.diff.x, Y: l.diff.y, W: l.diff.w, H: l.diff.h, Target: diffPlace{}})
 	p.add(v.Places, at.x, at.y, func(t any) any { return diffPlace{t} })
 	if v.Cursor != nil {

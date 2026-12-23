@@ -75,6 +75,9 @@ type shaped struct {
 	code   int
 	starts []int
 	spans  *spans // nil until it is drawn
+	// marked are the words that are looked for, and markedFor which those are.
+	marked    []diff.Span
+	markedFor string
 }
 
 // longLine is the length from which a line is kept as it was broken.

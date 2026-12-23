@@ -110,6 +110,8 @@ type Options struct {
 
 	Comments Comments
 	Worktree Worktree
+	Search   Searcher
+	Editor   Editor
 	// Root is the path of the worktree's top folder.
 	Root string
 

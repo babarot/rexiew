@@ -380,7 +380,7 @@ func TestHeldSend(t *testing.T) {
 		w.wantTexts("syS")
 		w.wantSent("")
 	})
-	in(t, 170, 40, nil, func(w *world) { // the comment has no box to type it in
+	in(t, 170, 40, nil, func(w *world) { // the box for the comment comes with the lines
 		w.files(shop()...)
 		w.writes("Total()", "here")
 		w.wait = time.Second
@@ -388,10 +388,13 @@ func TestHeldSend(t *testing.T) {
 		w.want("the file is still loading")
 		w.pass(patience)
 		w.want("Loading the file…")
-		w.keys("c", "s", "y")
+		w.keys("s")
 		w.want("the file is still loading")
+		w.keys("c", "s", "y")
 		w.pass(5 * time.Second)
+		w.want("│ sy ")
 		w.wantSent("")
+		w.keys("esc")
 		if len(w.copied) > 0 {
 			t.Errorf("copied %q", w.copied)
 		}

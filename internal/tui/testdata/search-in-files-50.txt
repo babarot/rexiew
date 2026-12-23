@@ -1,0 +1,40 @@
+ uncommitted       ‹ 2 Files ›                2/3 
+ ‹  LICENSE  ›                                    
+   24  term 24                                   ↑
+   25  term 25                                   │
+   26  term 26                                   │
+   27  term 27                                   │
+   28  term 28                                   │
+   29  term 29                                   │
+   30  term 30                                   │
+   31  term 31                                   │
+   32  term 32                                   │
+   33  term 33                                   │
+   34  term 34                                   │
+   35  term 35                                   │
+   36  term 36                                   │
+   37  term 37                                   │
+   38  term 38                                   █
+   39  term 39                                   █
+   40  term 40                                   █
+   41  term 41                                   █
+   42  term 42                                   █
+   43  term 43                                   █
+   44  term 44                                   █
+   45  term 45                                   █
+   46  term 46                                   █
+▎  47  term 47                                   █
+   48  term 48                                   █
+   49  term 49                                   █
+   50  term 50                                   █
+   51  term 51                                   █
+   52  term 52                                   █
+   53  term 53                                   █
+   54  term 54                                   █
+   55  term 55                                   █
+   56  term 56                                   █
+   57  term 57                                   █
+   58  term 58                                   █
+   59  term 59                                   █
+   60  term 60                                   ↓
+ opened in Files: it has no changes               

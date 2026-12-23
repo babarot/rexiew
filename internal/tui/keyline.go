@@ -244,6 +244,8 @@ func (m *model) row() []hint {
 		hs = m.over.hints()
 	case m.writing():
 		hs = m.writingHints()
+	case m.bar != nil:
+		hs = m.bar.hints()
 	case m.asking == askQuit:
 		drop := text.Concat(text.Const("drop "), plural(m.set.Len(), text.Const(" comment"), text.Const(" comments")), text.Const(" and quit"))
 		hs = []hint{m.hint(keymap.QuitDiscard, keymap.InDiff, drop), m.hint(keymap.Escape, keymap.InDiff, text.Const("keep"))}

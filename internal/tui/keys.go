@@ -48,14 +48,21 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	if m.writing() {
 		return m.onTyped(k)
 	}
-	if w, ok := m.over.(writer); ok && len(m.held) == 0 {
+	if w := m.typesInto(); w != nil && len(m.held) == 0 {
 		return m.typeInto(w, k)
+	}
+	if m.opening {
+		return m.typedForEditor(k)
 	}
 	m.presses++
 	var cmds []tea.Cmd
 	for _, name := range keyNames(k) {
-		if len(m.held) > 0 || m.waiting() {
-			if a, ok := m.lookup(name); (!ok || !worksWhileWaiting(a)) && !m.goesOut(a) && !m.goesOn(a) && !m.jumpsAhead(a) {
+		if cmd, ok := m.dropped(name); ok {
+			cmds = append(cmds, cmd)
+			continue
+		}
+		if len(m.held) > 0 || m.waiting() || m.needsLines(name) {
+			if a, ok := m.lookup(name); (!ok || !m.getsOut(a)) && !m.goesOut(a) && !m.goesOn(a) && !m.jumpsAhead(a) {
 				m.held = append(m.held, heldKey{name, m.presses})
 				continue
 			}
@@ -67,11 +74,14 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// worksWhileWaiting is for what gets one out of a wait.
-func worksWhileWaiting(a keymap.Action) bool {
+// getsOut is for what gets one out of a wait. A letter does not when it can be
+// one of a text.
+func (m *model) getsOut(a keymap.Action) bool {
 	switch a {
-	case keymap.Quit, keymap.QuitDiscard, keymap.Interrupt:
+	case keymap.Interrupt:
 		return true
+	case keymap.Quit, keymap.QuitDiscard:
+		return !m.heldOpener()
 	}
 	return false
 }
@@ -109,14 +119,31 @@ func (m *model) jumpsAhead(a keymap.Action) bool {
 	default:
 		return false
 	}
-	return !slices.ContainsFunc(m.held, func(k heldKey) bool {
+	return !m.heldOpener()
+}
+
+// heldOpener reports whether a key is held that can open something to write in.
+func (m *model) heldOpener() bool {
+	return slices.ContainsFunc(m.held, func(k heldKey) bool {
 		opens, _ := m.lookup(k.name)
 		switch opens {
-		case keymap.Comment, keymap.Edit, keymap.Enter, keymap.BasePick, keymap.Comments:
+		case keymap.Comment, keymap.Edit, keymap.Enter, keymap.BasePick, keymap.Comments,
+			keymap.Search, keymap.Find, keymap.GotoLine:
 			return true
 		}
 		return false
 	})
+}
+
+// needsLines reports whether a key is for lines that are not there yet. It
+// waits for them though others go on to the next file: what is typed after it
+// is a comment, or meant for the editor.
+func (m *model) needsLines(name string) bool {
+	if m.over != nil || m.bar != nil || m.writing() || !m.coming() {
+		return false
+	}
+	a, _ := m.lookup(name)
+	return a == keymap.Comment || !m.listFocused() && (a == keymap.Edit || a == keymap.Enter)
 }
 
 func sends(a keymap.Action) bool {
@@ -133,6 +160,9 @@ func (m *model) coming() bool {
 // pressHeld is pressKey for a key that was held. One that sends does not: it
 // was pressed before what it would send was on the screen.
 func (m *model) pressHeld(k heldKey) tea.Cmd {
+	if cmd, ok := m.dropped(k.name); ok {
+		return cmd
+	}
 	if a, ok := m.lookup(k.name); ok && sends(a) && !m.writing() {
 		return m.say(text.Concat(text.Clean(k.name).Line(), text.Const(" came too early: press it again")))
 	}
@@ -146,10 +176,20 @@ func (m *model) lookup(name string) (keymap.Action, bool) {
 	switch {
 	case m.over != nil:
 		in = m.over.keys()
+	case m.bar != nil:
+		in = keymap.InFilter
 	case m.listFocused():
 		in = keymap.InList
 	}
-	return m.settings.Keys.Lookup(name, in)
+	a, ok := m.settings.Keys.Lookup(name, in)
+	if !ok && in == keymap.InList {
+		// They are about the file, which is beside the list, and without them what
+		// is typed next would be keys.
+		if a, ok = m.settings.Keys.Lookup(name, keymap.InDiff); a != keymap.Find && a != keymap.GotoLine && a != keymap.Comment {
+			return "", false
+		}
+	}
+	return a, ok
 }
 
 func (m *model) pressKey(k heldKey) tea.Cmd {
@@ -158,7 +198,7 @@ func (m *model) pressKey(k heldKey) tea.Cmd {
 		m.hush()
 		return m.typeName(k.name)
 	}
-	if w, ok := m.over.(writer); ok {
+	if w := m.typesInto(); w != nil {
 		m.hush()
 		if s, ok := typed(k.name); ok {
 			return w.insert(s)
@@ -204,6 +244,8 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.doWriting(a)
 	case m.over != nil:
 		return m.over.do(a)
+	case m.bar != nil && a != keymap.TabChanges && a != keymap.TabAllFiles: // those are pressed in the header
+		return m.bar.do(a)
 	case a == keymap.QuitDiscard:
 		return m.quitDropping()
 	case m.asking == askQuit && a == keymap.Escape:
@@ -246,6 +288,13 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.openBases()
 	case keymap.CommitPick:
 		return m.openCommits()
+	case keymap.Search:
+		return m.openSearch()
+	case keymap.Find, keymap.GotoLine:
+		return m.openBar(a == keymap.GotoLine)
+	case keymap.Comment: // from the list
+		m.inList = false
+		return m.comment()
 	case keymap.Wrap:
 		m.settings.Diff.Wrap = !m.settings.Diff.Wrap
 		m.diff.SetSettings(m.settings.Diff)
@@ -291,7 +340,7 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 	_, lines := m.diff.Cursor()
 	if !lines && m.current() {
 		switch a {
-		case keymap.Enter, keymap.Comment, keymap.Select, keymap.SelectDown, keymap.Delete, keymap.NextChange, keymap.PrevChange:
+		case keymap.Select, keymap.SelectDown, keymap.Delete, keymap.NextChange, keymap.PrevChange:
 			return m.say(text.Const("no lines to comment on here")), true
 		}
 	}
@@ -303,9 +352,10 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 	case keymap.Comment:
 		return m.comment(), true
 	case keymap.Edit:
-		if lines {
+		if _, ok := m.diff.Here(); ok {
 			return m.editHere(), true
 		}
+		return m.openEditor(), true
 	case keymap.Delete:
 		if lines {
 			return m.deleteHere(), true
@@ -471,7 +521,7 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine,
 		keymap.Send, keymap.SendTo, keymap.Copy,
 		keymap.ScopeNext, keymap.BasePick, keymap.CommitPick,
-		keymap.TabChanges, keymap.TabAllFiles:
+		keymap.TabChanges, keymap.TabAllFiles, keymap.Search, keymap.Find, keymap.GotoLine:
 		return true
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
 		keymap.ListGrow, keymap.ListShrink, keyhelp.DragBorder:

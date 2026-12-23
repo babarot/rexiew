@@ -134,7 +134,7 @@ func TestWrite(t *testing.T) {
 			w.keys("c", "space", "enter")
 			w.wantTexts("escq?\nover\nlines!")
 			w.keys("e")
-			w.want("no comment here")
+			w.want("opened cart/cart.go:40")
 		})
 	}
 }
@@ -587,7 +587,7 @@ func TestRereadWaits(t *testing.T) {
 		w.wait = 300 * time.Millisecond
 		files[1] = changed("cart/cart.go", oldCart, "// new\n"+newCart)
 		w.files(files...)
-		w.keys("/") // not in this version yet
+		w.keys(",") // not in this version yet
 		w.toLine("SKU ==")
 		w.keys("c")
 		w.types("why")
@@ -986,9 +986,7 @@ func TestNotPlacedYet(t *testing.T) {
 			if w.m.writing() {
 				t.Fatalf("%s opens a comment that cannot be seen", name)
 			}
-			if name != "rewrite" { // nothing on the screen asks for that one
-				w.want("just being placed")
-			}
+			w.want("just being placed")
 			w.wantNot("edit comment")
 		}
 		w.send(nil) // now it is placed

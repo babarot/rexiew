@@ -7,7 +7,7 @@
 │                   the same table: "c" is also keys.diff.edit; c is used  │
 │                   config.toml: keys.diff.coment: not an action; c is     │
 │                   used (did you mean keys.diff.comment?)                 │
-│   e               edit the comment on the line                           │
+│   e               edit the comment, else open the editor                 │
 │                   config.toml: keys.diff.edit: its key is taken in the   │
 │                   same table: "c" is also keys.diff.comment; e is used   │
 │   d               delete the comment the cursor is on                    │
