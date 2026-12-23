@@ -195,6 +195,9 @@ type (
 	barTarget    struct{}
 )
 
+// OnBar reports whether a place of the View is that of the scrollbar.
+func OnBar(target any) bool { _, ok := target.(barTarget); return ok }
+
 // Press does what a press at a place of the last View asks for. A folder is
 // folded or unfolded and a file is shown, in the popup of a narrow screen only
 // by the second press on it. The scrollbar follows the mouse when each row it
@@ -204,7 +207,7 @@ func (p *Pane) Press(h draw.Hit) Did {
 	switch t := h.Target.(type) {
 	case barTarget:
 		p.free = true
-		p.scrollTo(p.bar().Press(h.Y))
+		p.scrollTo(p.bar().Press(h))
 		return Scrolled
 	case fileTarget:
 		if i, ok := p.find(t.path); ok && p.rows[p.rowOf[i]] == i {

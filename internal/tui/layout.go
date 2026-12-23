@@ -8,6 +8,9 @@ const (
 	// narrowWidth is where the form for a phone held upright ends. There is no
 	// room for a second pane below it.
 	narrowWidth = 80
+	// fingerReach is how many blanks beside a button count as it there, for a
+	// finger.
+	fingerReach = 3
 
 	autoPercent = 22 // of the width of the screen, for the list
 	autoMost    = 40 // columns

@@ -59,7 +59,7 @@ type model struct {
 	out     outgoing
 	message message
 	drag    drag
-	dragOn  timer     // goes on with the lines while the mouse is past the edge
+	dragOn  timer     // for what a drag does by itself, and ends with it
 	pressed time.Time // when the diff was pressed last
 
 	asking  question
@@ -168,18 +168,22 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		over := m.onRelease() // where it was pressed is elsewhere now
 		m.width, m.height = msg.Width, msg.Height
-		m.letGo()
+		return over
 	case timeUpMsg:
 		return onTimeUp(msg)
 	case tea.KeyPressMsg:
-		return m.onKey(msg.Key())
+		return tea.Batch(m.lostRelease(), m.onKey(msg.Key()))
 	case tea.PasteMsg:
 		return m.onPaste(msg.Content)
 	case tea.MouseClickMsg:
 		m.message.drops = false
 		return m.onClick(msg.Mouse())
 	case tea.MouseMotionMsg:
+		if msg.Button != tea.MouseLeft {
+			return m.lostRelease()
+		}
 		return m.onDrag(msg.Mouse())
 	case tea.MouseReleaseMsg:
 		return m.onRelease()

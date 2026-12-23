@@ -175,7 +175,7 @@ func (p *Popup) Press(h draw.Hit) Did {
 		p.toggle(t.id)
 		return Toggled
 	case barTarget:
-		p.scrollTo(p.bar().Press(h.Y))
+		p.scrollTo(p.bar().Press(h))
 		return Scrolled
 	}
 	return Nothing

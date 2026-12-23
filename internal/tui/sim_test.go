@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"maps"
 	"math/rand/v2"
@@ -22,9 +23,13 @@ import (
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/lastturn"
 	"github.com/babarot/rexiew/internal/send"
+	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 	"github.com/babarot/rexiew/internal/turn"
 )
+
+// more is for looking longer: go test -run Simulation -more 5.
+var more = flag.Uint64("more", 1, "run the simulations with so many times the seeds")
 
 // TestSimulation mixes keys, the mouse, sizes, changes of the files and
 // answers that come late, in an order made from the seed. After each step the
@@ -40,7 +45,7 @@ func TestSimulation(t *testing.T) {
 }
 
 func simulate(t *testing.T, quoted *atomic.Int64) {
-	for seed := range uint64(60) {
+	for seed := range 60 * *more {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			rnd := rand.New(rand.NewPCG(seed, 1))
@@ -77,7 +82,7 @@ func TestSendSimulation(t *testing.T) {
 	t.Parallel()
 	var sent atomic.Int64
 	t.Run("seeds", func(t *testing.T) {
-		for seed := range uint64(40) {
+		for seed := range 40 * *more {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
 				in(t, widths[seed%3], 40, nil, func(w *world) {
@@ -117,7 +122,7 @@ func TestRenderedSimulation(t *testing.T) {
 	}
 	var all, turns, written atomic.Int64
 	t.Run("seeds", func(t *testing.T) {
-		for seed := range uint64(20) {
+		for seed := range 20 * *more {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
 				in(t, widths[seed%3], 30, nil, func(w *world) {
@@ -230,6 +235,9 @@ func (s *simulation) step() {
 	x, y := s.rnd.IntN(s.m.width+2)-1, s.rnd.IntN(s.m.height+2)-1
 	var what string
 	var msg tea.Msg
+	if s.rnd.IntN(20) == 0 {
+		s.drags()
+	}
 	if !s.sending && !s.reading && s.rnd.IntN(25) == 0 {
 		s.asksForField()
 	}
@@ -339,6 +347,64 @@ func (s *simulation) step() {
 	if settled {
 		// Here the program goes on. A quit can still wait for a send.
 		s.quit, s.asked = false, s.m.out.leaving
+	}
+}
+
+// drags takes hold of a scrollbar or of the gap, when there is one, and drags it
+// while other things go on. The release can get lost.
+func (s *simulation) drags() {
+	s.t.Helper()
+	var there draw.Places
+	for _, p := range s.m.screen().places {
+		if _, gap := p.Target.(gapPlace); gap || p.W == 1 && p.H >= 3 {
+			there = append(there, p)
+		}
+	}
+	if len(there) == 0 {
+		return
+	}
+	p := there[s.rnd.IntN(len(there))]
+	_, gap := p.Target.(gapPlace)
+	x, y := p.X+s.rnd.IntN(p.W), p.Y+s.rnd.IntN(p.H)
+	s.log = append(s.log, fmt.Sprintf("hold %T at %d,%d", p.Target, x, y))
+	s.take(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	if gap && !s.m.holdsGap() {
+		s.t.Fatal("a press on the gap does not hold it")
+	}
+	for range s.rnd.IntN(6) {
+		switch n := s.rnd.IntN(12); n {
+		case 0:
+			s.log = append(s.log, "meanwhile "+s.change())
+		case 1:
+			s.log = append(s.log, "meanwhile "+s.session())
+		case 2, 3:
+			d := time.Duration(s.rnd.IntN(60)) * time.Millisecond
+			s.log = append(s.log, "meanwhile "+d.String())
+			s.pass(d)
+		}
+		x, y = s.rnd.IntN(s.m.width+20)-10, s.rnd.IntN(s.m.height+20)-10
+		s.log = append(s.log, fmt.Sprintf("drag to %d,%d", x, y))
+		s.take(tea.MouseMotionMsg{X: x, Y: y, Button: tea.MouseLeft})
+	}
+	var end tea.Msg
+	switch s.rnd.IntN(8) {
+	case 0: // whatever is next has to do
+		s.down = true
+		s.log = append(s.log, "no release")
+		return
+	case 1:
+		end = tea.MouseMotionMsg{X: x, Y: y}
+	case 2:
+		end = keyPress("j")
+	case 3:
+		end = tea.WindowSizeMsg{Width: 1 + s.rnd.IntN(200), Height: 1 + s.rnd.IntN(50)}
+	default:
+		end = tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft}
+	}
+	s.log = append(s.log, fmt.Sprintf("ended by %T %v", end, end))
+	s.take(end)
+	if s.m.drag != nil {
+		s.t.Fatalf("%T is still held after %T %v", s.m.drag, end, end)
 	}
 }
 
@@ -651,6 +717,9 @@ func (s *simulation) quiet() {
 		}
 	}()
 	s.send(tea.MouseReleaseMsg{})
+	if s.m.drag != nil || s.m.dragOn.runs {
+		s.t.Errorf("%T is still held after the release", s.m.drag)
+	}
 	s.notes.mu.Lock()
 	s.notes.err, s.notes.wait = nil, 0
 	s.notes.mu.Unlock()

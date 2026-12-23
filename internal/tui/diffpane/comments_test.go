@@ -809,9 +809,8 @@ func TestTap(t *testing.T) {
 	}
 	p.Release()
 	y := at(t, p, "+ select")
-	// The blanks beside a button are a part of it.
 	i := p.pen.Width(text.Code(strings.SplitAfter(screen(t, p)[y], "+ select")[0]))
-	if got := p.Press(p.View().Places.At(i+3, y), false); got != OnLine {
+	if got := p.Press(p.View().Places.At(i, y), false); got != OnLine {
 		t.Errorf("the button is %d", got)
 	}
 	p.Release()

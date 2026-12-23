@@ -29,7 +29,7 @@ func (p Pen) Labels(labels ...Label) (Line, Places) {
 		x := l.width
 		l = l.with(b.Run, p.Width(b.Text))
 		if b.Target != nil && l.width > x {
-			at = append(at, Place{X: x, W: l.width - x, H: 1, Target: b.Target})
+			at = append(at, Place{X: x, W: l.width - x, H: 1, Target: b.Target, Small: true})
 		}
 	}
 	return l, at

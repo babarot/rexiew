@@ -82,6 +82,9 @@ func (m *model) screen() picture {
 	if p.cursor != nil && p.cursor.Y >= m.height {
 		p.cursor = nil
 	}
+	if l.narrow {
+		p.places = m.pen.Reach(p.lines, p.places, fingerReach)
+	}
 	return p
 }
 
@@ -136,7 +139,7 @@ func (m *model) panes(p *picture, l layout) {
 	if m.position == config.PositionLeft || m.position == config.PositionTop {
 		first, second = list, diff
 	}
-	if m.drag.gap && m.framed() {
+	if m.holdsGap() && m.framed() {
 		m.light(first, l.stacked, true)
 		m.light(second, l.stacked, false)
 	}
@@ -193,7 +196,7 @@ func (m *model) gap(l layout) []draw.Line {
 		return draw.Run{Text: t, Style: draw.Style{Ink: ink, Ground: plain.Ground}}
 	}
 	mark := plain.Faint
-	if m.drag.gap {
+	if m.holdsGap() {
 		mark = plain.Frame
 	}
 	if l.stacked {

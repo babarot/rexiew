@@ -134,7 +134,7 @@ func (m *model) browseChosen() tea.Cmd {
 }
 
 // pressPull is a press in the PR tab, in row y of the screen.
-func (m *model) pressPull(h draw.Hit, y int, l layout) tea.Cmd {
+func (m *model) pressPull(h draw.Hit, y int) tea.Cmd {
 	m.unask()
 	p := m.pr.pane
 	switch t := h.Target.(type) {
@@ -144,7 +144,7 @@ func (m *model) pressPull(h draw.Hit, y int, l layout) tea.Cmd {
 		m.pr.inList = false
 		h.Target = t.target
 		if p.PressBody(h) == prpane.Scrolled {
-			m.hold(func(h draw.Hit) { p.PressBody(h) }, h, y, m.inside(l.diff, l.narrow).h)
+			m.hold(func(h draw.Hit) { p.PressBody(h) }, h, y)
 		}
 	case pullListPlace:
 		// As in the list of files, the pane learns of the focus after this.
@@ -155,7 +155,7 @@ func (m *model) pressPull(h draw.Hit, y int, l layout) tea.Cmd {
 		m.pressed = now
 		switch p.PressList(h) {
 		case prpane.Scrolled:
-			m.hold(func(h draw.Hit) { p.PressList(h) }, h, y, m.inside(l.list, false).h)
+			m.hold(func(h draw.Hit) { p.PressList(h) }, h, y)
 		case prpane.Again:
 			if i, _ := p.Chosen(); soon && i.Kind == prpane.Thread {
 				return m.visitThread(false)
@@ -278,11 +278,7 @@ func (m *model) pullRow(p *picture) {
 		p.row(m.pen.Fit(draw.Join(draw.Blank(1, ink.Ground), m.pen.Line(m.pr.pane.ListTitle()...)), m.width, ink.Ground), nil)
 		return
 	}
-	prev := m.label(text.Const("‹  "), ink.Faint, false, keymap.PrevFile)
-	next := m.label(text.Const("  ›"), ink.Faint, false, keymap.NextFile)
-	room := m.width - 1 - m.pen.Width(prev.Text) - m.pen.Width(next.Text)
-	name := m.label(m.cut(m.pr.pane.Name(), room), ink.Name, false, keymap.ListHide)
-	line, places := m.pen.Labels(m.label(text.Const(" "), nil, false, ""), prev, name, next)
+	line, places := m.between(m.pr.pane.Name(), m.width)
 	p.row(m.pen.Fit(line, m.width, ink.Ground), places)
 }
 

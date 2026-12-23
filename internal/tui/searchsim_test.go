@@ -20,7 +20,7 @@ func TestSearchSimulation(t *testing.T) {
 	t.Parallel()
 	var landed, edited, searched atomic.Int64
 	t.Run("seeds", func(t *testing.T) {
-		for seed := range uint64(20) {
+		for seed := range 20 * *more {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
 				in(t, widths[seed%3], 5+int(seed), nil, func(w *world) {

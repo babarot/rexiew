@@ -129,7 +129,7 @@ func TestResizeList(t *testing.T) {
 		}
 		// It cannot be dragged out of the screen.
 		for _, x := range []int{-5, 0, 169, 300} {
-			w.send(tea.MouseClickMsg{X: w.m.layout().gap.x, Y: 20, Button: tea.MouseLeft}, tea.MouseMotionMsg{X: x, Y: 3}, tea.MouseReleaseMsg{})
+			w.send(tea.MouseClickMsg{X: w.m.layout().gap.x, Y: 20, Button: tea.MouseLeft}, tea.MouseMotionMsg{X: x, Y: 3, Button: tea.MouseLeft}, tea.MouseReleaseMsg{})
 			if n := width(); n < 25 || n > 102 {
 				t.Errorf("dragged to %d it is %d wide", x, n)
 			}
@@ -139,7 +139,7 @@ func TestResizeList(t *testing.T) {
 		if h := w.m.layout().list.h; h != 8 || w.store.rows != 8 {
 			t.Errorf("< makes it %d high and keeps %d", h, w.store.rows)
 		}
-		w.send(tea.MouseClickMsg{X: 9, Y: w.m.layout().gap.y, Button: tea.MouseLeft}, tea.MouseMotionMsg{X: 9, Y: 25}, tea.MouseReleaseMsg{})
+		w.send(tea.MouseClickMsg{X: 9, Y: w.m.layout().gap.y, Button: tea.MouseLeft}, tea.MouseMotionMsg{X: 9, Y: 25, Button: tea.MouseLeft}, tea.MouseReleaseMsg{})
 		if h := w.m.layout().list.h; h != 13 || w.store.rows != 13 {
 			t.Errorf("dragged it is %d high and keeps %d", h, w.store.rows)
 		}

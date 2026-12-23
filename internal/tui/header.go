@@ -120,15 +120,18 @@ func (m *model) narrowHeader(p *picture) {
 	}
 	name := m.label(word, m.theme.Selected.Text, true, here)
 	name.Ground = m.theme.Selected.Ground
-	tab, tabs := m.pen.Labels(m.label(text.Const("‹ "), ink.Faint, false, back), name,
-		m.label(text.Const(" ›"), ink.Faint, false, on))
+	// Blanks are no part of what they stand beside, so that a finger on one is
+	// for the nearer of the two. See draw.Pen.Reach.
+	apart := m.label(text.Const(" "), nil, false, "")
+	tab, tabs := m.pen.Labels(m.label(text.Const("‹"), ink.Faint, false, back), apart, name,
+		apart, m.label(text.Const("›"), ink.Faint, false, on))
 	at := max((m.width-tab.Width())/2, 0)
 	word = text.Concat(text.Const(" "), scopeName(m.view.Scope))
 	labels := []draw.Label{m.label(word, ink.Faint, false, keymap.ScopeNext)}
 	if which, pick := m.comparedShort(); which != (text.Line{}) {
-		dot := text.Const(" · ")
-		which = m.cut(which, at-1-m.pen.Width(word)-m.pen.Width(dot))
-		labels = append(labels, m.label(text.Concat(dot, which), ink.Heading, false, pick))
+		dot := m.label(text.Const(" · "), ink.Heading, false, "")
+		which = m.cut(which, at-1-m.pen.Width(word)-m.pen.Width(dot.Text))
+		labels = append(labels, dot, m.label(which, ink.Heading, false, pick))
 	}
 	if m.pr.open {
 		labels = m.pullLabels(at-1, false)
@@ -158,13 +161,22 @@ func (m *model) narrowHeader(p *picture) {
 			m.label(text.Concat(text.Const(" -"), text.Int(f.Deleted), text.Const(" ")), ink.Deleted, false, ""))
 		counts = draw.Join(counts, changed)
 	}
-	prev := m.label(text.Const("‹  "), ink.Faint, false, keymap.PrevFile)
-	next := m.label(text.Const("  ›"), ink.Faint, false, keymap.NextFile)
-	// The name is what gives way when there is no room for all.
-	room := m.width - 1 - m.pen.Width(prev.Text) - m.pen.Width(next.Text) - 1 - counts.Width()
-	file := m.label(m.cut(text.Name(f.Path), room), ink.Name, false, keymap.ListHide)
-	line, places := m.pen.Labels(m.label(text.Const(" "), nil, false, ""), prev, file, next)
+	line, places := m.between(text.Name(f.Path), m.width-1-counts.Width())
 	p.row(m.ends(line, counts), places)
+}
+
+// between is a name with the ways to the one before and the next beside it, in at
+// most room columns. They stand off from it, so that a finger on the name, which
+// opens the list, is not on one of them. The name gives way when there is no room
+// for all.
+func (m *model) between(name text.Line, room int) (draw.Line, draw.Places) {
+	ink := m.theme.Plain
+	apart := m.label(text.Const("  "), nil, false, "")
+	back := m.label(text.Const("‹"), ink.Faint, false, keymap.PrevFile)
+	on := m.label(text.Const("›"), ink.Faint, false, keymap.NextFile)
+	const beside = 1 + 2*(1+2) // the blank before them all, and both ways
+	return m.pen.Labels(m.label(text.Const(" "), nil, false, ""), back, apart,
+		m.label(m.cut(name, room-beside), ink.Name, false, keymap.ListHide), apart, on)
 }
 
 // comparedShort is compared for a narrow screen, and what a tap on it does.

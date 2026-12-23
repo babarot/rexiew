@@ -99,22 +99,6 @@ func (p *Pane) drawButtons(b *box, lit bool, labels []label) (draw.Line, draw.Pl
 	return p.pen.Labels(out...)
 }
 
-// touch makes places in one row wider for a finger, over the blanks beside
-// them: those before the first, between two and after the last.
-func touch(at draw.Places, before, between, after int) {
-	for i := range at {
-		l, r := between/2, between-between/2
-		if i == 0 {
-			l = before
-		}
-		if i == len(at)-1 {
-			r = after
-		}
-		at[i].X -= l
-		at[i].W += l + r
-	}
-}
-
 // drawBox draws the rows of a box from one up to another. cursor is where the
 // cursor of the terminal is, when that is in one of them.
 func (p *Pane) drawBox(b *box, from, to int) (rows []draw.Line, at draw.Places, cursor *draw.Point) {
@@ -180,7 +164,6 @@ func (p *Pane) drawBox(b *box, from, to int) (rows []draw.Line, at draw.Places, 
 			start, end = line("╰─ "), line("╯")
 			fill = draw.Join(draw.Blank(1, in.Ground), line(strings.Repeat("─", max(w-5-l.Width(), 0))))
 		}
-		touch(ps, 1, len(dot)-1, 1)
 		put(last+i, draw.Join(start, l, fill, end))
 		add(last+i, ps.Move(3, 0))
 	}
@@ -279,7 +262,6 @@ func (p *Pane) offerRow() (draw.Line, draw.Places) {
 		}
 		labels = append(labels, draw.Button(name, f, buttonTarget{what: what}))
 	}
-	after := 3 // blanks to press on, which there are at least
 	if c, ok := p.Chosen(); ok && c.How == ByMouse {
 		lines := text.Const(" lines")
 		if c.Lines == 1 {
@@ -289,7 +271,6 @@ func (p *Pane) offerRow() (draw.Line, draw.Places) {
 		add(text.Const("clear"), p.theme.ButtonFaint, clearButton)
 		labels[len(labels)-1].Bold = false
 		if p.choice.tapping && c.Lines == 1 {
-			after = 2
 			labels = append(labels, draw.Label{Run: draw.Run{Text: text.Const("  tap the end"),
 				Style: draw.Style{Ink: p.theme.Plain.Faint, Ground: ground}}})
 		}
@@ -300,9 +281,6 @@ func (p *Pane) offerRow() (draw.Line, draw.Places) {
 		}
 	}
 	l, at := p.pen.Labels(labels...)
-	if p.narrow {
-		touch(at, indent, 2, after)
-	}
 	return draw.Join(draw.Blank(indent, ground), l), at.Move(indent, 0)
 }
 

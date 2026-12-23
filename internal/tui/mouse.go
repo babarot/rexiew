@@ -35,54 +35,165 @@ const (
 	doublePress = 500 * time.Millisecond
 	// dragGap is how often the lines go on while the mouse is past the edge.
 	dragGap = 50 * time.Millisecond
+	// gapPause is the pause of a gapDrag, about as long as a frame.
+	gapPause = 16 * time.Millisecond
 )
 
-// drag is what the mouse holds while its button is down: the gap between the
-// panes, the scrollbar that bar presses again for each row, or lines of the
-// diff.
-type drag struct {
-	gap       bool
-	bar       func(draw.Hit)
-	hit       draw.Hit // where the scrollbar was pressed
-	top, rows int      // where it starts on the screen, and how high it is
-
-	lines bool
-	y     int // the row of the screen the mouse is in
+// drag is what the mouse holds from the press to the release: one value of a type
+// for each thing that can be dragged, or nil.
+type drag interface {
+	// to is for the mouse being moved to e with its button down.
+	to(m *model, e tea.Mouse) tea.Cmd
+	// end is for the end, after which none of the others is called.
+	end(m *model) tea.Cmd
 }
 
-// letGo ends a drag.
-func (m *model) letGo() {
-	m.drag = drag{}
+// letGo ends a drag, if there is one.
+func (m *model) letGo() tea.Cmd {
+	d := m.drag
+	m.drag = nil
 	m.dragOn.stop()
+	if d == nil {
+		return nil
+	}
+	return d.end(m)
+}
+
+// lostRelease ends a drag that is still going on when the mouse or a key tells
+// that the button is up. A release can get lost, such as one outside of the
+// window.
+func (m *model) lostRelease() tea.Cmd {
+	if m.drag == nil {
+		return nil
+	}
+	return m.onRelease()
+}
+
+// barDrag is the thumb of a scrollbar. press presses the bar again, as hit but in
+// the row that the mouse is in.
+type barDrag struct {
+	press func(draw.Hit)
+	hit   draw.Hit
+	top   int // the row of the screen the bar begins at
+}
+
+func (d *barDrag) to(_ *model, e tea.Mouse) tea.Cmd {
+	d.hit.Y = e.Y - d.top
+	d.press(d.hit)
+	return nil
+}
+
+func (d *barDrag) end(*model) tea.Cmd { return nil }
+
+// hold starts dragging the thumb of a scrollbar that was pressed in row y of the
+// screen. A press on one of its arrows is only a step.
+func (m *model) hold(press func(draw.Hit), hit draw.Hit, y int) {
+	if hit.Grip.Held() {
+		m.drag = &barDrag{press, hit, y - hit.Y}
+	}
+}
+
+// gapDrag is the gap between the panes. A large file takes longer to be broken
+// into lines of another width than the mouse takes to its next cell. So after
+// each time there is a pause, in which where the mouse went is only noted: the
+// panes are late by one time then, however far it goes.
+type gapDrag struct {
+	at  int // the column or row of the screen the mouse is in
+	due bool
+}
+
+func (m *model) holdsGap() bool {
+	_, ok := m.drag.(*gapDrag)
+	return ok
+}
+
+func (d *gapDrag) to(m *model, e tea.Mouse) tea.Cmd {
+	at := m.across(e)
+	if at == d.at {
+		return nil
+	}
+	d.at, d.due = at, true
+	if m.dragOn.runs {
+		return nil
+	}
+	return d.follow(m)
+}
+
+func (d *gapDrag) follow(m *model) tea.Cmd {
+	if !d.due {
+		return nil
+	}
+	d.due = false
+	m.resizeTo(d.at)
+	return m.dragOn.after(gapPause, func() tea.Cmd { return d.follow(m) })
+}
+
+func (d *gapDrag) end(m *model) tea.Cmd {
+	if d.due {
+		m.resizeTo(d.at)
+	}
+	return m.save()
+}
+
+// across is where the mouse is in the direction the gap can go.
+func (m *model) across(e tea.Mouse) int {
+	if m.layout().stacked {
+		return e.Y
+	}
+	return e.X
+}
+
+// resizeTo has the gap at a column of the screen, or at a row.
+func (m *model) resizeTo(at int) {
+	l := m.layout()
+	switch m.position {
+	case config.PositionTop:
+		m.resize(at - l.header)
+	case config.PositionBottom:
+		m.resize(m.height - l.keys - 1 - at)
+	case config.PositionLeft:
+		m.resize(at)
+	default:
+		m.resize(m.width - 1 - at)
+	}
 }
 
 func (m *model) onClick(e tea.Mouse) tea.Cmd {
-	m.letGo()
+	// The end of a drag can move things, and the press is on what was seen.
+	hit := m.screen().places.At(e.X, e.Y)
+	return tea.Batch(m.letGo(), m.click(e, hit))
+}
+
+func (m *model) click(e tea.Mouse, hit draw.Hit) tea.Cmd {
 	m.leaveThread()
 	if e.Button != tea.MouseLeft {
 		return nil
 	}
-	hit := m.screen().places.At(e.X, e.Y)
+	hit.Grip = &draw.Grip{}
 	l := m.layout()
 	if m.writing() {
 		// What is written is saved by a press elsewhere, but for the keys at the
 		// bottom, which are those of the box, and for making room for it.
-		switch hit.Target.(type) {
+		switch t := hit.Target.(type) {
 		case diffPlace: // the pane tells what is elsewhere
+		case listPlace:
+			if !listpane.OnBar(t.target) { // that only scrolls, as the wheel does
+				return tea.Batch(m.leaveDraft(), m.press(e, hit))
+			}
 		case gapPlace, messagePlace:
 			m.unask()
 		default:
 			// Where there is hardly any room the header is in their place.
 			if _, scope := hit.Target.(scopePlace); scope || e.Y < m.height-l.keys {
-				return tea.Batch(m.leaveDraft(), m.press(e, hit, l))
+				return tea.Batch(m.leaveDraft(), m.press(e, hit))
 			}
 		}
 	}
-	return m.press(e, hit, l)
+	return m.press(e, hit)
 }
 
 // press does what is for a place of the screen.
-func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
+func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 	again := m.asking.what == askSend
 	if again {
 		m.asking = question{}
@@ -120,16 +231,20 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 			return nil
 		}
 		hit.Target = p.target
-		over, at := m.over, m.framedPopup()
+		over := m.over
 		cmd, bar := over.press(hit)
 		if bar {
-			m.hold(func(h draw.Hit) { over.press(h) }, hit, e.Y, at.h-2)
+			m.hold(func(h draw.Hit) {
+				if m.over == over { // it can be closed by what comes meanwhile
+					over.press(h)
+				}
+			}, hit, e.Y)
 		}
 		return cmd
 	}
 	switch hit.Target.(type) {
 	case pullTextPlace, pullListPlace, pullPlace:
-		return m.pressPull(hit, e.Y, l)
+		return m.pressPull(hit, e.Y)
 	}
 	if t, ok := hit.Target.(diffPlace); ok {
 		m.inList = false
@@ -140,16 +255,16 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 	switch t := hit.Target.(type) {
 	case listPlace:
 		// The list learns of the focus after this, so that its rows do not
-		// move away under the mouse.
-		m.inList = true
+		// move away under the mouse. What is written keeps the focus.
+		m.inList = !m.writing()
 		hit.Target = t.target
 		did := m.list.Press(hit)
 		if did == listpane.Scrolled {
-			m.hold(func(h draw.Hit) { m.list.Press(h) }, hit, e.Y, m.inside(l.list, false).h)
+			m.hold(func(h draw.Hit) { m.list.Press(h) }, hit, e.Y)
 		}
 		return m.afterList(did, false)
 	case gapPlace:
-		m.drag.gap = true
+		m.drag = &gapDrag{at: m.across(e)}
 	case messagePlace:
 		m.hush()
 	case configPlace:
@@ -158,51 +273,26 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 	return nil
 }
 
-// hold starts dragging the thumb of a scrollbar. A press on one of its arrows
-// is only a step.
-func (m *model) hold(bar func(draw.Hit), hit draw.Hit, y, rows int) {
-	if hit.Y > 0 && hit.Y < rows-1 {
-		m.drag = drag{bar: bar, hit: hit, top: y - hit.Y, rows: rows}
-	}
-}
-
 func (m *model) onDrag(e tea.Mouse) tea.Cmd {
-	switch {
-	case m.drag.gap:
-		l := m.layout()
-		switch m.position {
-		case config.PositionTop:
-			m.resize(e.Y - l.header)
-		case config.PositionBottom:
-			m.resize(m.height - l.keys - 1 - e.Y)
-		case config.PositionLeft:
-			m.resize(e.X)
-		default:
-			m.resize(m.width - 1 - e.X)
-		}
-	case m.drag.bar != nil:
-		// Past its ends the thumb stays at the end, and does not come to the
-		// arrows, which would move it by one row.
-		hit := m.drag.hit
-		hit.Y = min(max(e.Y-m.drag.top, 1), m.drag.rows-2)
-		m.drag.bar(hit)
-	case m.drag.lines:
-		m.drag.y = e.Y
-		return m.dragLines()
+	if m.drag == nil {
+		return nil
 	}
-	return nil
+	return m.drag.to(m, e)
 }
 
 func (m *model) onRelease() tea.Cmd {
-	m.letGo()
+	cmd := m.letGo()
 	if m.over == nil {
 		m.diff.Release()
 	}
-	return m.save()
+	return cmd
 }
 
 // onWheel scrolls what is under the mouse, whichever pane has the focus.
 func (m *model) onWheel(e tea.Mouse) tea.Cmd {
+	if m.holdsGap() { // its release was lost, and nothing else may come to tell
+		return tea.Batch(m.lostRelease(), m.onWheel(e))
+	}
 	if m.asking.what == askQuit {
 		m.unask()
 	}

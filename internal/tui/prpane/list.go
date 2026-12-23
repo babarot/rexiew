@@ -393,7 +393,7 @@ func (p *Pane) PressList(h draw.Hit) Did {
 	switch t := h.Target.(type) {
 	case barTarget:
 		l.free = true
-		l.scrollTo(l.bar().Press(h.Y))
+		l.scrollTo(l.bar().Press(h))
 		return Scrolled
 	case foldTarget:
 		for i, r := range l.rows {

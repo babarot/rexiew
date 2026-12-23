@@ -72,24 +72,64 @@ func (b Bar) Reach(row int) int {
 	return b.To(max(min(top, row), row-b.Room+1))
 }
 
-// Press is the Top that a press at row y asks for: a row up or down on an
-// arrow, and on the track the one that brings the middle of the thumb there.
-func (b Bar) Press(y int) int {
+// at is the Top that has the thumb begin at a row of the track. The ends of the
+// track are those of the text, also where the thumb has no room to move.
+func (b Bar) at(from int) int {
+	_, size := b.thumb()
+	switch span := b.Room - 2 - size; {
+	case from <= 0:
+		return 0
+	case from >= span:
+		return b.last()
+	default:
+		return (from*b.last() + span/2) / span
+	}
+}
+
+// Grip is the thumb of a scrollbar in the hand of the mouse, from the press to
+// the release. The zero value holds nothing yet.
+type Grip struct {
+	held bool
+	y    int // the row that was pressed
+	from int // where the thumb began then, on the track
+	top  int
+}
+
+// Held reports whether the press took hold of the thumb.
+func (g Grip) Held() bool { return g.held }
+
+// Press is the Top that a press on the bar asks for: a row up or down on an
+// arrow, the one that brings the middle of the thumb there on the track, and the
+// same on the thumb.
+//
+// With a Grip in h, the thumb is held from then on by the part of it that was
+// pressed: a press with the same Grip is the mouse being dragged to another row,
+// which can be past the ends of the bar. Back in the row of the press, the text
+// is where it was then.
+func (b Bar) Press(h Hit) int {
 	if !b.Shown() {
 		return b.Top
 	}
-	top := b.Top
-	switch {
-	case y <= 0:
-		top--
-	case y >= b.Room-1:
-		top++
-	default:
-		_, size := b.thumb()
-		if span := b.Room - 2 - size; span > 0 {
-			from := min(max(y-1-size/2, 0), span)
-			top = (from*b.last() + span/2) / span
+	if g := h.Grip; g != nil && g.held {
+		if h.Y == g.y {
+			return b.To(g.top)
 		}
+		return b.at(g.from + h.Y - g.y)
 	}
-	return b.To(top)
+	switch {
+	case h.Y <= 0:
+		return b.To(b.Top - 1)
+	case h.Y >= b.Room-1:
+		return b.To(b.Top + 1)
+	}
+	from, size := b.thumb()
+	if at := h.Y - 1; at < from || at >= from+size {
+		from = min(max(at-size/2, 0), b.Room-2-size)
+		b.Top = b.at(from)
+	}
+	top := b.To(b.Top)
+	if h.Grip != nil {
+		*h.Grip = Grip{held: true, y: h.Y, from: from, top: top}
+	}
+	return top
 }

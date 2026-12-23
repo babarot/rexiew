@@ -284,10 +284,9 @@ func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
 	m.asking = question{}
 	switch m.diff.Press(h, soon) {
 	case diffpane.OnBar:
-		l := m.layout()
-		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, y, m.diffRows(l).h)
+		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, y)
 	case diffpane.OnLine:
-		m.drag.lines, m.drag.y = true, y
+		m.drag = &linesDrag{y}
 	case diffpane.Waits:
 		return m.ask(question{})
 	case diffpane.Comments:
@@ -308,17 +307,28 @@ func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
 	return nil
 }
 
-// dragLines has the lines chosen follow the mouse. Past the edge of the pane
-// they go on by themselves.
-func (m *model) dragLines() tea.Cmd {
-	if !m.drag.lines || m.over != nil {
+// linesDrag chooses lines of the diff. y is the row of the screen the mouse is
+// in.
+type linesDrag struct{ y int }
+
+func (d *linesDrag) to(m *model, e tea.Mouse) tea.Cmd {
+	d.y = e.Y
+	return d.follow(m)
+}
+
+func (d *linesDrag) end(*model) tea.Cmd { return nil }
+
+// follow has the lines chosen follow the mouse. Past the edge of the pane they go
+// on by themselves.
+func (d *linesDrag) follow(m *model) tea.Cmd {
+	if m.over != nil {
 		return nil
 	}
 	l := m.layout()
-	if !m.diff.Drag(m.drag.y-m.inside(l.diff, l.narrow).y) || m.dragOn.runs {
+	if !m.diff.Drag(d.y-m.inside(l.diff, l.narrow).y) || m.dragOn.runs {
 		return nil
 	}
-	return m.dragOn.after(dragGap, m.dragLines)
+	return m.dragOn.after(dragGap, func() tea.Cmd { return d.follow(m) })
 }
 
 // quitDropping deletes all comments and quits, when it is asked for twice.

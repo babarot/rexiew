@@ -176,7 +176,7 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 	switch h.Target.(type) {
 	case barTarget:
 		b := p.laid()
-		b.scrollTo(b.bar().Press(h.Y))
+		b.scrollTo(b.bar().Press(h))
 		return Scrolled
 	case openTarget:
 		_, open := p.Folds()

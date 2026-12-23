@@ -1,6 +1,7 @@
 package draw
 
 import (
+	"fmt"
 	"image/color"
 	"math/rand"
 	"reflect"
@@ -285,19 +286,137 @@ func TestBarPress(t *testing.T) {
 	for _, tt := range []struct{ y, want int }{
 		{0, 39}, {21, 41}, {1, 0}, {20, 100}, {-5, 39}, {99, 41},
 	} {
-		if got := b.Press(tt.y); got != tt.want {
+		if got := b.Press(Hit{Y: tt.y}); got != tt.want {
 			t.Errorf("Press(%d) = %d, want %d", tt.y, got, tt.want)
 		}
 	}
-	// The middle of the thumb goes to where the track is pressed.
+	// The middle of the thumb goes to where the track is pressed, and the thumb
+	// itself stays where it is.
+	at, _ := b.thumb()
 	for y := 4; y < 18; y++ {
-		from, size := Bar{b.Press(y), b.Room, b.Total}.thumb()
-		if mid := 1 + from + size/2; mid != y {
-			t.Errorf("Press(%d) puts the thumb at %d", y, mid)
+		from, size := Bar{b.Press(Hit{Y: y}), b.Room, b.Total}.thumb()
+		want := y - size/2 - 1
+		if y-1 >= at && y-1 < at+size {
+			want = at
+		}
+		if from != want {
+			t.Errorf("Press(%d) has the thumb begin at %d, want %d", y, from, want)
 		}
 	}
-	if got := (Bar{Top: 0, Room: 5, Total: 3}).Press(4); got != 0 {
+	if got := (Bar{Top: 0, Room: 5, Total: 3}).Press(Hit{Y: 4}); got != 0 {
 		t.Errorf("a bar with nothing to scroll goes to %d", got)
+	}
+}
+
+// TestGrip drags the thumb by each part of it, of bars of every kind.
+func TestGrip(t *testing.T) {
+	for _, total := range []int{4, 5, 7, 12, 40, 1_000, 200_000} {
+		for room := 3; room < min(total, 40); room++ {
+			last := total - room
+			for _, top := range []int{0, 1, last / 3, last - 1, last} {
+				b := Bar{Top: top, Room: room, Total: total}
+				from, size := b.thumb()
+				span := room - 2 - size
+				for part := range size {
+					grip := &Grip{}
+					press := func(y int) int {
+						b.Top = b.Press(Hit{Y: y, Grip: grip})
+						return b.Top
+					}
+					y := 1 + from + part
+					if got := press(y); got != top || !grip.Held() {
+						t.Fatalf("%+v pressed on the thumb goes to %d, held %v", b, got, grip.Held())
+					}
+					before := -1
+					for to := y - from - 3; to <= y+span-from+3; to++ {
+						got := press(to)
+						if got < before || got > last {
+							t.Fatalf("%+v dragged from %d to %d is at %d, after %d", b, y, to, got, before)
+						}
+						before = got
+						now, _ := b.thumb()
+						if want := from + to - y; want > 0 && want < span && now != want {
+							t.Fatalf("%+v dragged from %d to %d has the thumb at %d, not %d", b, y, to, now, want)
+						}
+					}
+					if before != last {
+						t.Errorf("%+v dragged down ends at %d", b, before)
+					}
+					if got := press(-1_000); got != 0 {
+						t.Errorf("%+v dragged up ends at %d", b, got)
+					}
+					if got := press(y); got != top {
+						t.Errorf("%+v is at %d back where it was pressed at %d", b, got, top)
+					}
+				}
+			}
+		}
+	}
+	// The arrows and a bar with nothing to scroll give nothing to hold.
+	for _, tt := range []struct {
+		b Bar
+		y int
+	}{{Bar{3, 10, 40}, 0}, {Bar{3, 10, 40}, 9}, {Bar{0, 10, 10}, 4}} {
+		grip := &Grip{}
+		if tt.b.Press(Hit{Y: tt.y, Grip: grip}); grip.Held() {
+			t.Errorf("%+v is held at %d", tt.b, tt.y)
+		}
+	}
+	// On the track the thumb comes to the mouse, and is held there.
+	b, grip := Bar{Top: 40, Room: 22, Total: 122}, &Grip{}
+	b.Top = b.Press(Hit{Y: 12, Grip: grip})
+	was, _ := b.thumb()
+	b.Top = b.Press(Hit{Y: 14, Grip: grip})
+	if now, _ := b.thumb(); now != was+2 {
+		t.Errorf("two rows down the thumb went from %d to %d", was, now)
+	}
+	// What is behind it can have become shorter meanwhile.
+	b.Total = 30
+	if got := b.Press(Hit{Y: 14, Grip: grip}); got < 0 || got > 8 {
+		t.Errorf("in a shorter text it goes to %d", got)
+	}
+}
+
+// TestReach tells whose each cell of a row is: that of a button, by its letter,
+// or of the row itself.
+func TestReach(t *testing.T) {
+	for _, tt := range []struct{ name, row, buttons, want string }{
+		{"up to three to each side", "     a     ", "a", "  aaaaaaa  "},
+		{"the edge of the screen", " a ", "a", "aaa"},
+		{"the nearer of two", "a  b", "ab", "aabb"},
+		{"the middle to the left", "a   b", "ab", "aaabb"},
+		{"one blank to the left", "a b", "ab", "aab"},
+		{"no blank between", "ab", "ab", "ab"},
+		{"far apart", "a         b", "ab", "aaaa   bbbb"},
+		{"the dot between hints", "aa · bb", "ab", "aaaabbb"},
+		{"not over words", "  x a x  a", "a", "   aaa aaa"},
+		{"not over a frame", "│  a ─╯", "a", " aaaa  "},
+		{"wide characters", "日 a 本", "a", "  aaa  "},
+	} {
+		line := Pen{}.Line(Run{Text: text.Code(tt.row)})
+		width := line.Width()
+		places := Places{{W: width, H: 1, Target: " "}}
+		x := 0
+		for _, r := range tt.row {
+			w := Pen{}.Width(text.Code(string(r)))
+			if strings.ContainsRune(tt.buttons, r) {
+				places = append(places, Place{X: x, W: w, H: 1, Target: string(r), Small: true})
+			}
+			x += w
+		}
+		slices.Reverse(places[1:]) // whatever order they are in
+		got := ""
+		for x := range width {
+			got += fmt.Sprint(Pen{}.Reach([]Line{line}, places, 3).At(x, 0).Target)
+		}
+		if got != tt.want {
+			t.Errorf("%s: %q has the buttons\n%q, want\n%q", tt.name, tt.row, got, tt.want)
+		}
+	}
+	// A place that is no button stays, and so does what is out of sight.
+	at := Places{{X: 2, W: 1, H: 1, Target: "row"}, {X: 2, Y: 5, W: 1, H: 1, Small: true}, {X: 2, Y: -1, W: 1, H: 1, Small: true}, {X: 90, W: 2, H: 1, Small: true}}
+	if got := (Pen{}).Reach([]Line{Blank(9, nil)}, at, 3); !slices.Equal(got, at) {
+		t.Errorf("Reach = %+v, want %+v", got, at)
 	}
 }
 
@@ -336,10 +455,10 @@ func TestRows(t *testing.T) {
 		want   string
 		places Places
 	}{
-		{"a bar", Bar{2, 3, 9}, 5, "bar", "2   ↑\na n…█\n4   ↓\n", Places{{0, 0, 4, 1, 2}, {0, 2, 4, 1, 4}, {4, 0, 1, 3, "bar"}}},
-		{"none", Bar{2, 3, 9}, 5, nil, "2    \na no…\n4    \n", Places{{0, 0, 5, 1, 2}, {0, 2, 5, 1, 4}}},
-		{"few rows", Bar{0, 3, 1}, 3, "bar", "0  \n   \n   \n", Places{{0, 0, 2, 1, 0}}},
-		{"room for the bar only", Bar{0, 3, 9}, 1, "bar", "↑\n█\n↓\n", Places{{0, 0, 1, 3, "bar"}}},
+		{"a bar", Bar{2, 3, 9}, 5, "bar", "2   ↑\na n…█\n4   ↓\n", Places{{0, 0, 4, 1, 2, false}, {0, 2, 4, 1, 4, false}, {4, 0, 1, 3, "bar", false}}},
+		{"none", Bar{2, 3, 9}, 5, nil, "2    \na no…\n4    \n", Places{{0, 0, 5, 1, 2, false}, {0, 2, 5, 1, 4, false}}},
+		{"few rows", Bar{0, 3, 1}, 3, "bar", "0  \n   \n   \n", Places{{0, 0, 2, 1, 0, false}}},
+		{"room for the bar only", Bar{0, 3, 9}, 1, "bar", "↑\n█\n↓\n", Places{{0, 0, 1, 3, "bar", false}}},
 		{"no width", Bar{0, 2, 9}, 0, "bar", "\n\n", nil},
 	} {
 		v := Pen{}.Rows(tt.b, tt.w, th, tt.onBar, row)
@@ -367,11 +486,11 @@ func TestPlaces(t *testing.T) {
 		x, y int
 		want Hit
 	}{
-		{0, 0, Hit{"pane", 0, 0}},
-		{4, 2, Hit{"button", 0, 0}},
-		{5, 2, Hit{"button", 1, 0}},
-		{6, 2, Hit{"pane", 6, 2}},
-		{4, 3, Hit{"pane", 4, 3}},
+		{0, 0, Hit{Target: "pane", X: 0, Y: 0}},
+		{4, 2, Hit{Target: "button", X: 0, Y: 0}},
+		{5, 2, Hit{Target: "button", X: 1, Y: 0}},
+		{6, 2, Hit{Target: "pane", X: 6, Y: 2}},
+		{4, 3, Hit{Target: "pane", X: 4, Y: 3}},
 		{10, 0, Hit{}},
 		{0, -1, Hit{}},
 	} {
@@ -391,7 +510,7 @@ func TestButton(t *testing.T) {
 	if got := l.Plain(); got != " + comment    clear " {
 		t.Errorf("drawn as %q", got)
 	}
-	if want := (Places{{0, 0, 11, 1, "add"}, {13, 0, 7, 1, "drop"}}); !slices.Equal(at, want) {
+	if want := (Places{{0, 0, 11, 1, "add", true}, {13, 0, 7, 1, "drop", true}}); !slices.Equal(at, want) {
 		t.Errorf("places = %v, want %v", at, want)
 	}
 	if got := l.Runs()[0]; got.Ink != th.Button.Text || got.Ground != th.Button.Ground {

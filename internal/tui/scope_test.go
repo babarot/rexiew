@@ -141,14 +141,15 @@ func TestScopePresses(t *testing.T) {
 		scoped(w)
 		w.clickOn("uncommitted")
 		w.inScope(changes.Branch{Base: "main"})
-		w.clickOn("· main")
+		beside := func(s string) { x, y := w.at("· " + s); w.click(x+1, y) } // the dot is of the scope
+		beside("main")
 		w.want("base branch (6)")
 		w.keys("esc")
 		w.clickOn("branch")
 		w.clickOn("last turn")
 		w.inScope(changes.Uncommitted{})
 		w.pickCommit()
-		w.clickOn("· 1")
+		beside("1")
 		w.want("commits (6)")
 	})
 }

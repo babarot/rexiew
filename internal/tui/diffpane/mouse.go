@@ -85,7 +85,7 @@ func (p *Pane) Press(h draw.Hit, soon bool) Pressed {
 	was, before := p.asking, p.mouse
 	p.mouse = mouse{offered: before.offered}
 	if _, ok := h.Target.(barTarget); ok {
-		p.scrollTo(p.bar().Press(h.Y))
+		p.scrollTo(p.bar().Press(h))
 		return OnBar
 	}
 	if p.draft != nil {
