@@ -193,6 +193,30 @@ func (r *Repo) RefFiles(revs ...string) []string {
 	return files
 }
 
+// PushFiles are what git writes when the branch that is checked out is pushed, or
+// when what is known of the remotes changes: the folders of their branches, and
+// the file of the branch in each. As RefFiles they are to be asked for each time.
+func (r *Repo) PushFiles() []string {
+	remotes := filepath.Join(r.common, "refs", "remotes")
+	files := []string{remotes}
+	name := ""
+	if ref, ok := strings.CutPrefix(readLine(filepath.Join(r.gitDir, "HEAD")), "ref: refs/heads/"); ok {
+		if n, err := filepath.Localize(ref); err == nil {
+			name = n
+		}
+	}
+	dirs, _ := os.ReadDir(remotes) // there is none before the first fetch
+	for _, d := range dirs {
+		dir := filepath.Join(remotes, d.Name())
+		// A push under another name leaves its mark in the time of the folder.
+		files = append(files, dir)
+		if name != "" {
+			files = append(files, filepath.Join(dir, name))
+		}
+	}
+	return files
+}
+
 // NestedRefFiles are the files git writes when the commit checked out changes
 // in the repository whose working tree is dir. There are none when dir is not
 // the top of one. It is for a repository inside another, which takes only

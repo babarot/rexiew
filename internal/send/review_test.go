@@ -104,6 +104,7 @@ cart/cart.go:3-5
 +	sum += it.Price * it.Qty
  }
 > ren: This can overflow.
+
 Return an error.
 
 cart/cart.go:4 (removed)
@@ -172,6 +173,23 @@ func TestHostileText(t *testing.T) {
 		"\n+a[2Jb\ufffdc\n+日本語 👩\u200d💻\nfix]7501;state=idle this\nカート")
 	if !utf8.ValidString(got) || strings.ContainsFunc(got, func(r rune) bool { return r != '\n' && unicode.IsControl(r) }) {
 		t.Errorf("not fit to send: %q", got)
+	}
+}
+
+// TestQuoteEnds has the words of the user apart from what they quote, whether or
+// not they left a line empty.
+func TestQuoteEnds(t *testing.T) {
+	for _, tt := range []struct{ name, said, want string }{
+		{"no empty line", "> ren: Hm.\n>\n> Why?\nFix it.\nAll of it.", "> ren: Hm.\n>\n> Why?\n\nFix it.\nAll of it."},
+		{"empty lines", "> ren: Hm.\n\n\nFix it.\n\nAll of it.", "> ren: Hm.\n\nFix it.\nAll of it."},
+		{"two quotes", "First.\n> a\nYes.\n  > b\nNo.", "First.\n> a\n\nYes.\n  > b\n\nNo."},
+		{"a quote alone", "> a\n> b\n", "> a\n> b"},
+	} {
+		s, f := comment.NewSet(time.Now), file("cart.go", cartOld, cartNew)
+		write(t, s, uncommitted, f, "\tdrop()", "\tdrop()", tt.said)
+		t.Run(tt.name, func(t *testing.T) {
+			same(t, reviewOf(t, s, "", "/shop", uncommitted, f), "Worktree: /shop\n\ncart.go:8\n+\tdrop()\n"+tt.want)
+		})
 	}
 }
 

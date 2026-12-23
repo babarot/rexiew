@@ -72,8 +72,10 @@ func statPath(path string, follow bool) (fs.FileInfo, error) {
 	return os.Lstat(path)
 }
 
-func (w *Watcher) stamp(path string, follow bool) stamp {
-	fi, err := w.stat(path, follow)
+func (w *Watcher) stamp(path string, follow bool) stamp { return stampOf(w.stat, path, follow) }
+
+func stampOf(stat statFunc, path string, follow bool) stamp {
+	fi, err := stat(path, follow)
 	if err != nil {
 		return stamp{} // one that cannot be looked at is as good as gone
 	}

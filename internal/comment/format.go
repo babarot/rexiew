@@ -20,7 +20,9 @@ import (
 // format is the version of the form of the file. Raise it for anything added
 // to it, and read the ones before: a rexiew leaves a file with a higher number
 // alone, while one that only did not know a field would drop it.
-const format = 1
+//
+// 2 added the quote of a comment.
+const format = 2
 
 // errBroken is a file that cannot be understood. What is wrong with it is not
 // told: the errors of the JSON package quote what they found, which can be the
@@ -61,6 +63,7 @@ type commentJSON struct {
 	Rows    []rowJSON `json:"rows"`
 	Old     string    `json:"old_text,omitempty"`
 	New     string    `json:"new_text,omitempty"`
+	Quote   anyText   `json:"quote,omitempty"`
 }
 
 type viewJSON struct {
@@ -140,7 +143,7 @@ func decodeFile(b []byte) (fileJSON, error) {
 	if _, other := errors.AsType[*json.UnmarshalTypeError](err); f.Format > format && (err == nil || other) {
 		return f, ErrNewer
 	}
-	if err != nil || f.Format != format {
+	if err != nil || f.Format < 1 {
 		return f, errBroken
 	}
 	return f, nil
@@ -191,7 +194,7 @@ func (d *document) record(raw json.RawMessage, plain map[string]string) (record,
 		}
 	}
 	return record{
-		comment: Comment{ID: j.ID, Text: string(j.Text), Created: j.Created, Updated: j.Updated, Code: c},
+		comment: Comment{ID: j.ID, Text: string(j.Text), Created: j.Created, Updated: j.Updated, Code: c, Quote: string(j.Quote)},
 		raw:     raw, old: j.Old, new: j.New,
 	}, nil
 }
@@ -273,7 +276,7 @@ func (r record) json() commentJSON {
 	j := commentJSON{
 		ID: c.ID, Text: anyText(c.Text), Created: c.Created, Updated: c.Updated,
 		View: viewJSON{c.Code.View.Scope, anyText(c.Code.View.Base), c.Code.View.From, c.Code.View.To},
-		Path: anyText(c.Code.Path), From: anyText(c.Code.From), Old: r.old, New: r.new,
+		Path: anyText(c.Code.Path), From: anyText(c.Code.From), Old: r.old, New: r.new, Quote: anyText(c.Quote),
 		Rows: slices.Grow([]rowJSON(nil), len(c.Code.Rows)),
 	}
 	for _, row := range c.Code.Rows {

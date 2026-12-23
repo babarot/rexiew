@@ -382,3 +382,38 @@ func TestRelativePathEntryRunsNothing(t *testing.T) {
 		}
 	}
 }
+
+// TestStartOutlives runs a process that starts a program for the user and then
+// ends with all that is in its group, as when a terminal closes. The program goes
+// on, and can still write.
+func TestStartOutlives(t *testing.T) {
+	t.Parallel()
+	if os.Getenv("REXIEW_TEST_START") != "" { // the process that ends
+		c := script(`echo $$ >pid; while [ ! -e go ]; do sleep 0.01; done; echo words >&2; echo words; touch over`)
+		c.Dir = os.Getenv("REXIEW_TEST_START")
+		if err := Start(t.Context(), c, 50*time.Millisecond); err != nil {
+			t.Fatal(err)
+		}
+		_ = syscall.Kill(0, syscall.SIGKILL)
+	}
+	dir := t.TempDir()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Cmd{Name: self, Args: []string{"-test.run=^TestStartOutlives$"}, Env: xdg.Env{"PATH=/usr/bin:/bin", "REXIEW_TEST_START=" + dir}, OwnGroup: true}
+	if _, err := Output(t.Context(), c); err == nil || !strings.Contains(err.Error(), "killed") {
+		t.Fatalf("the process did not end as it should: %v, %s", err, Stderr(err))
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for until := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(filepath.Join(dir, "over")); err == nil {
+			break
+		}
+		if time.Now().After(until) {
+			t.Fatal("the program ended with the process that started it")
+		}
+	}
+}

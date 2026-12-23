@@ -404,7 +404,7 @@ func TestBrokenWhileOpen(t *testing.T) {
 
 func TestNewerFile(t *testing.T) {
 	for name, src := range map[string]string{
-		"the same parts": `{"format": 2, "worktree": "/shop", "comments": [], "texts": {}}`,
+		"the same parts": `{"format": 3, "worktree": "/shop", "comments": [], "texts": {}}`,
 		"others":         `{"format": 9, "worktree": 3, "comments": {"a": 1}, "texts": [1.50]}`,
 	} {
 		dir := t.TempDir()
@@ -683,7 +683,7 @@ func TestNext(t *testing.T) {
 	save(t, others, other)
 	next("another sent all", 0)
 
-	write(t, st.path(), []byte(`{"format": 2}`))
+	write(t, st.path(), []byte(`{"format": 3}`))
 	if _, err := st.Next(t.Context()); !errors.Is(err, ErrNewer) {
 		t.Errorf("a newer one gives %v", err)
 	}
@@ -723,7 +723,7 @@ func TestClean(t *testing.T) {
 		lockName,
 		aged(there, 90, ""),
 		aged(gone+"1", 29, ""),
-		aged(gone+"2", 90, `{"format": 2, "worktree": "`+gone+`2"}`),
+		aged(gone+"2", 90, `{"format": 3, "worktree": "`+gone+`2"}`),
 		aged(gone+"3", 90, "broken"),
 		aged(gone+"4", 90, ""), // the one that is open
 	}

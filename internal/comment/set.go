@@ -86,6 +86,21 @@ func (s *Set) Get(id string) (Item, bool) {
 	return Item{}, false
 }
 
+// Quoting is the comment that quotes what has this ID elsewhere. Two rexiew can
+// each have written one, and all of them take the same.
+func (s *Set) Quoting(quote string) (Item, bool) {
+	var out *Item
+	for _, i := range s.items {
+		if quote != "" && i.Quote == quote && (out == nil || byAge(i.Comment, out.Comment) < 0) {
+			out = i
+		}
+	}
+	if out == nil {
+		return Item{}, false
+	}
+	return *out, true
+}
+
 // Count is how many comments v shows in each file, by path.
 func (s *Set) Count(v View) map[string]int {
 	n := map[string]int{}
@@ -142,6 +157,8 @@ type Draft struct {
 	// Code is the lines it is on, and nil when those of a comment being
 	// rewritten are not on the screen.
 	Code *Code
+	// Quote is as in Comment.
+	Quote string
 
 	was *Code // of the comment being rewritten
 }
@@ -153,7 +170,15 @@ func (s *Set) Edit(id string) (Draft, bool) {
 	if !ok {
 		return Draft{}, false
 	}
-	return Draft{ID: id, Text: i.Text, was: i.Code}, true
+	return Draft{ID: id, Text: i.toEdit(), Quote: i.Quote, was: i.Code}, true
+}
+
+// toEdit is the text to rewrite.
+func (i Item) toEdit() string {
+	if i.Quote == "" {
+		return i.Text
+	}
+	return below(i.Text)
 }
 
 // Outcome is what came of saving a draft.
@@ -177,9 +202,12 @@ const (
 // there again, as nobody has seen the new text.
 //
 // It never refuses a new comment: Page.Start sees to it that no two are on the
-// same lines, and should another rexiew have put one there meanwhile, both
+// same lines, but for a quote, and should another rexiew have put one there meanwhile, both
 // stay.
 func (s *Set) Save(d Draft, text string) (Item, Outcome) {
+	if d.Quote != "" { // it begins with empty lines below the quote
+		text, d.Text = strings.TrimRight(text, " \n"), strings.TrimRight(d.Text, " \n")
+	}
 	i, there := s.items[d.ID]
 	var was Item
 	if there {
@@ -200,7 +228,7 @@ func (s *Set) Save(d Draft, text string) (Item, Outcome) {
 			id = rand.Text()
 		}
 		code := cmp.Or(d.Code, d.was)
-		i = &Item{Comment: Comment{ID: id, Created: now, Code: code}, Place: code.written()}
+		i = &Item{Comment: Comment{ID: id, Created: now, Code: code, Quote: d.Quote}, Place: code.written()}
 		s.items[id] = i
 	} else if was.Place.Stale && d.Code != nil {
 		i.Code, i.Place = d.Code, d.Code.written()

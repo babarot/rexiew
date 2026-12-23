@@ -3,6 +3,7 @@ package comment
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/babarot/rexiew/internal/diff"
 )
@@ -170,6 +171,24 @@ func (p *Page) Start(from, to int, folded func(row int) bool) Draft {
 	return Draft{Code: p.code(from, to, folded)}
 }
 
+// Quote begins a comment that starts with text, which quotes what has the ID
+// quote elsewhere. It is a comment of its own also when there is one on the same
+// rows: what the user wrote there stays as it is. All of the rows are its code,
+// since someone else chose them.
+func (p *Page) Quote(from, to int, text, quote string) Draft {
+	return Draft{Text: below(text), Quote: quote, Code: p.code(from, to, nil)}
+}
+
+// below is text with room for the words of the user when it ends with a quote:
+// an empty line, or else they would be a part of it, and the line to write in.
+func below(text string) string {
+	text = strings.TrimRight(text, " \n")
+	if last := text[strings.LastIndexByte(text, '\n')+1:]; strings.HasPrefix(last, ">") {
+		text += "\n\n"
+	}
+	return text
+}
+
 // Edit begins to rewrite the comment with this ID, on the lines it is on now.
 func (p *Page) Edit(id string, folded func(row int) bool) (Draft, bool) {
 	n := p.index(id)
@@ -180,7 +199,7 @@ func (p *Page) Edit(id string, folded func(row int) bool) (Draft, bool) {
 }
 
 func (p *Page) edit(b Box, folded func(row int) bool) Draft {
-	return Draft{ID: b.ID, Text: b.Text, Code: p.code(b.From, b.To, folded), was: b.Code}
+	return Draft{ID: b.ID, Text: b.toEdit(), Quote: b.Quote, Code: p.code(b.From, b.To, folded), was: b.Code}
 }
 
 func (p *Page) code(from, to int, folded func(row int) bool) *Code {

@@ -320,6 +320,10 @@ func (l Link) String() string { return l.url }
 // Line is the address, for drawing it.
 func (l Link) Line() text.Line { return line(l.url) }
 
+// ParseLink is the address s, and the zero Link when it is none that is fit to
+// be opened.
+func ParseLink(s string) Link { return link(s) }
+
 func link(s string) Link {
 	u, err := url.Parse(s)
 	if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" || u.User != nil {
@@ -380,6 +384,10 @@ func newest[T any](all []T, more *int) []T {
 	*more += len(all) - n
 	return all[:n]
 }
+
+// ParsePath is path, with slashes, as that of a file of the repository, and zero
+// for one that leads out of it.
+func ParsePath(path string) Path { return inside(path) }
 
 // inside is a path of the repository, and zero for one that leads out of it.
 func inside(path string) Path {

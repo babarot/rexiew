@@ -23,6 +23,21 @@ type track struct {
 	changed []int
 }
 
+// Trace is where lines of one version of a file are in another. ok is false when
+// one of them is not there as it was, or was never in the first: there is no
+// place then that is about the same code. It computes, which can take long for
+// large files.
+func Trace(from, to string, l Lines) (at Lines, ok bool) {
+	if l.Start < 1 || l.End < l.Start || l.End > countLines(from) {
+		return Lines{}, false
+	}
+	at, stale, ok := newTrack(from, to).lines(l)
+	if stale || !ok {
+		return Lines{}, false
+	}
+	return at, true
+}
+
 // step is what became of a line. to is the line of the other version, from 1:
 // the same one, the one that took its place or, when none did, the one after.
 type step struct {

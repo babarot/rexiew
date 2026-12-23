@@ -130,6 +130,10 @@ type Comment struct {
 	// Created is when it was written, and Updated when it was last rewritten.
 	Created, Updated time.Time
 	Code             *Code
+	// Quote is the ID that what the comment quotes has elsewhere, such as a
+	// thread of a pull request, and empty when it quotes nothing. It is there to
+	// find the comment again, and not to quote the same twice.
+	Quote string
 }
 
 func (c Comment) same(d Comment) bool {

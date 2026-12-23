@@ -1,6 +1,9 @@
 // Package run runs other programs. Every run has a time limit, is given its
 // environment, and fails with one short line that says why, with all the
 // program wrote to stderr kept for the log.
+//
+// Start is the exception: what it starts belongs to the user, such as a browser,
+// and goes on when this process ends.
 package run
 
 import (

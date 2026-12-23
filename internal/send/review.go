@@ -69,11 +69,19 @@ func (r Review) Text(ctx context.Context) (text.Prose, error) {
 var marks = map[diff.Kind]string{diff.Same: " ", diff.Deleted: "-", diff.Added: "+"}
 
 // said is what c says, without its empty lines: one would look like the end of
-// the comment.
+// the comment. There is one below a quote alone. Without it the next line would
+// be a part of the quote by the rules of Markdown, and the words of the user
+// those of somebody else.
 func said(c comment.Comment) []string {
 	var out []string
+	quote := false
 	for l := range strings.Lines(clean(c.Text).String()) {
 		if l = strings.TrimRightFunc(l, unicode.IsSpace); strings.ContainsFunc(l, visible) {
+			was := quote
+			quote = strings.HasPrefix(strings.TrimLeft(l, " "), ">")
+			if was && !quote {
+				out = append(out, "")
+			}
 			out = append(out, l)
 		}
 	}
