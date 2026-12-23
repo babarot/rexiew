@@ -125,12 +125,19 @@ func isWord(r rune) bool {
 	return r >= '0' && r <= '9' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
 }
 
+// ErrNoRelease is what Notes gives to a build that is no release. It may be of
+// any commit, so there are no notes that would be its own.
+var ErrNoRelease = errors.New("this build is no release, and has no release notes")
+
 // Notes are the release notes as of the newest release known. They are read
 // from the network when they are first asked for, whatever the settings say, as
 // the user asked for them; after that they are kept, until a newer release is
 // known. When they cannot be read, those read before are returned with the
 // error, if there are any, and the next call tries again.
 func (c *Client) Notes(ctx context.Context) (Notes, error) {
+	if !c.takesPart() {
+		return Notes{}, ErrNoRelease
+	}
 	at := c.running
 	// What cannot be read of the files is not known, and no reason to fail.
 	last, _ := c.readLast()
@@ -139,9 +146,6 @@ func (c *Client) Notes(ctx context.Context) (Notes, error) {
 		if v.Compare(at) > 0 {
 			at = v
 		}
-	}
-	if at.IsZero() {
-		return Notes{}, errors.New("no release is known to read the notes of")
 	}
 	c.mu.Lock()
 	was := c.notes

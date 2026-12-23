@@ -1,6 +1,7 @@
 package release
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -134,9 +135,25 @@ func TestNotesFail(t *testing.T) {
 	if n := elsewhere.asked.Load(); n != 0 {
 		t.Errorf("the other host was asked %d times", n)
 	}
+}
+
+// TestNoNotes has builds that are no release ask nobody, whatever their version
+// is and whatever releases ran here before.
+func TestNoNotes(t *testing.T) {
 	h := newHub(t, notes(changelog))
-	if _, err := open(t.TempDir(), h, "0.0.0").Notes(t.Context()); err == nil || h.asked.Load() != 0 {
-		t.Errorf("before the first release: %v after %d requests", err, h.asked.Load())
+	dir := t.TempDir()
+	write(t, dir, lastFile, "0.6.0")
+	write(t, dir, recordFile, `{"checked_at":"2026-12-23T11:00:00Z","latest":"0.6.0"}`)
+	for _, running := range []string{"0.0.0", "0.5.0", "0.7.0"} {
+		for _, released := range []bool{false, true} {
+			if released && running != "0.0.0" {
+				continue
+			}
+			p := open(dir, h, running, func(o *Options) { o.Released = released })
+			if n, err := p.Notes(t.Context()); !errors.Is(err, ErrNoRelease) || len(n.Releases) != 0 || h.asked.Load() != 0 {
+				t.Errorf("%s, released %v: %+v, %v after %d requests", running, released, n, err, h.asked.Load())
+			}
+		}
 	}
 }
 
