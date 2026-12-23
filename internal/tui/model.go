@@ -85,6 +85,9 @@ type model struct {
 	// held are the keys pressed while there was nothing for them to act on
 	// yet.
 	held []heldKey
+
+	trip  trip
+	trips int // how many there were
 }
 
 func newModel(ctx context.Context, o Options) (*model, error) {

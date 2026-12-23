@@ -6,7 +6,6 @@ import (
 	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/git"
-	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/listpane"
 )
@@ -40,9 +39,6 @@ type tabs struct {
 	desk
 	// away is the desk of the other tab.
 	away desk
-	// landing is the line to go to in the file that is about to be shown, which
-	// is the one the cursor was on in the other tab.
-	landing spot
 	// strayed tells that comments may not be on the lines of the changes as they
 	// were last shown, as they went on in the other tab.
 	strayed bool
@@ -98,10 +94,11 @@ func (m *model) toTab(t tab) tea.Cmd {
 	if t == m.tab {
 		return nil
 	}
-	return m.switchTab(t, m.here())
+	return m.switchTab(t, trip{stage: landing, spot: m.here()})
 }
 
-func (m *model) switchTab(t tab, at spot) tea.Cmd {
+// switchTab shows the other tab, on the way to a place there.
+func (m *model) switchTab(t tab, to trip) tea.Cmd {
 	if m.lines != nil && m.has(m.shown.Path) { // it can be gone, with the next one on its way
 		m.places[m.shown.Path] = m.diff.Place()
 	}
@@ -110,11 +107,10 @@ func (m *model) switchTab(t tab, at spot) tea.Cmd {
 	m.diff.ClearChoice()
 	m.forget()
 	m.unrender()
-	m.target, m.heading, m.all.sought, m.all.opening = target{}, false, sought{}, false
+	m.begin(to)
 	m.held = nil
 	m.tab = t
 	m.desk, m.away = m.away, m.desk
-	m.landing = at
 	m.spin.step = 0
 	var cmd tea.Cmd
 	if t == filesTab {
@@ -142,8 +138,8 @@ func (m *model) backToChanges() tea.Cmd {
 		}
 	}
 	if _, blank := m.note(); blank {
-		if !m.loading() {
-			m.landing = spot{}
+		if !m.loading() && m.trip.stage == landing {
+			m.end()
 		}
 		m.showNote()
 		return nil
@@ -163,36 +159,6 @@ func (m *model) backToChanges() tea.Cmd {
 	// The pane has a file of the other tab.
 	m.shown, m.lines = changes.File{}, nil
 	return tea.Batch(said, m.open(file))
-}
-
-// land has the list show the file that was on the screen in the other tab, when
-// it is here too, and tells when it is not. Files looks for it once more first,
-// as its list can be older than the file.
-func (m *model) land() tea.Cmd {
-	at := m.landing
-	if at.path == "" {
-		return nil
-	}
-	if m.list.ShowFile(at.path) {
-		return nil
-	}
-	m.landing = spot{}
-	if m.tab == filesTab {
-		l, _ := m.list.Shown()
-		m.all.sought = sought{spot: at, from: l.Path}
-		m.all.from.Refresh()
-		return nil
-	}
-	return m.say(text.Concat(text.Name(at.path), text.Const(" has no changes: Changes stays where it was")))
-}
-
-// goLand puts the cursor on the line of the landing, now that a file is shown.
-func (m *model) goLand() {
-	at := m.landing
-	m.landing = spot{}
-	if at.path == m.shown.Path && at.line > 0 {
-		m.diff.ToLine(at.line)
-	}
 }
 
 // follow opens the file the list shows, when it is not the one on the screen

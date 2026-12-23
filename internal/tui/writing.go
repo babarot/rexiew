@@ -108,7 +108,8 @@ func (m *model) write(d comment.Draft, from, to int) {
 		c.Where = where(m.shown.Path, d.Code.Range())
 	}
 	if m.diff.Write(c) {
-		m.draft, m.all.sought = d, sought{}
+		m.draft = d
+		m.end()
 		m.inList = false
 	}
 }

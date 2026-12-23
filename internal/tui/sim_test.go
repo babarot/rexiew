@@ -693,8 +693,8 @@ func (s *simulation) quiet() {
 	if m.state != s.state && !late || !errors.Is(m.err, s.err) {
 		s.t.Errorf("the changes of %+v are not those read last: %v, %v, listening %v, reading %#v", m.view, m.state == s.state, m.err, m.listening, s.read.at())
 	}
-	if f := s.finder(); f.now != 0 || f.most > 1 || m.all.sought.path != "" || m.landing.path != "" && m.state != nil {
-		s.t.Errorf("%d searches still run, %d did at one time, and %+v or %+v is still to go to", f.now, f.most, m.all.sought, m.landing)
+	if f := s.finder(); f.now != 0 || f.most > 1 || m.trip.stage != nowhere && (m.state != nil || m.trip.stage != landing) {
+		s.t.Errorf("%d searches still run, %d did at one time, and %+v is still to go to", f.now, f.most, m.trip)
 	}
 	if m.message.shown() {
 		s.t.Errorf("a message stays: %s", m.message.text)
@@ -777,8 +777,8 @@ func (s *simulation) rendersRight() {
 func (s *simulation) quietFiles() {
 	s.t.Helper()
 	m := s.m
-	if m.all.sought.path != "" || m.landing.path != "" && len(m.all.known.Paths) > 0 {
-		s.t.Errorf("%+v or %+v is still to go to", m.all.sought, m.landing)
+	if m.trip.stage != nowhere && len(m.all.known.Paths) > 0 {
+		s.t.Errorf("%+v is still to go to", m.trip)
 	}
 	if m.all.pending != nil || m.all.due || m.all.reading || m.looking.due || m.looking.on {
 		s.t.Errorf("the files still wait: %v, due %v, reading %v, looking %+v", m.all.pending != nil, m.all.due, m.all.reading, m.looking)

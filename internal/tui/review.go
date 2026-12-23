@@ -77,7 +77,7 @@ func (m *model) waiting() bool {
 	case m.pr.open: // it can be read whatever the tab below waits for
 		return false
 	}
-	return m.loading() || m.chosen.Path != m.shown.Path || m.all.sought.path != ""
+	return m.loading() || m.chosen.Path != m.shown.Path || m.trip.looksFor()
 }
 
 // nextUpdate waits for what the reader tells next. It is called once at the start,
@@ -129,8 +129,8 @@ func (m *model) onUpdate(u changes.Update) tea.Cmd {
 	case u.Err == nil && u.Asked && !u.Changed:
 		cmds = append(cmds, m.say(text.Const("read the changes again: nothing new")))
 	}
-	if u.State == nil && m.heading {
-		m.heading, m.target = false, target{}
+	if u.State == nil && m.trip.stage == reading {
+		m.end()
 	}
 	m.looking.due = m.looking.due || u.Changed || u.Asked
 	if u.State != nil && u.State != m.state {
@@ -156,8 +156,8 @@ func (m *model) setFiles(s *changes.State) tea.Cmd {
 		m.list.SetFiles(list)
 	}
 	maps.DeleteFunc(m.places, func(p string, _ diffpane.Place) bool { return !m.has(p) })
-	if len(s.Files) == 0 { // the note tells that there are no changes
-		m.landing = spot{}
+	if len(s.Files) == 0 && m.trip.stage == landing { // the note tells that there are no changes
+		m.end()
 	}
 	return tea.Batch(m.land(), m.follow())
 }
@@ -261,7 +261,6 @@ func (m *model) put(f changes.File, p prepared, c *changes.Colors, at diffpane.P
 	put.Rendered, put.AsSource = blocks, m.asSource()
 	put.Comments = m.boxes()
 	m.diff.Show(put, at)
-	m.goLand()
 	arrived := tea.Batch(m.arrive(), code, m.tellSource(f, false))
 	if c != nil {
 		return arrived

@@ -263,12 +263,11 @@ func (m *model) goPlace(at spot) tea.Cmd {
 	m.leavePull()
 	m.closePopup()
 	m.inList = false
-	m.heading, m.target = false, target{}
 	shows := m.shows(at.path)
 	newer, gone := false, false
 	if pull && m.tab == filesTab { // which is only below: one was not in Files
 		if newer, gone = m.newer(at.path); shows && !newer {
-			return m.switchTab(changesTab, at)
+			return m.switchTab(changesTab, trip{stage: landing, spot: at})
 		}
 	}
 	var said tea.Cmd
@@ -284,17 +283,11 @@ func (m *model) goPlace(at spot) tea.Cmd {
 			why = text.Const("opened in Files: its changes are not known")
 		}
 		if m.tab == changesTab {
-			return tea.Batch(m.switchTab(filesTab, at), m.say(why))
+			return tea.Batch(m.switchTab(filesTab, trip{stage: landing, spot: at}), m.say(why))
 		}
 		said = m.say(why)
 	}
-	m.landing = at
-	said = tea.Batch(said, m.land())
-	next := m.follow()
-	if next == nil && m.current() {
-		m.goLand()
-	}
-	return tea.Batch(said, next)
+	return tea.Batch(said, m.goNear(at))
 }
 
 // shows reports whether Changes has the lines that a file has now. Those of

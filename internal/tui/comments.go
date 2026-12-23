@@ -42,15 +42,6 @@ type comments struct {
 	// back tells that there were comments at the start, which is still to be
 	// told.
 	back bool
-
-	// target is the comment to go to once its file is on the screen.
-	target target
-}
-
-// target is a comment on the way to it.
-type target struct {
-	id, path string
-	edit     bool
 }
 
 type (

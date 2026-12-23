@@ -308,7 +308,10 @@ func (m *model) openPull() tea.Cmd {
 		return nil
 	}
 	m.unask()
-	m.target, m.heading, m.pr.visit, m.pr.reopens = target{}, false, nil, false
+	if m.trip.id != "" { // it would take one away again; a line is gone to in the tab below
+		m.end()
+	}
+	m.pr.visit, m.pr.reopens = nil, false
 	m.held = nil
 	m.closeBar() // it is about the file, which is not in sight
 	if !m.pr.opened {

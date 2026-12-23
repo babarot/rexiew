@@ -75,7 +75,7 @@ func (m *model) visitThread(quote bool) tea.Cmd {
 	if quote {
 		if q, ok := m.set.Quoting(i.ID); ok {
 			cmd := m.goTo(q.ID, true)
-			if m.target.id == "" { // it is open, or cannot be
+			if m.trip.id == "" { // it is open, or cannot be
 				m.dropTyped()
 				return cmd
 			}
@@ -232,7 +232,7 @@ func (m *model) limitWait() tea.Cmd {
 		if !m.begins() {
 			return nil
 		}
-		m.target, m.heading = target{}, false
+		m.end()
 		return m.giveUp(text.Const("the lines of this comment could not be shown in time"))
 	})
 }
@@ -240,7 +240,7 @@ func (m *model) limitWait() tea.Cmd {
 // reopened ends the wait for a comment that is there already, once it is open or
 // will not be. Update calls it after every message.
 func (m *model) reopened() {
-	if m.pr.reopens && m.target.id == "" {
+	if m.pr.reopens && m.trip.id == "" {
 		m.endVisit()
 		m.dropTyped()
 	}
@@ -265,19 +265,10 @@ func (m *model) toFileOf(v visit) tea.Cmd {
 	}
 	var cmd tea.Cmd
 	if m.tab != to {
-		cmd = m.switchTab(to, spot{path: v.path})
+		cmd = m.switchTab(to, trip{stage: landing, spot: spot{path: v.path}})
 	} else {
 		m.unask()
-		m.target, m.heading = target{}, false
-		m.landing = spot{path: v.path}
-		if !m.loading() {
-			cmd = m.land()
-			next := m.follow()
-			if next == nil && m.current() { // or the next read would still look for it
-				m.goLand()
-			}
-			cmd = tea.Batch(cmd, next)
-		}
+		cmd = m.goNear(spot{path: v.path})
 	}
 	m.held = held
 	m.pr.visit = &v
@@ -291,7 +282,7 @@ func (m *model) arriveVisit() tea.Cmd {
 	if v == nil || v.finding || m.pr.open || m.loading() {
 		return nil
 	}
-	if m.over == nil && m.tab == filesTab && m.all.sought.path == v.path { // the list is read once more for it
+	if m.over == nil && m.trip.looksFor() { // the list is read once more for it
 		return nil
 	}
 	if m.over != nil || m.chosen.Path != v.path { // land has told that the file is not there

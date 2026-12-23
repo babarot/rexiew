@@ -120,9 +120,6 @@ type all struct {
 	// written nothing moves.
 	pending *allMsg
 	asked   bool // by the user, who is told that it was done
-	// sought is a place whose file is not in the list, until the next listing
-	// tells whether it is there now.
-	sought sought
 
 	// due tells that the file on the screen is to be read again, and reading that
 	// it is being read.
@@ -133,23 +130,10 @@ type all struct {
 	opened   opened
 	turn     int
 	relisted *allListed
-	// opening tells that folders are being opened for the comment that m.target
-	// is about.
-	opening bool
 	// followed is the file whose comments were followed when it was read.
 	followed string
 	// recent are the files that places are kept of, the latest last.
 	recent []string
-}
-
-// sought is a place to go to, and the file that was on the screen when it was
-// asked for: who goes elsewhere meanwhile stays there.
-type sought struct {
-	spot
-	from string
-	// listed tells that the files were listed since, and that only the list on
-	// the screen is still to come.
-	listed bool
 }
 
 type allMsg struct {
@@ -167,7 +151,7 @@ type (
 	}
 	// openedToMsg is what is in the folders on the way to a file.
 	openedToMsg struct {
-		to   target
+		trip int    // the one that they were opened for
 		path string // of the one that err is about
 		in   opened
 		err  error
@@ -268,21 +252,25 @@ func (m *model) takeAll(u allMsg) tea.Cmd {
 	m.all.err = u.Err
 	asked := m.all.asked
 	m.all.asked = false
-	at := m.all.sought
-	m.all.sought = sought{}
 	if u.Err != nil {
 		m.log.Debug("the files are not listed", logging.KeyError, u.Err)
 		m.showNote()
-		if m.all.known != nil && (was == nil || asked || at.path != "") {
+		sought := m.trip.looksFor()
+		if sought {
+			m.end()
+		}
+		if m.all.known != nil && (was == nil || asked || sought) {
 			return m.say(text.Concat(text.Const("refresh failed: "), text.Clean(u.Err.Error()).Line()))
 		}
 		return nil
 	}
 	m.all.due, m.looking.due = true, true
 	if m.all.known == nil {
-		at, m.landing = sought{spot: m.landing}, spot{}
-	} else if l, _ := m.list.Shown(); l.Path != at.from {
-		at = sought{}
+		if m.trip.stage == landing { // there was no list yet to look in
+			m.trip.stage = listing
+		}
+	} else if l, _ := m.list.Shown(); m.trip.looksFor() && l.Path != m.trip.from {
+		m.end()
 	}
 	var cmds []tea.Cmd
 	if asked {
@@ -295,15 +283,16 @@ func (m *model) takeAll(u allMsg) tea.Cmd {
 	case len(m.all.opened) > 0 || u.list != nil && u.list.turn != m.all.turn:
 		// The list was begun with the folders as they were before, and to show it
 		// could take the file on the screen away.
-		m.all.sought = at
-		m.all.sought.listed = true
+		if m.trip.looksFor() {
+			m.trip.stage = relisting
+		}
 		cmds = append(cmds, m.relist(true))
 	case u.list != nil:
 		m.list.Set(u.list.list, u.Files.Left)
 		m.forgetGone()
 		fallthrough
 	default:
-		cmds = append(cmds, m.landSought(at.spot))
+		cmds = append(cmds, m.landSought())
 	}
 	m.showNote()
 	return tea.Batch(append(cmds, m.follow())...)
@@ -356,23 +345,25 @@ func (m *model) inClosed(path string) bool {
 
 // openTo opens the folders on the way to the file of a comment. landed goes on
 // from there.
-func (m *model) openTo(t target) tea.Cmd {
+func (m *model) openTo(t trip) tea.Cmd {
 	folder, _ := m.list.Closed(t.path)
 	m.closePopup()
 	m.inList = false
-	m.target, m.heading, m.all.opening = t, true, true
+	t.stage = opening
+	m.begin(t)
+	n := m.trip.n
 	needed := append(m.commented(), t.path)
 	return m.call(func(ctx context.Context) tea.Msg {
 		out := opened{}
 		for {
 			in, err := m.all.from.InFolder(ctx, folder)
 			if err != nil {
-				return openedToMsg{t, folder, nil, err}
+				return openedToMsg{n, folder, nil, err}
 			}
 			out[folder] = inside(folder, in, needed)
 			i := strings.IndexByte(t.path[len(folder):], '/')
 			if i < 0 {
-				return openedToMsg{t, folder, out, nil}
+				return openedToMsg{n, folder, out, nil}
 			}
 			folder = t.path[:len(folder)+i+1]
 		}
@@ -381,8 +372,8 @@ func (m *model) openTo(t target) tea.Cmd {
 
 func (m *model) onOpenedTo(msg openedToMsg) tea.Cmd {
 	if msg.err != nil {
-		if m.all.opening && m.target == msg.to { // else one is on the way to another by now
-			m.all.opening, m.heading, m.target = false, false, target{}
+		if m.trip.n == msg.trip { // else one is on the way to another by now
+			m.end()
 		}
 		return m.cannotOpen(msg.path, msg.err)
 	}
@@ -424,32 +415,33 @@ func (m *model) takeRelisted() tea.Cmd {
 		return nil
 	}
 	was, _ := m.list.Shown() // the list goes elsewhere by itself when that is gone
-	m.all.opened, m.all.opening = l.opened, false
+	m.all.opened = l.opened
 	m.list.Set(l.list, l.files.Left)
 	m.forgetGone()
-	at := m.all.sought
-	if !at.listed {
-		return m.follow()
+	switch t := &m.trip; {
+	case t.stage == opening:
+		t.stage = reading
+	case t.stage == relisting && t.from != "" && was.Path != t.from:
+		m.end()
+	case t.stage == relisting:
+		return tea.Batch(m.landSought(), m.follow())
 	}
-	m.all.sought = sought{}
-	if at.from != "" && was.Path != at.from {
-		at = sought{}
-	}
-	return tea.Batch(m.landSought(at.spot), m.follow())
+	return m.follow()
 }
 
 // landSought goes to a file that the list may have now, and else tells why it
 // has not.
-func (m *model) landSought(at spot) tea.Cmd {
+func (m *model) landSought() tea.Cmd {
+	t := &m.trip
 	switch {
-	case at.path == "":
-	case m.list.ShowFile(at.path):
-		m.landing = at
+	case !t.looksFor():
+	case m.list.ShowFile(t.path):
+		t.stage = landing
 	case m.all.known.Left > 0:
-		return m.say(text.Concat(text.Name(at.path), text.Const(" is not among the "), draw.Grouped(len(m.all.known.Paths)),
+		return m.endWith(text.Concat(text.Name(t.path), text.Const(" is not among the "), draw.Grouped(len(m.all.known.Paths)),
 			text.Const(" files listed: Files stays where it was")))
 	default:
-		return m.say(text.Concat(text.Name(at.path), text.Const(" is not there any more: Files stays where it was")))
+		return m.endWith(text.Concat(text.Name(t.path), text.Const(" is not there any more: Files stays where it was")))
 	}
 	return nil
 }
@@ -528,7 +520,7 @@ func (m *model) onWhole(msg wholeMsg) tea.Cmd {
 	switch {
 	case same: // nothing on the screen is to be disturbed
 		m.showComments()
-		m.goLand()
+		cmds = append(cmds, m.arrive())
 	case msg.text == nil:
 		at := m.leave(m.chosen)
 		m.unrender()
@@ -536,7 +528,6 @@ func (m *model) onWhole(msg wholeMsg) tea.Cmd {
 		c := diffpane.Content{Name: text.Name(m.chosen.Path), Note: entryNote(msg.entry, msg.err)}
 		m.page = m.set.Page(m.seen(), commented(m.shown), nil)
 		m.diff.Show(c, at)
-		m.goLand()
 		cmds = append(cmds, m.arrive())
 	default:
 		_, colors := m.files.Ready(m.chosen)

@@ -88,7 +88,7 @@ func (s *simulation) typesEarly() {
 	})
 	switch {
 	case m.begins():
-		s.t.Fatalf("the comment is waited for without an end: %+v, target %+v", m.pr.visit, m.target)
+		s.t.Fatalf("the comment is waited for without an end: %+v, trip %+v", m.pr.visit, m.trip)
 	case open && !strings.HasSuffix(d.Text, typed), len(m.held) > 0, s.quit != quit, len(s.copied) != copied,
 		len(gone) > 0, len(s.rex.got()) != sent, !open && m.over != nil:
 		s.t.Fatalf("what was typed for a comment was done: open %v, %q, held %v, quit %v, %d comments gone, %d copied, %d sent, over %T", open, d.Text, m.held, s.quit, len(gone), len(s.copied)-copied, len(s.rex.got())-sent, m.over)

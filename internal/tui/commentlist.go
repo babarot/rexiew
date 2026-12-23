@@ -421,21 +421,22 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 	if m.lost[id] && m.state != nil { // without any changes there is no place to wait for
 		return m.placing()
 	}
+	t := trip{stage: arriving, spot: spot{path: i.Place.Path}, id: id, edit: edit}
 	if m.elsewhere(i) != (text.Line{}) {
 		v, ok := m.homeOf(i)
 		if !ok {
 			return m.notHere(i)
 		}
-		return m.headFor(v, target{id, i.Place.Path, edit})
+		return m.headFor(v, t)
 	}
 	m.leavePull()
-	if m.inClosed(i.Place.Path) {
-		return m.openTo(target{id, i.Place.Path, edit})
+	if m.inClosed(t.path) {
+		return m.openTo(t)
 	}
-	m.list.ShowFile(i.Place.Path)
+	m.list.ShowFile(t.path)
 	m.closePopup()
 	m.inList = false
-	m.target = target{id, i.Place.Path, edit}
+	m.begin(t)
 	if cmd := m.follow(); cmd != nil {
 		return cmd
 	}
@@ -443,25 +444,27 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 }
 
 // headFor goes to another tab or view for a comment. landed goes on from there.
-func (m *model) headFor(v comment.View, t target) tea.Cmd {
+func (m *model) headFor(v comment.View, t trip) tea.Cmd {
 	held := m.held
 	m.leavePull()
 	m.closePopup()
 	m.inList = false
-	var cmds []tea.Cmd
-	if v.Scope == comment.Files {
-		cmds = append(cmds, m.switchTab(filesTab, spot{}))
-	} else {
-		if m.tab == filesTab {
-			cmds = append(cmds, m.switchTab(changesTab, spot{}))
-		}
-		cmds = append(cmds, m.lookFor(v))
+	t.stage = reading
+	var cmd tea.Cmd
+	switch {
+	case v.Scope == comment.Files:
+		cmd = m.switchTab(filesTab, t)
+	case m.tab == filesTab:
+		cmd = m.switchTab(changesTab, t)
+		cmd = tea.Batch(cmd, m.lookFor(v))
+	default:
+		m.begin(t)
+		cmd = m.lookFor(v)
 	}
-	m.target, m.heading = t, true
 	if m.begins() { // another way to the same comment, which they are for
 		m.held = held
 	}
-	return tea.Batch(cmds...)
+	return cmd
 }
 
 func (m *model) notHere(i comment.Item) tea.Cmd {
@@ -472,12 +475,12 @@ func (m *model) notHere(i comment.Item) tea.Cmd {
 // what it shows is here. Where the comment is can be known better by now. Update
 // calls it after every message.
 func (m *model) landed() tea.Cmd {
-	if !m.heading || m.loading() || m.tab == filesTab && m.all.opening ||
+	if m.trip.stage != reading || m.loading() ||
 		m.tab == changesTab && (m.running || m.pending != nil || m.unplaced && m.state != nil) {
 		return nil
 	}
-	t := m.target
-	m.heading, m.target = false, target{}
+	t := m.trip
+	m.end()
 	i, ok := m.set.Get(t.id)
 	switch {
 	case !ok || m.over != nil: // something else was opened meanwhile
@@ -490,23 +493,4 @@ func (m *model) landed() tea.Cmd {
 		return m.notHere(i)
 	}
 	return tea.Batch(m.goTo(t.id, t.edit), m.say(text.Concat(text.Const("went to "), m.viewWords(m.seen()))))
-}
-
-// arrive goes to the comment that was asked for, once its file is there.
-func (m *model) arrive() tea.Cmd {
-	t := m.target
-	if t.id == "" || m.heading || !m.current() {
-		return nil
-	}
-	m.target = target{}
-	if t.path != m.shown.Path {
-		return nil
-	}
-	if !m.diff.ToComment(t.id) {
-		return m.say(text.Const("the lines of this comment are not shown"))
-	}
-	if t.edit {
-		m.rewrite(t.id)
-	}
-	return nil
 }

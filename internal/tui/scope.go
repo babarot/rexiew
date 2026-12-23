@@ -36,8 +36,6 @@ type scoping struct {
 	// kept are the places in the files of the scopes that are not on the
 	// screen.
 	kept map[comment.Scope]map[string]diffpane.Place
-	// heading tells that the target of a jump is in the scope being read.
-	heading bool
 }
 
 // picked is what the header tells of the commits that were chosen.
@@ -138,7 +136,15 @@ func (m *model) toScope(s comment.Scope) tea.Cmd {
 // what they are not. Its comments stay, wherever they are shown.
 //
 // In the Files tab it is done beside the screen, which stays as it is.
-func (m *model) look(v comment.View) (cmd tea.Cmd) {
+func (m *model) look(v comment.View) tea.Cmd {
+	if v != m.view && m.tab == changesTab {
+		m.end()
+	}
+	return m.lookOn(v)
+}
+
+// lookOn is look on the way to a comment that is to be seen there.
+func (m *model) lookOn(v comment.View) (cmd tea.Cmd) {
 	if v.Scope != comment.Branch {
 		m.toBranch = false
 	}
@@ -181,7 +187,6 @@ func (m *model) lookAt(v comment.View) tea.Cmd {
 	if !seen {
 		return next
 	}
-	m.target, m.heading, m.landing = target{}, false, spot{}
 	m.unask()
 	m.forget()
 	m.unrender()
@@ -276,7 +281,7 @@ func (m *model) lookFor(v comment.View) tea.Cmd {
 	case comment.Commits:
 		m.picked = v
 	}
-	return m.look(v)
+	return m.lookOn(v)
 }
 
 // scopeName is a scope as the header calls it.
