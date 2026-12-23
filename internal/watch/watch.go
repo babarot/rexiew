@@ -38,8 +38,8 @@ type Change struct {
 	// Files is for the files of the working tree, and what git takes from
 	// them: the index and the rules of what to ignore.
 	Files bool
-	// Refs is for HEAD, the branch it is on, a fetch, and the settings of the
-	// repository.
+	// Refs is for HEAD, the branch it is on, the other commits looked at, a
+	// fetch, and the settings of the repository.
 	Refs bool
 	// Err is why the check failed. It is not known what changed then, so both
 	// of the others are set.
@@ -52,6 +52,7 @@ type Watcher struct {
 	repo repo
 	log  *slog.Logger
 	stat statFunc
+	revs []string
 
 	// These are only for Next.
 	due   time.Time     // when the next check may start
@@ -64,15 +65,16 @@ type Watcher struct {
 // repo is what a Watcher needs of a *git.Repo.
 type repo interface {
 	Places(ctx context.Context) (git.Places, error)
-	RefFiles() []string
+	RefFiles(revs ...string) []string
 }
 
 // New makes a Watcher for r. It does nothing until Next is called, and needs
-// no closing.
-func New(r *git.Repo, log *slog.Logger) *Watcher { return newWatcher(r, log) }
+// no closing. revs are names of commits to look at besides HEAD, as branches
+// that another worktree or a push moves.
+func New(r *git.Repo, log *slog.Logger, revs ...string) *Watcher { return newWatcher(r, log, revs...) }
 
-func newWatcher(r repo, log *slog.Logger) *Watcher {
-	return &Watcher{repo: r, log: log, stat: statPath}
+func newWatcher(r repo, log *slog.Logger, revs ...string) *Watcher {
+	return &Watcher{repo: r, log: log, stat: statPath, revs: revs}
 }
 
 // Next waits until something changed since the last call returned, and tells

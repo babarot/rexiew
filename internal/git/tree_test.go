@@ -196,3 +196,24 @@ func TestBranchWithADash(t *testing.T) {
 		t.Errorf("CommitTree(-x) = %s, %v; want %s", got, err, want)
 	}
 }
+
+// Git shows the oldest commit of a shallow clone as one that added every file.
+func TestShallowClone(t *testing.T) {
+	t.Parallel()
+	_, dir := repo(t)
+	gittest.Write(t, dir, "c.txt", "sea\n")
+	gittest.Commit(t, dir, "c")
+	to := filepath.Join(t.TempDir(), "clone")
+	gittest.Git(t, dir, "clone", "-q", "--depth=2", "--branch=feat", "file://"+filepath.ToSlash(dir), to)
+	r := open(t, to)
+	h, err := r.History(t.Context(), "origin/main")
+	if err != nil || len(h.Commits) != 2 || h.Since {
+		t.Fatalf("History = %+v, %v", h, err)
+	}
+	if _, err := r.ParentTree(t.Context(), h.Commits[0].ID); err != nil {
+		t.Error(err)
+	}
+	if tree, err := r.ParentTree(t.Context(), h.Commits[1].ID); err == nil || !strings.Contains(err.Error(), "shallow") {
+		t.Errorf("the tree before the oldest is %s, %v", tree, err)
+	}
+}

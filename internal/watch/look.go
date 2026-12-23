@@ -120,7 +120,7 @@ func (w *Watcher) again(ctx context.Context, last *look) (*look, error) {
 		paths   []string
 		stampOf func(string) stamp
 	}{
-		{&now.refs, w.repo.RefFiles(), w.own},
+		{&now.refs, w.repo.RefFiles(w.revs...), w.own},
 		{&now.rules, last.rules.paths(), w.own},
 		{&now.dirs, last.dirs.paths(), w.own},
 		{&now.files, last.files.paths(), w.file},

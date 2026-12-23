@@ -172,3 +172,29 @@ func sameFile(a, b string) bool {
 	y, err := os.Stat(b)
 	return err == nil && os.SameFile(x, y)
 }
+
+// A branch that another worktree or a push moves has a file among these that
+// changes with it.
+func TestRefFilesOfOtherBranches(t *testing.T) {
+	r, _ := repo(t)
+	common := filepath.Join(r.Root(), ".git")
+	for rev, want := range map[string]string{
+		"main":            "refs/heads/main",
+		"main~2":          "refs/heads/main",
+		"origin/main":     "refs/remotes/origin/main",
+		"refs/heads/main": "refs/heads/main",
+		"v1^{commit}":     "refs/tags/v1",
+		"heads/main@{1}":  "refs/heads/main",
+	} {
+		if got := r.RefFiles(rev); !slices.Contains(got, filepath.Join(common, want)) {
+			t.Errorf("RefFiles(%q) = %q, without %s", rev, got, want)
+		}
+	}
+	for _, rev := range []string{"", "@", "../../x", "/etc/hosts"} {
+		for _, p := range r.RefFiles(rev) {
+			if !strings.HasPrefix(p, common) {
+				t.Errorf("RefFiles(%q) has %s", rev, p)
+			}
+		}
+	}
+}

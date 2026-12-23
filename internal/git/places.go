@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -162,9 +163,10 @@ func (r *Repo) lsFiles(ctx context.Context, args ...string) ([]string, error) {
 // RefFiles are the files git writes when HEAD, the branch it is on or the
 // settings of the repository change, and when it fetches. They are absolute,
 // and some may not exist. It does not run git, and is to be called again each
-// time, since HEAD can be on another branch by then.
-func (r *Repo) RefFiles() []string {
-	return append(headFiles(r.gitDir, r.common),
+// time, since HEAD can be on another branch by then. revs are names of other
+// commits, as "origin/main", which files are given for as well.
+func (r *Repo) RefFiles(revs ...string) []string {
+	files := append(headFiles(r.gitDir, r.common),
 		filepath.Join(r.common, "config"),
 		filepath.Join(r.gitDir, "config.worktree"),
 		// Each worktree has its own, for the fetches made in it. The refs a
@@ -172,6 +174,23 @@ func (r *Repo) RefFiles() []string {
 		filepath.Join(r.gitDir, "FETCH_HEAD"),
 		filepath.Join(r.common, "FETCH_HEAD"),
 	)
+	for _, rev := range revs {
+		// What comes after it, as in "main~2", is counted from there.
+		if i := strings.IndexAny(rev, "~^@:"); i >= 0 {
+			rev = rev[:i]
+		}
+		// A name that leads out of the folder is no ref.
+		name, err := filepath.Localize(rev)
+		if err != nil {
+			continue
+		}
+		// Those git looks for. Refs in the other formats are in files that
+		// are among the ones above.
+		for _, dir := range []string{"", "refs", "refs/tags", "refs/heads", "refs/remotes"} {
+			files = append(files, filepath.Join(r.common, dir, name))
+		}
+	}
+	return files
 }
 
 // NestedRefFiles are the files git writes when the commit checked out changes
@@ -224,22 +243,40 @@ func headFiles(gitDir, common string) []string {
 }
 
 // readLine is what a small file of git has, without the final newline, or
-// nothing when it cannot be read. The path can come from a repository that
-// someone else made, so it can be something that hangs or never ends.
+// nothing when it cannot be read.
 func readLine(path string) string {
+	line, _ := readSmall(path)
+	return line
+}
+
+var errNotRegular = errors.New("not a regular file")
+
+// smallFile is how much of a small file is read.
+const smallFile = 64 << 10
+
+// readSmall is readLine with the reason. The path can come from a repository
+// that someone else made, so it can be something that hangs or never ends.
+func readSmall(path string) (string, error) {
 	f, err := os.OpenFile(path, os.O_RDONLY|run.NonBlock, 0)
 	if err != nil {
-		return ""
+		return "", err
 	}
+	return readRegular(f)
+}
+
+// readRegular reads the start of f, when it is a regular file, and closes it.
+func readRegular(f *os.File) (string, error) {
 	defer func() { _ = f.Close() }()
-	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
-		return ""
+	if fi, err := f.Stat(); err != nil {
+		return "", err
+	} else if !fi.Mode().IsRegular() {
+		return "", errNotRegular
 	}
-	b, err := io.ReadAll(io.LimitReader(f, 64<<10))
+	b, err := io.ReadAll(io.LimitReader(f, smallFile))
 	if err != nil {
-		return ""
+		return "", err
 	}
-	return strings.TrimRight(string(b), "\r\n")
+	return strings.TrimRight(string(b), "\r\n"), nil
 }
 
 func absoluteFrom(dir, path string) string {

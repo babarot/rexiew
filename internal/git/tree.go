@@ -58,10 +58,20 @@ func (r *Repo) ParentTree(ctx context.Context, rev string) (Tree, error) {
 		return "", err
 	}
 	parent, _, _ := strings.Cut(out, "\n")
-	if parent == "" {
-		return r.emptyTree(ctx)
+	if parent != "" {
+		return r.CommitTree(ctx, parent)
 	}
-	return r.CommitTree(ctx, parent)
+	// Where the history of a shallow clone is cut, git shows a commit without
+	// the parents it has.
+	raw, err := r.git(ctx, "cat-file", "commit", commit)
+	if err != nil {
+		return "", err
+	}
+	header, _, _ := strings.Cut(raw, "\n\n")
+	if strings.Contains(header, "\nparent ") {
+		return "", fmt.Errorf("the commit before %.7s is not in this shallow clone", commit)
+	}
+	return r.emptyTree(ctx)
 }
 
 // MergeBaseTree is the tree where HEAD left the branch base: that of their

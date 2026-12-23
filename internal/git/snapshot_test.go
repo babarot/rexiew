@@ -385,13 +385,31 @@ func TestSnapshotTemporaryFiles(t *testing.T) {
 // does.
 func blockedSnapshot(ctx context.Context, t *testing.T, r *Repo, bin string) <-chan error {
 	t.Helper()
+	// Open for both, before git starts: a reader that comes to open the pipe as
+	// git closes it would miss what git wrote, and wait forever.
+	pipe, err := os.OpenFile(filepath.Join(bin, "started"), os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pipe.Close() })
+	started := make(chan error, 1)
+	go func() {
+		_, err := pipe.Read(make([]byte, 1))
+		started <- err
+	}()
 	done := make(chan error, 1)
 	go func() {
 		_, err := r.Snapshot(ctx)
 		done <- err
 	}()
-	if _, err := os.ReadFile(filepath.Join(bin, "started")); err != nil {
-		t.Fatal(err)
+	// Nothing comes through the pipe when the snapshot ends before its git add.
+	select {
+	case err := <-started:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case err := <-done:
+		t.Fatalf("the snapshot ends before its git hangs: %v", err)
 	}
 	return done
 }

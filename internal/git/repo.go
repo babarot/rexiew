@@ -2,7 +2,9 @@
 // what differs between them with the full text of each file, and the working
 // tree. It never changes the index, a ref or a file of the user. It adds
 // objects to the repository, as "git add" does, when it takes a snapshot of
-// the working tree.
+// the working tree, and keeps what it has to remember for a worktree in plain
+// files, in the folder rexiew of the folder git has for that worktree. It writes
+// no refs.
 package git
 
 import (

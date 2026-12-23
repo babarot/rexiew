@@ -434,7 +434,7 @@ type fake struct {
 	lists   int
 }
 
-func (f *fake) RefFiles() []string { return nil }
+func (f *fake) RefFiles(...string) []string { return nil }
 
 func (f *fake) Places(context.Context) (git.Places, error) {
 	f.lists++
