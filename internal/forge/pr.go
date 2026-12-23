@@ -320,6 +320,20 @@ func (l Link) String() string { return l.url }
 // Line is the address, for drawing it.
 func (l Link) Line() text.Line { return line(l.url) }
 
+// Parts are the address up to the end of its host, with the port, and what comes
+// after that.
+func (l Link) Parts() (host, rest string) {
+	at := strings.Index(l.url, "://")
+	if at < 0 {
+		return "", ""
+	}
+	at += len("://")
+	if n := strings.IndexAny(l.url[at:], "/?#"); n >= 0 {
+		return l.url[:at+n], l.url[at+n:]
+	}
+	return l.url, ""
+}
+
 // ParseLink is the address s, and the zero Link when it is none that is fit to
 // be opened.
 func ParseLink(s string) Link { return link(s) }

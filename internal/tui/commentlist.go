@@ -163,7 +163,7 @@ func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 	case keymap.Edit:
 		return p.m.goTo(id, true)
 	case keymap.Delete:
-		again := question{askListed, id}
+		again := question{what: askListed, id: id}
 		if asked == again {
 			return p.m.remove(id)
 		}
@@ -366,7 +366,7 @@ func (p *commentsPopup) row(i int) draw.Line {
 	if p.m.looking.unseen[it.ID] {
 		add(text.Const(" not looked at ·"), draw.Style{Ink: on.Modified, Italic: true})
 	}
-	if p.m.asking == (question{askListed, it.ID}) {
+	if p.m.asking == (question{what: askListed, id: it.ID}) {
 		k := p.m.settings.Keys.Hint(keymap.Delete, p.keys())
 		add(text.Concat(text.Const(" "), text.Clean(k).Line(), text.Const(" again to delete ·")), draw.Style{Ink: on.Modified, Bold: true})
 	}

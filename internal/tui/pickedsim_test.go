@@ -7,10 +7,26 @@ import (
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/babarot/rexiew/internal/forge"
+	"github.com/babarot/rexiew/internal/tui/diffpane"
+	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/prpane"
 )
 
+// linkedAt is where the link goes that is at a place of the screen.
+func linkedAt(h draw.Hit) string {
+	switch t := h.Target.(type) {
+	case diffPlace:
+		return diffpane.Linked(draw.Hit{Target: t.target})
+	case pullTextPlace:
+		return prpane.Linked(draw.Hit{Target: t.target})
+	}
+	return ""
+}
+
 // mouseOnText drags over the text of the large pane, with something else on the
-// way half of the time.
+// way half of the time, or presses a link there.
 func (s *simulation) mouseOnText() string {
 	s.t.Helper()
 	m := s.m
@@ -18,6 +34,11 @@ func (s *simulation) mouseOnText() string {
 	in := m.inside(l.diff, l.narrow)
 	if in.w < 1 || in.h < 1 {
 		return "no room to drag"
+	}
+	for _, p := range m.screen().places {
+		if linkedAt(draw.Hit{Target: p.Target}) != "" && s.rnd.IntN(3) > 0 {
+			return s.pressLinks(p.X, p.Y)
+		}
 	}
 	at := func() (x, y int) { return in.x + s.rnd.IntN(in.w), in.y + s.rnd.IntN(in.h+4) - 2 }
 	x, y := at()
@@ -58,4 +79,44 @@ func (s *simulation) mouseOnText() string {
 		}
 	}
 	return what
+}
+
+// pressLinks presses a link once or more. One press never opens it, nor does a
+// double click, and none opens one that hides whose it is.
+func (s *simulation) pressLinks(x, y int) string {
+	s.t.Helper()
+	opened := func() int {
+		s.hub.mu.Lock()
+		defer s.hub.mu.Unlock()
+		return len(s.hub.opened)
+	}
+	s.settle()
+	before := opened()
+	s.m.asking = question{}
+	link := linkedAt(s.m.screen().places.At(x, y))
+	s.click(x, y)
+	if n := opened(); link != "" && n != before {
+		s.t.Fatalf("one press opened %q", link)
+	}
+	if asks := s.m.asking; asks.what == askOpen {
+		if host, _ := forge.ParseLink(asks.id).Parts(); s.m.width > 60 && !s.m.message.shown() {
+			s.want(host)
+		}
+		if linkedAt(s.m.screen().places.At(x, y)) == link {
+			slow := s.rnd.IntN(3) > 0
+			if slow {
+				time.Sleep(doublePress)
+			}
+			s.click(x, y)
+			if n := opened() - before; n != 0 && !slow || n != 1 && slow {
+				s.t.Fatalf("two presses opened %d links, slow %v", n, slow)
+			}
+		}
+	}
+	for _, o := range s.hub.opened[before:] {
+		if strings.Contains(o, "evil") {
+			s.t.Fatalf("%q was opened", o)
+		}
+	}
+	return fmt.Sprintf("press %q at %d,%d", link, x, y)
 }

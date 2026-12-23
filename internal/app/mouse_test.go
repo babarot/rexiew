@@ -3,9 +3,12 @@ package app
 import (
 	"encoding/base64"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/babarot/rexiew/internal/gittest"
 )
@@ -26,17 +29,19 @@ func (p *program) wantsCopied(s string) {
 	p.wantsWritten("\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte(s)))
 }
 
-// TestProgramMouse chooses text and scrolls sideways, all with the mouse, as
-// a terminal sends it.
+// TestProgramMouse chooses text, scrolls sideways and opens a link, all with the
+// mouse, as a terminal sends it.
 func TestProgramMouse(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	gittest.Init(t, dir)
 	gittest.Write(t, dir, "a.go", "package main\n\nfunc main() {\n\trun(1)\n}\n\n// "+strings.Repeat("0123456789", 20)+"\n")
-	gittest.Write(t, dir, "b.md", "# Words\n\nRead the plan.\n")
+	gittest.Write(t, dir, "b.md", "# Words\n\nRead [the plan](https://example.com/plan) before\nthe [other](https://example.com@evil.example/).\n")
+	data := t.TempDir()
+	path := programs(t, map[string]string{"look": fmt.Sprintf("echo \"$*\" >> '%s/opened'\n", data)})
 	home := t.TempDir()
-	gittest.Write(t, home, ".config/rexiew/config.toml", "[diff]\nwrap = false\n")
-	p := startWith(t, nil, dir, home)
+	gittest.Write(t, home, ".config/rexiew/config.toml", "[open]\nurl = \"look '{url}'\"\n[diff]\nwrap = false\n")
+	p := startWith(t, []string{"PATH=" + path}, dir, home)
 
 	p.wants("func main")
 	x, y := p.find("func main")
@@ -68,9 +73,32 @@ func TestProgramMouse(t *testing.T) {
 	p.wants("copied 4 chars")
 	p.wantsCopied("Read")
 
+	opened := filepath.Join(data, "opened")
+	click := func(s string) {
+		t.Helper()
+		p.wants(s)
+		x, y := p.find(s)
+		p.press(x, y)
+		p.release(x, y)
+	}
+	click("other")
+	p.wants("this link is not opened")
+	click("the plan")
+	p.wants("click again to open https://example.com/plan")
+	if _, err := os.Stat(opened); err == nil {
+		t.Error("one click opens a link")
+	}
+	p.until("the link in the browser", func() bool {
+		time.Sleep(700 * time.Millisecond) // sooner it is a double click
+		if b, err := os.ReadFile(opened); err == nil {
+			return strings.HasPrefix(string(b), "https://example.com/plan\n")
+		}
+		click("the plan")
+		return false
+	})
 	p.types("q")
 	p.ends()
-	for _, s := range []string{"Read", "func"} {
+	for _, s := range []string{"example.com", "Read", "func"} {
 		if strings.Contains(p.log(), s) {
 			t.Errorf("%q is in the log:\n%s", s, p.log())
 		}

@@ -104,6 +104,8 @@ func (f *flow) node(n ast.Node) {
 		dest := n.Destination.Value(src)
 		if label := n.Label.Value(src); dest != "mailto:"+label && dest != "http://"+label {
 			f.address(dest, from, false)
+		} else {
+			f.goes(from, dest)
 		}
 	case *ast.Image:
 		f.leaveLink(n.Destination, n.Title, n.Reference != nil)
@@ -229,7 +231,11 @@ func (f *flow) address(dest string, from int, defined bool) {
 	if dest == "" || isFragment(dest) {
 		return
 	}
-	dest = shortURL(dest)
+	to := dest
+	if dest = shortURL(dest); dest != to {
+		to = "" // what is not seen is not to be gone to
+	}
+	f.goes(from, to)
 	if from < len(f.spans) {
 		if from == len(f.spans)-1 && f.spans[from].text.String() == text.Code(dest).String() {
 			return
@@ -239,7 +245,17 @@ func (f *flow) address(dest string, from int, defined bool) {
 	if defined {
 		f.b.shown += len(dest)
 	}
-	f.add("("+dest+")", Style{Kind: URL})
+	f.add("("+dest+")", Style{Kind: URL, Dest: to})
+}
+
+// goes notes where the spans from from on go. The address of an image in a link
+// is its own.
+func (f *flow) goes(from int, dest string) {
+	for i := range f.spans[from:] {
+		if s := &f.spans[from+i].style; s.Kind != URL {
+			s.Dest = dest
+		}
+	}
 }
 
 // shortURL is an address as it is shown.

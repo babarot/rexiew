@@ -91,6 +91,19 @@ func TestWhichForge(t *testing.T) {
 	}
 }
 
+func TestLinkParts(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"https://example.com":              {"https://example.com", ""},
+		"https://example.com:8080/a/b?c#d": {"https://example.com:8080", "/a/b?c#d"},
+		"http://example.com?a=https://b/":  {"http://example.com", "?a=https://b/"},
+		"":                                 {"", ""},
+	} {
+		if host, rest := ParseLink(in).Parts(); host != want[0] || rest != want[1] {
+			t.Errorf("%q has %q and %q", in, host, rest)
+		}
+	}
+}
+
 func TestLink(t *testing.T) {
 	for _, tt := range []struct{ in, want string }{
 		{"https://github.com/shop/cart/pull/7#note_1", "https://github.com/shop/cart/pull/7#note_1"},

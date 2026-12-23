@@ -93,6 +93,8 @@
 │   click a comment the cursor on it; again:     │
 │                   edit it                      │
 │   drag            line numbers: select lines   │
+│   click a link    where it goes; again: open   │
+│                   it                           │
 │   wheel           scroll; with shift:          │
 │                   sideways                     │
 │   scrollbar       ↑ ↓: a line; the track:      │

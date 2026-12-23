@@ -110,6 +110,7 @@ func (s *simulation) newPull() *forge.PR {
 	pr := shopPR()
 	pr.Title, pr.HeadCommit, pr.HeadHere = text.Clean(fmt.Sprint("state ", s.pulls)).Line(), commit, s.rnd.IntN(6) > 0
 	pr.Threads = nil
+	pr.Body = messageOf("Read [this](https://example.com/plan) first, not [that](https://github.com@evil.example/).\n\n" + pr.Body.Text.String())
 	for n := range s.rnd.IntN(6) {
 		path := s.paths[s.rnd.IntN(len(s.paths))]
 		lines := strings.Split(strings.TrimSuffix(files[path], "\n"), "\n")

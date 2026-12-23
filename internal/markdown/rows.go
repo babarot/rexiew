@@ -32,6 +32,10 @@ const (
 type Style struct {
 	Kind         Kind
 	Bold, Italic bool
+	// Dest is where the link goes that the run is of, as it is written. It is
+	// empty where that is not told in full beside it, and for a place in the same
+	// document.
+	Dest string
 }
 
 // Run is text in one style.

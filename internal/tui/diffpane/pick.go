@@ -4,6 +4,7 @@ import (
 	"math"
 	"unicode/utf8"
 
+	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/pick"
 )
 
@@ -243,4 +244,11 @@ func (p *Pane) Sideways(steps int) bool {
 	}
 	p.across = min(max(p.across+steps*sideways, 0), p.maxAcross())
 	return true
+}
+
+// Linked is where the link goes that is at a place of the pane, as it is written
+// there, or empty.
+func Linked(h draw.Hit) string {
+	t, _ := h.Target.(rowTarget)
+	return t.link
 }

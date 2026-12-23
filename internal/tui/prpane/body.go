@@ -42,6 +42,7 @@ type line struct {
 	draw.Line
 	anchor
 	copied
+	links  draw.Places
 	target any // nil for one that is only text
 }
 
@@ -193,7 +194,7 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 		if b.narrow || t.n >= len(b.lines) {
 			break
 		}
-		if at, ok := b.spot(p.pen, t.n, h.X); ok {
+		if at, ok := b.spot(p.pen, t.n, t.x+h.X); ok {
 			b.picked.Start(at)
 		}
 	}
@@ -203,13 +204,24 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 // BodyView draws the text of the chosen item.
 func (p *Pane) BodyView() draw.View {
 	b := p.laid()
-	return p.pen.Rows(b.bar(), b.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
+	v := p.pen.Rows(b.bar(), b.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
 		target := b.lines[n].target
 		if target == nil {
-			target = rowTarget{n}
+			target = rowTarget{n: n}
 		}
 		return b.drawn(p.pen, n), target
 	})
+	for n := b.top; n < min(b.top+b.height, len(b.lines)); n++ {
+		for _, l := range b.lines[n].links {
+			if l.W = min(l.W, b.width-1-l.X); l.W > 0 {
+				l.Y = n - b.top
+				dest, _ := l.Target.(string)
+				l.Target = rowTarget{n: n, x: l.X, link: dest}
+				v.Places = append(v.Places, l)
+			}
+		}
+	}
+	return v
 }
 
 // writer makes the lines of a text.
@@ -231,17 +243,18 @@ func (w *writer) put(l draw.Line, target any) {
 	for i, r := range l.Runs() {
 		parts[i] = r.Text
 	}
-	w.add(l, copied{row: pick.Whole(text.Concat(parts...), 0), none: target != nil}, target)
+	w.add(l, copied{row: pick.Whole(text.Concat(parts...), 0), none: target != nil}, nil, target)
 }
 
-// add adds a row with the text it has, which is where it is in l.
-func (w *writer) add(l draw.Line, c copied, target any) {
+// add adds a row with the text and the links it has, which are where they are
+// in l.
+func (w *writer) add(l draw.Line, c copied, links draw.Places, target any) {
 	c.row.X, c.row.Left, c.at = c.row.X+w.indent, c.row.Left+w.indent, c.at+w.indent
 	n := 0
 	if k := len(w.lines); k > 0 && w.lines[k-1].part == w.part {
 		n = w.lines[k-1].n + 1
 	}
-	w.lines = append(w.lines, line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: anchor{w.part, n}, copied: c, target: target})
+	w.lines = append(w.lines, line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: anchor{w.part, n}, copied: c, links: links.Move(w.indent, 0), target: target})
 }
 
 func (w *writer) run(t text.Line, ink color.Color) draw.Run {
@@ -253,7 +266,10 @@ func (w *writer) blank() { w.put(draw.Line{}, nil) }
 // say puts a sentence of rexiew's own, broken between words. It can have a name
 // in it that someone else chose, such as a title. So what does not fit in the
 // first row is set in, or it could be made to look like the next sentence.
-func (w *writer) say(t text.Line, s draw.Style) {
+func (w *writer) say(t text.Line, s draw.Style) { w.sayLink(t, s, "") }
+
+// sayLink is say for a sentence that is a link, unless link is empty.
+func (w *writer) sayLink(t text.Line, s draw.Style, link string) {
 	s.Ground = w.on.Ground
 	hang := min(2, w.width/4)
 	said := w.p.pen.WrapWords(t, w.width-hang)
@@ -264,12 +280,16 @@ func (w *writer) say(t text.Line, s draw.Style) {
 			row = draw.Join(draw.Blank(hang, w.on.Ground), row)
 			r.X, r.Left, at = hang, hang, hang
 		}
-		w.add(row, copied{row: r, at: at}, nil)
+		var links draw.Places
+		if link != "" {
+			links = draw.Places{{X: at, W: row.Width() - at, H: 1, Target: link}}
+		}
+		w.add(row, copied{row: r, at: at}, links, nil)
 	}
 }
 
 func (w *writer) rule() {
-	w.add(w.p.pen.Line(w.run(text.Const("─").Repeat(w.width), w.p.theme.Border)), copied{none: true}, nil)
+	w.add(w.p.pen.Line(w.run(text.Const("─").Repeat(w.width), w.p.theme.Border)), copied{none: true}, nil, nil)
 }
 
 // flow puts parts one after another, and those that have no room in the next row.
@@ -409,7 +429,7 @@ func (w *writer) check(c *forge.Check) {
 	}
 	if c.URL != (forge.Link{}) {
 		w.blank()
-		w.say(c.URL.Line(), draw.Style{Ink: in.Faint})
+		w.sayLink(c.URL.Line(), draw.Style{Ink: in.Faint}, c.URL.String())
 	}
 }
 
@@ -503,7 +523,7 @@ func (w *writer) code(c forge.Code) {
 	on, _ := w.p.theme.Line(kind, false)
 	l := w.p.pen.Line(draw.Run{Text: mark, Style: draw.Style{Ink: on.Faint, Ground: on.Ground}},
 		draw.Run{Text: c.Text, Style: draw.Style{Ink: on.Text, Ground: on.Ground}})
-	w.add(w.p.pen.Fit(l, w.width, on.Ground), copied{row: pick.Whole(c.Text, 2), at: 2}, nil)
+	w.add(w.p.pen.Fit(l, w.width, on.Ground), copied{row: pick.Whole(c.Text, 2), at: 2}, nil, nil)
 }
 
 // comment is who said something and when, and what.
@@ -547,9 +567,9 @@ func (w *writer) message(b forge.Body) bool {
 	bar := w.p.pen.Line(w.run(text.Const("│ "), w.p.theme.Border))
 	inside := max(w.width-bar.Width(), 1)
 	wide := bar.Width()
-	put := func(l draw.Line, r pick.Row, target any) {
+	put := func(l draw.Line, r pick.Row, links draw.Places, target any) {
 		r.X, r.Left = wide, wide
-		w.add(draw.Join(bar, w.p.pen.Fit(l, min(l.Width(), inside), w.on.Ground)), copied{row: r, at: len(bar.Plain())}, target)
+		w.add(draw.Join(bar, w.p.pen.Fit(l, min(l.Width(), inside), w.on.Ground)), copied{row: r, at: len(bar.Plain())}, links, target)
 	}
 	cut, seen := b.Cut, false
 	t := w.p.ready.texts[b.Text]
@@ -557,11 +577,11 @@ func (w *writer) message(b forge.Body) bool {
 		for _, l := range b.Text.Lines() {
 			seen = true
 			if l == (text.Line{}) {
-				put(draw.Line{}, pick.Row{}, nil)
+				put(draw.Line{}, pick.Row{}, nil, nil)
 			}
 			rows := w.p.pen.WrapWords(l, inside)
 			for n, r := range pick.Broken(l, rows, 0) {
-				put(w.p.pen.Line(w.run(rows[n], w.on.Text)), r, nil)
+				put(w.p.pen.Line(w.run(rows[n], w.on.Text)), r, nil, nil)
 			}
 		}
 	} else {
@@ -576,7 +596,7 @@ func (w *writer) message(b forge.Body) bool {
 				continue
 			}
 			if seen && block.Gap {
-				put(draw.Line{}, pick.Row{}, nil)
+				put(draw.Line{}, pick.Row{}, nil, nil)
 			}
 			seen = true
 			paint := mdrow.Painter{Pen: w.p.pen, Theme: w.p.theme, Code: func(i int) highlight.Lines {
@@ -590,7 +610,7 @@ func (w *writer) message(b forge.Body) bool {
 				if folds && slices.ContainsFunc(r.Runs, func(r markdown.Run) bool { return r.Kind == markdown.Summary }) {
 					target = openTarget{}
 				}
-				put(paint.Row(block, r, w.on), pick.Markdown(r, 0), target)
+				put(paint.Row(block, r, w.on), pick.Markdown(r, 0), mdrow.Links(w.p.pen, r).Move(wide, 0), target)
 			}
 		}
 	}

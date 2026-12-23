@@ -20,7 +20,8 @@ const askTime = 2500 * time.Millisecond
 // knows by itself what a button or a key of it waits for.
 type question struct {
 	what asked
-	id   string // of the comment, for askListed
+	id   string    // of the comment, for askListed, and the address, for askOpen
+	at   time.Time // of the last press, for askOpen
 }
 
 type asked uint8
@@ -30,6 +31,7 @@ const (
 	askListed        // to delete a comment in the list of comments
 	askQuit          // to drop all comments, and quit
 	askSend          // to send, by a press
+	askOpen          // to open a link, by a press
 )
 
 // answers reports whether a is what is waited for.
@@ -279,14 +281,21 @@ func (m *model) pressDiff(h draw.Hit, e tea.Mouse) tea.Cmd {
 		return nil
 	}
 	now := time.Now()
-	soon := now.Sub(m.pressed) < doublePress
+	// The second press on a link opens it, however soon it comes.
+	link := diffpane.Linked(h)
+	soon := now.Sub(m.pressed) < doublePress && link == ""
 	m.pressed = now
+	asked := m.asking
 	m.asking = question{}
 	switch m.diff.Press(h, soon) {
 	case diffpane.OnBar:
 		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, e.Y)
 	case diffpane.OnLine:
 		m.drag = &chooseDrag{at: e, choose: m.diff.Drag}
+		if c, ok := m.diff.Chosen(); ok && c.How == diffpane.ByMouse { // lines, by one press each
+			link = ""
+		}
+		return m.pressLink(link, asked)
 	case diffpane.Waits:
 		return m.ask(question{})
 	case diffpane.Comments:

@@ -15,8 +15,18 @@ type copied struct {
 	none bool
 }
 
-// rowTarget is a row of the text.
-type rowTarget struct{ n int }
+// rowTarget is a row of the text, or a link in it that starts at cell x.
+type rowTarget struct {
+	n, x int
+	link string
+}
+
+// Linked is where the link goes that is at a place of the text, as it is written
+// there, or empty.
+func Linked(h draw.Hit) string {
+	t, _ := h.Target.(rowTarget)
+	return t.link
+}
 
 // spot is the character at cell x of row n of the text, and at the end of the one
 // above where the row is only drawn.

@@ -163,7 +163,12 @@ func (m *model) goOn() tea.Cmd {
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
 	switch msg.(type) {
-	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseClickMsg:
+	case tea.KeyPressMsg, tea.PasteMsg:
+		m.touched++
+		if m.asking.what == askOpen { // that is for the mouse
+			m.asking = question{}
+		}
+	case tea.MouseClickMsg:
 		m.touched++
 	}
 	switch msg := msg.(type) {

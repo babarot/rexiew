@@ -351,6 +351,7 @@ func (p *Pane) drawBlock(i, from, to int, zones []zone) ([]draw.Line, draw.Place
 		paint.Code = func(n int) highlight.Lines { return r.Code(code[n]) }
 	}
 	out := make([]draw.Line, 0, to-from)
+	var links draw.Places
 	for n := from; n < to; n++ {
 		beside := besideBlock(zones, i, n-gap, height-gap)
 		if n < gap {
@@ -363,6 +364,12 @@ func (p *Pane) drawBlock(i, from, to int, zones []zone) ([]draw.Line, draw.Place
 			if from, to, ok := p.picked.In(int(it.a), k); ok {
 				l = pick.Markdown(rows[k], 0).Invert(p.pen, l, 0, from, to)
 			}
+			for _, a := range mdrow.Links(p.pen, rows[k]) {
+				dest, _ := a.Target.(string)
+				a.X, a.Y = a.X+blockLead, n-from
+				a.Target = rowTarget{row: p.stopIn(it), first: n, x: a.X, link: dest}
+				links = append(links, a)
+			}
 		} else {
 			l = run(said[k-len(rows)], saying)
 		}
@@ -373,7 +380,7 @@ func (p *Pane) drawBlock(i, from, to int, zones []zone) ([]draw.Line, draw.Place
 	all := draw.Place{W: room, H: to - from, Target: target}
 	target.numbers = true // the marks are where the numbers of a line are
 	marks := draw.Place{W: min(blockLead, room), H: to - from, Target: target}
-	return out, draw.Places{all, marks}
+	return out, append(draw.Places{all, marks}, links...)
 }
 
 // besideBlock is the line of a range beside row n of the rows of item i, which

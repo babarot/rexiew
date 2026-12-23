@@ -55,6 +55,25 @@ func (p Painter) style(s markdown.Style, on theme.Surface) draw.Style {
 	return out
 }
 
+// Links are the places of the links in a row, from its first cell, each with
+// where it goes, as a string, for a target.
+func Links(pen draw.Pen, r markdown.Row) draw.Places {
+	var out draw.Places
+	x := 0
+	for _, run := range r.Runs {
+		w := pen.Width(run.Text)
+		if run.Dest != "" {
+			if n := len(out) - 1; n >= 0 && out[n].Target == run.Dest && out[n].X+out[n].W == x {
+				out[n].W += w
+			} else {
+				out = append(out, draw.Place{X: x, W: w, H: 1, Target: run.Dest})
+			}
+		}
+		x += w
+	}
+	return out
+}
+
 // code is a row of code in the colors of its language. The spans are places in
 // the source of the line, and the row starts at a place in what is drawn of it.
 func (p Painter) code(b *markdown.Block, at *markdown.CodeRow, run markdown.Run, spans []highlight.Span, on theme.Surface) []draw.Run {

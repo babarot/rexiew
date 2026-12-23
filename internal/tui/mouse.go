@@ -246,6 +246,9 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 			m.unask()
 			return m.ask(question{what: askSend})
 		}
+		if m.asking.what == askOpen {
+			m.asking = question{}
+		}
 		return m.do(t)
 	case scopePlace:
 		m.unask()

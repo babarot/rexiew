@@ -646,7 +646,7 @@ func (s *simulation) blocks() string {
 	var b strings.Builder
 	for range s.rnd.IntN(12) {
 		b.WriteString([]string{"# Title\n\n", "Words and `code`.\nMore of them.\n\n", "- a\n- b\n", "```go\nfunc a() {}\n\n\tb()\n```\n", "<!-- unseen -->\n",
-			"\n", "| a | b |\n|---|---|\n| 1 | 日本 |\n\n", "> said\n\n", strings.Repeat("長い行 ", 60) + "\n\n", "```\n" + numbered("code", 50) + "```\n"}[s.rnd.IntN(10)])
+			"\n", "| a | b |\n|---|---|\n| 1 | 日本 |\n\n", "> said\n\n", "See [the place](https://example.com/a) and <https://github.com@evil.example/>.\n\n", strings.Repeat("長い行 ", 60) + "\n\n", "```\n" + numbered("code", 50) + "```\n"}[s.rnd.IntN(11)])
 	}
 	return b.String()
 }

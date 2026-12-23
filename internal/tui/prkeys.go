@@ -135,6 +135,7 @@ func (m *model) browseChosen() tea.Cmd {
 
 // pressPull is a press in the PR tab.
 func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
+	asked := m.asking
 	m.unask()
 	p := m.pr.pane
 	switch t := h.Target.(type) {
@@ -148,6 +149,7 @@ func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
 			m.hold(func(h draw.Hit) { p.PressBody(h) }, h, e.Y)
 		case prpane.Nothing:
 			m.drag = &chooseDrag{at: e, choose: p.Drag}
+			return m.pressLink(prpane.Linked(h), asked)
 		}
 	case pullListPlace:
 		// As in the list of files, the pane learns of the focus after this.

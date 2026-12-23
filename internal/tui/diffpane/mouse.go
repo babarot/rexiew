@@ -10,7 +10,10 @@ type (
 	rowTarget struct {
 		row, first int
 		numbers    bool
-		x          int // the cell of the pane it starts at
+		// x is the cell of the pane it starts at, and link where a link in it
+		// goes.
+		x    int
+		link string
 	}
 	barTarget struct{}
 	// boxTarget is the box of a comment, or of the one being written.
@@ -245,7 +248,8 @@ func (p *Pane) pressRow(t rowTarget, x, y int, again, opened bool) Pressed {
 		})
 		return OnLine
 	}
-	p.mouse.clicked = p.choice.how == ByCursor
+	// Below a link the buttons would only be in the way of its second press.
+	p.mouse.clicked = p.choice.how == ByCursor && t.link == ""
 	switch {
 	case p.narrow:
 	case t.numbers:

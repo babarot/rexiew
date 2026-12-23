@@ -6,6 +6,7 @@ import (
 
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/draw"
 )
 
 // cellOf is the first cell of s in the pane, looked for from cell min on.
@@ -309,4 +310,30 @@ func TestPickRendered(t *testing.T) {
 		t.Errorf("of a quote %q looks chosen", got)
 	}
 	wantCopy(t, p, "a quote", "Ask")
+}
+
+// TestLinks tells where each link goes, wherever it is broken.
+func TestLinks(t *testing.T) {
+	p := showBlocks(t, 60, 60)
+	for _, s := range []string{"folder", "(https"} {
+		x, y := cellOf(t, p, s, 0)
+		h := p.View().Places.At(x, y)
+		if got := Linked(h); got != "https://example.com/folder" {
+			t.Errorf("%q goes to %q", s, got)
+		}
+		if got := p.Press(h, false); got != OnLine {
+			t.Errorf("a press on it is %d", got)
+		}
+		p.Release()
+		if len(p.items) != len(p.lines) {
+			t.Error("the buttons are in the way of the second press")
+		}
+	}
+	x, y := cellOf(t, p, "Guide", 0)
+	if got := Linked(p.View().Places.At(x, y)); got != "" {
+		t.Errorf("the title goes to %q", got)
+	}
+	if Linked(draw.Hit{}) != "" {
+		t.Error("nothing goes somewhere")
+	}
 }

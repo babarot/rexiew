@@ -247,6 +247,8 @@ func (m *model) row() []hint {
 		hs = m.over.hints()
 	case m.writing():
 		hs = m.writingHints()
+	case m.asking.what == askOpen:
+		hs = []hint{m.openHint()}
 	case m.bar != nil:
 		hs = m.bar.hints()
 	case m.asking.what == askQuit:
@@ -305,21 +307,11 @@ func (m *model) keyRows() []keyRow {
 	ground := m.theme.Plain.Ground
 	first := draw.Blank(1, ground)
 	room := m.width - 1
-	var rows [][]draw.Label
-	used := 0
-	for _, h := range m.row() {
-		labels := m.labels(h)
-		l, _ := m.pen.Labels(labels...)
-		apart := m.label(text.Const(" · "), m.theme.Plain.Faint, false, "")
-		gap := m.pen.Width(apart.Text)
-		if used == 0 || used+gap+l.Width() > room {
-			rows, used = append(rows, nil), 0
-		} else {
-			labels = append([]draw.Label{apart}, labels...)
-			used += gap
+	rows := m.breakHints(m.row(), room)
+	if m.asking.what == askOpen { // the link is to stay under the finger
+		for n := len(m.breakHints(append(m.marks(), m.hints()...), room)); len(rows) < n; {
+			rows = append(rows, nil)
 		}
-		rows[len(rows)-1] = append(rows[len(rows)-1], labels...)
-		used += l.Width()
 	}
 	out := make([]keyRow, len(rows))
 	if m.message.shown() {
@@ -342,4 +334,28 @@ func (m *model) keyRows() []keyRow {
 		out[i] = keyRow{m.pen.Fit(draw.Join(first, l), m.width, ground), places.Move(1, 0)}
 	}
 	return out
+}
+
+// breakHints are the hints in rows of so many cells.
+func (m *model) breakHints(hs []hint, room int) [][]draw.Label {
+	var rows [][]draw.Label
+	used := 0
+	for _, h := range hs {
+		if h.what.String() == "" {
+			continue
+		}
+		labels := m.labels(h)
+		l, _ := m.pen.Labels(labels...)
+		apart := m.label(text.Const(" · "), m.theme.Plain.Faint, false, "")
+		gap := m.pen.Width(apart.Text)
+		if used == 0 || used+gap+l.Width() > room {
+			rows, used = append(rows, nil), 0
+		} else {
+			labels = append([]draw.Label{apart}, labels...)
+			used += gap
+		}
+		rows[len(rows)-1] = append(rows[len(rows)-1], labels...)
+		used += l.Width()
+	}
+	return rows
 }
