@@ -48,6 +48,7 @@ var layers = []layer{
 	{"internal/git", 2, []string{"internal/logging", "internal/match", "internal/run", "internal/xdg"}, nil, "Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs, and searching its files"},
 	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, git with none of the user's settings, and programs that stand in for others"},
 	{"internal/install", 2, []string{"internal/text", "internal/xdg"}, nil, "Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is"},
+	{"internal/release", 2, []string{"internal/flock", "internal/state", "internal/text", "internal/xdg"}, nil, "The releases of rexiew: whether a newer one is out or installed, what changed in each, and what to tell after an update, once for all panes"},
 	{"internal/send", 2, []string{"internal/comment", "internal/diff", "internal/text"}, nil, "Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent"},
 	{"internal/rex", 2, []string{"internal/logging", "internal/run", "internal/text", "internal/xdg"}, nil, "The Rex terminal, through its rex command: the agents of the session, when they change, pasting into one, and a pane beside this one"},
 	{"internal/tui/panetest", 2, []string{"internal/tui/draw", "internal/tui/theme"}, nil, "For tests of the panes: the screens in testdata, a theme, and what made-up input is taken from"},
@@ -78,7 +79,7 @@ type layer struct {
 // process, and the packages allowed to use each.
 var reach = map[string][]string{
 	"net":      {},
-	"net/http": {},
+	"net/http": {"internal/release"},
 	"os/exec":  {"internal/run"},
 	"syscall":  {"internal/app", "internal/flock", "internal/gittest", "internal/run", "internal/watch"},
 }
