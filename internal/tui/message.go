@@ -18,21 +18,26 @@ type message struct {
 	over timer
 	// drops is set while keys that are text do nothing, see refuse.
 	drops bool
+	// news tells that it is about a release of rexiew, which gives way to
+	// anything else.
+	news bool
 }
 
 func (m *message) shown() bool { return m.text.String() != "" }
 
 // say shows t until its time is over, a key is pressed or it is clicked.
-func (m *model) say(t text.Line) tea.Cmd {
-	m.message.text = t
-	return m.message.over.after(messageTime, func() tea.Cmd {
+func (m *model) say(t text.Line) tea.Cmd { return m.sayFor(t, messageTime) }
+
+func (m *model) sayFor(t text.Line, d time.Duration) tea.Cmd {
+	m.message.text, m.message.news = t, false
+	return m.message.over.after(d, func() tea.Cmd {
 		m.hush()
 		return nil
 	})
 }
 
 // hush takes the message away.
-func (m *model) hush() { m.message.text, m.message.drops = text.Line{}, false }
+func (m *model) hush() { m.message.text, m.message.drops, m.message.news = text.Line{}, false, false }
 
 // refuse tells why there is nothing to write in, though a key asked for it.
 // What is typed next was meant for it, and is dropped for as long as the message

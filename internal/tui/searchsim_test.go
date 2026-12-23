@@ -140,6 +140,7 @@ func (s *simulation) asksForField() {
 	}
 	did := []string{[]string{"ctrl+f", ":", "/", "B", "c", "c"}[s.rnd.IntN(6)]}
 	pull := m.pr.open
+	asked := m.asking // stays when the key is held back
 	s.take(keyPress(did[0]))
 	tab, scope, edited, last := m.tab, m.view.Scope, len(s.desk.files), time.Now()
 	for range 1 + s.rnd.IntN(10) {
@@ -176,7 +177,7 @@ func (s *simulation) asksForField() {
 		// A comment on what was said in the pull request can be in another tab, also
 		// when another key was refused first.
 		leaves := pull && slices.Contains(did, "c")
-		if m.typesInto() == nil && !m.writing() && !m.trip.typed && len(m.held) == 0 && !m.message.drops || s.quit || m.out.busy() || m.out.copying || m.opening || m.asking != (question{}) ||
+		if m.typesInto() == nil && !m.writing() && !m.trip.typed && len(m.held) == 0 && !m.message.drops || s.quit || m.out.busy() || m.out.copying || m.opening || m.asking != (question{}) && m.asking != asked ||
 			!leaves && (m.tab != tab || m.view.Scope != scope) || len(s.desk.files) != edited {
 			s.t.Fatalf("after %q nothing is there to write in, or a letter did something: held %v, quit %v, tab %v, scope %v",
 				did, m.held, s.quit, m.tab, m.view.Scope)

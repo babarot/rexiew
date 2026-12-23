@@ -188,7 +188,7 @@ func (m *model) onTraced(msg tracedMsg) tea.Cmd {
 // dropTyped has what is typed next dropped, as refuse does, when no comment is
 // open and a message told why already.
 func (m *model) dropTyped() {
-	if !m.writing() && m.message.shown() {
+	if !m.writing() && m.message.shown() && !m.message.news {
 		m.message.drops = true
 	}
 }

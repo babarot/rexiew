@@ -1,5 +1,5 @@
 ╭ keys ──────────────────────────────────────────╮
-│                                 rexiew v0.1.0  │
+│ rexiew v0.1.0                    w what's new  │
 │                                                │
 │ ▾ the diff pane ─────────────────────────────  │
 │   c               comment on the line, or on   │

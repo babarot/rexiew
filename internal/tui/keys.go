@@ -289,7 +289,7 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 	case keymap.Focus:
 		m.inList = m.hasList() && !m.inList
 	case keymap.KeyList:
-		m.openKeys()
+		return m.openKeys()
 	case keymap.NextFile:
 		m.list.NextFile()
 		return m.follow()
@@ -536,7 +536,7 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.NextFile, keymap.PrevFile, keymap.Wrap, keymap.Rendered, keymap.ListHide, keymap.Refresh,
 		keymap.NextChange, keymap.PrevChange, keymap.ScrollLeft, keymap.ScrollRight,
 		keymap.Enter, keymap.Escape, keymap.KeyList, keymap.Quit, keymap.Interrupt,
-		keymap.FoldSection, keymap.ScrollPage,
+		keymap.FoldSection, keymap.ScrollPage, keymap.WhatsNew,
 		keymap.Comment, keymap.Edit, keymap.Delete, keymap.NextComment, keymap.PrevComment,
 		keymap.Select, keymap.SelectDown, keymap.Comments, keymap.QuitDiscard, keymap.NewLine,
 		keymap.Send, keymap.SendTo, keymap.Copy,

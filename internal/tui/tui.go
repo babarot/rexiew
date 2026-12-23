@@ -23,6 +23,7 @@ import (
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/state"
+	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/prpane"
 )
 
@@ -93,7 +94,8 @@ type Options struct {
 	Settings config.Settings
 	// Problems are what is wrong with the config file.
 	Problems config.Problems
-	// Version is that of rexiew, as v1.2.3.
+	// Version is that of rexiew, as v1.2.3, with more after it for a build that
+	// is no release.
 	Version string
 	// Kept is how the screen was left the last time.
 	Kept  state.State
@@ -121,6 +123,11 @@ type Options struct {
 	PRs     PullRequests
 	Browser Browser
 	Colorer prpane.Colorer
+
+	// Releases tells of the releases of rexiew, and HowToUpdate the way to a new
+	// one, in a few words.
+	Releases    Releases
+	HowToUpdate text.Line
 
 	// Agents are who the comments can be sent to. When it is nil, NoAgents
 	// tells why, in a few words for the user.

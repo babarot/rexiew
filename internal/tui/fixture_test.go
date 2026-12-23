@@ -29,6 +29,7 @@ import (
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/highlight"
 	"github.com/babarot/rexiew/internal/lastturn"
+	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 )
 
@@ -384,6 +385,7 @@ type world struct {
 	turns *told
 	desk  *desktop
 	hub   *hub
+	shelf *shelf
 	quit  bool
 	// copied is what went to the clipboard.
 	copied []string
@@ -411,10 +413,12 @@ func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude), desk: &desktop{}, turns: &told{make(chan lastturn.Update, 100)}}
 	x.turns.updates <- lastturn.Update{Here: lastturn.Somebody}
 	x.hub = newHub(func() time.Duration { return x.waits() })
+	x.shelf = newShelf(t, filepath.Join(dir, "releases"), func() time.Duration { return x.waits() })
+	x.shelf.notes = someNotes(t)
 	x.disk = newDisk(func() time.Duration { return x.waits() })
 	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Worktree: x.tree, Search: &finder{tree: x.tree}, Editor: x.desk, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
 		Files:    preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration { return x.waits() }},
-		AllFiles: x.disk, Turns: x.turns, PRs: x.hub, Browser: x.hub}
+		AllFiles: x.disk, Turns: x.turns, PRs: x.hub, Browser: x.hub, Releases: x.shelf, HowToUpdate: text.Const("update with Nix")}
 	if change != nil {
 		change(&o)
 	}

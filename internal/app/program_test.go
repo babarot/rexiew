@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,7 +31,12 @@ const patience = time.Minute
 // binary is rexiew, built once for all tests.
 var binary string
 
-func TestMain(m *testing.M) { os.Exit(testMain(m)) }
+func TestMain(m *testing.M) {
+	if code, ok := asRelease(); ok {
+		os.Exit(code)
+	}
+	os.Exit(testMain(m))
+}
 
 func testMain(m *testing.M) int {
 	dir, err := os.MkdirTemp("", "rexiew-test-*")
@@ -102,10 +108,17 @@ func startWith(t *testing.T, env []string, dir, home string, args ...string) *pr
 	if p.before, err = term.GetState(slave.Fd()); err != nil {
 		t.Fatal(err)
 	}
-	p.cmd = exec.Command(binary, args...)
+	program := binary
+	if slices.ContainsFunc(env, func(s string) bool { return strings.HasPrefix(s, releaseEnv+"=") }) {
+		if program, err = os.Executable(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.cmd = exec.Command(program, args...)
 	p.cmd.Dir = dir
 	p.cmd.Env = []string{"PATH=" + gittest.Env(t).Get("PATH"), "HOME=" + p.home, "TMPDIR=" + p.tmp,
 		"TERM=xterm-256color", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1"}
+	p.cmd.Env = append(p.cmd.Env, noWayOut(t)...)
 	p.cmd.Env = append(p.cmd.Env, env...) // the last of two counts
 	p.cmd.Stdin, p.cmd.Stdout, p.cmd.Stderr = slave, slave, slave
 	p.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
@@ -206,14 +219,14 @@ func (p *program) modesLeft() []string {
 			on[mode] = m[2] == "h"
 		}
 	}
-	const cursor, wrap, altScreen, mouse, scheme = "25", "7", "1049", "1002", "2031"
+	const cursor, wrap, altScreen, mouse, focus, scheme = "25", "7", "1049", "1002", "1004", "2031"
 	var wrong []string
 	for mode, is := range on {
 		if is != (mode == cursor || mode == wrap) { // the two a shell has on
 			wrong = append(wrong, fmt.Sprintf("mode %s was left %v", mode, is))
 		}
 	}
-	for _, mode := range []string{cursor, altScreen, mouse, scheme} {
+	for _, mode := range []string{cursor, altScreen, mouse, focus, scheme} {
 		if _, ok := on[mode]; !ok {
 			wrong = append(wrong, fmt.Sprintf("mode %s was never set", mode))
 		}

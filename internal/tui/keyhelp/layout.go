@@ -1,10 +1,12 @@
 package keyhelp
 
 import (
+	"image/color"
 	"strings"
 
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/keymap"
 )
 
 // The columns of a row: the mark of a changed key, the keys, and what they do.
@@ -25,8 +27,7 @@ func (p *Popup) layout(w int) []line {
 	}
 	faint := draw.Style{Ink: in.Faint}
 
-	version := p.pen.Line(run(text.Code("rexiew "+p.keys.Version), faint))
-	out := []line{{Line: draw.Join(draw.Blank(w-version.Width(), in.Ground), version)}, {}}
+	out := append(p.about(w), line{})
 
 	keys := min(keyCells, max(w-markCells-doesCells, 1))
 	does := max(w-markCells-keys, 1)
@@ -47,7 +48,7 @@ func (p *Popup) layout(w int) []line {
 		}
 		head := p.pen.Line(append(runs, run(text.Const(" "), faint))...)
 		rule := p.pen.Line(run(text.Const("─").Repeat(w-head.Width()), draw.Style{Ink: p.theme.Border}))
-		out = append(out, line{draw.Join(head, rule), s.id})
+		out = append(out, line{Line: draw.Join(head, rule), heading: s.id})
 		if !p.open[s.id] {
 			continue
 		}
@@ -80,5 +81,41 @@ func (p *Popup) layout(w int) []line {
 			}
 		}
 	}
+	return out
+}
+
+// about are the lines at the top: the version, a newer one, and the key to the
+// release notes at the right. What does not fit there goes on lines of its own,
+// as on a narrow screen a press there is the way to the notes.
+func (p *Popup) about(w int) []line {
+	in := p.theme.Plain
+	run := func(t text.Line, ink color.Color) draw.Run {
+		return draw.Run{Text: t, Style: draw.Style{Ink: ink, Ground: in.Ground}}
+	}
+	version := draw.Piece{Run: run(text.Code("rexiew "+p.keys.Version), in.Faint)}
+	news := draw.Piece{Apart: run(text.Const("  "), nil), Run: run(p.keys.News, in.Added)}
+	how := draw.Piece{Apart: run(text.Const(" · "), in.Faint), Run: run(p.keys.How, in.Faint)}
+	rows := p.pen.Flow(w, version, news, how)
+	if len(rows) > 1 {
+		rows = append(p.pen.Flow(w, version), p.pen.Flow(w, news, how)...)
+	}
+	out := make([]line, len(rows))
+	for i, r := range rows {
+		out[i].Line = r
+	}
+	keys := p.keys.first(keymap.InKeyList, keymap.WhatsNew)
+	if len(keys) == 0 || !p.keys.Exists(keymap.WhatsNew) {
+		return out
+	}
+	key := run(text.Code(keys[0]), in.Text)
+	key.Bold = true
+	notes := p.pen.Line(key, run(text.Const(" what's new"), in.Faint))
+	at := w - notes.Width()
+	if len(out) > 1 || out[0].Width()+2 > at {
+		out, at = append(out, line{}), 0
+	}
+	l := &out[len(out)-1]
+	l.Line = draw.Join(l.Line, draw.Blank(at-l.Width(), in.Ground), notes)
+	l.notes = draw.Place{X: at, W: min(notes.Width(), max(w-at, 0)), H: 1, Target: notesTarget{}, Small: true}
 	return out
 }

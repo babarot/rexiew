@@ -37,14 +37,18 @@ var more = flag.Uint64("more", 1, "run the simulations with so many times the se
 // show the changes as they are.
 func TestSimulation(t *testing.T) {
 	t.Parallel()
-	var quoted atomic.Int64
-	t.Run("seeds", func(t *testing.T) { simulate(t, &quoted) })
+	var quoted, news, noted atomic.Int64
+	t.Run("seeds", func(t *testing.T) { simulate(t, &quoted, &news, &noted) })
+	t.Logf("%d comments quote the pull request, %d words of a release, %d times the release notes", quoted.Load(), news.Load(), noted.Load())
+	if news.Load() < 60 || noted.Load() < 60 {
+		t.Error("this tests little of the releases")
+	}
 	if n := quoted.Load(); n < 15 {
 		t.Errorf("only %d comments quote the pull request: this tests little", n)
 	}
 }
 
-func simulate(t *testing.T, quoted *atomic.Int64) {
+func simulate(t *testing.T, quoted, news, noted *atomic.Int64) {
 	for seed := range 60 * *more {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
@@ -70,6 +74,8 @@ func simulate(t *testing.T, quoted *atomic.Int64) {
 				}
 				s.quiet()
 				quoted.Add(int64(len(s.quotes)))
+				news.Add(int64(len(s.words)))
+				noted.Add(int64(s.noted))
 			})
 		})
 	}
@@ -206,6 +212,11 @@ type simulation struct {
 	pulls  int
 	quotes map[string]bool
 	shows  map[*changes.State]changes.Scope // the scope each state is of
+	// newest is the last release there was, words what was told of any, and noted
+	// how often the release notes were opened.
+	newest int
+	words  map[string]bool
+	noted  int
 }
 
 // simNotes are the files of a simulation that is about Markdown.
@@ -240,6 +251,12 @@ func (s *simulation) step() {
 	}
 	if !s.sending && !s.reading && s.rnd.IntN(25) == 0 {
 		s.asksForField()
+	}
+	if s.rnd.IntN(40) == 0 {
+		s.log = append(s.log, s.releases())
+	}
+	if !s.sending && !s.reading && s.rnd.IntN(25) == 0 {
+		s.opensNotes()
 	}
 	switch n := s.rnd.IntN(100); {
 	case !s.sending && s.rnd.IntN(12) == 0:
@@ -325,8 +342,10 @@ func (s *simulation) step() {
 		what = s.session()
 	case n < 95:
 		what = s.saves()
-	case n < 97:
+	case n < 96:
 		what = s.pull()
+	case n < 97:
+		what = s.releases()
 	default:
 		d := time.Duration(s.rnd.IntN(700)) * time.Millisecond
 		what = "wait " + d.String()
@@ -353,6 +372,100 @@ func (s *simulation) step() {
 	if settled {
 		// Here the program goes on. A quit can still wait for a send.
 		s.quit, s.asked = false, s.m.out.leaving
+	}
+}
+
+// releases has another pane find a release or start with one, has the notes fail,
+// or changes the setting. This pane gets to know when it has the focus.
+func (s *simulation) releases() string {
+	what := ""
+	switch s.rnd.IntN(8) {
+	case 0:
+		fails := s.rnd.IntN(2) == 0
+		s.shelf.set(func() {
+			s.shelf.err = nil
+			if fails {
+				s.shelf.err = errors.New("no luck")
+			}
+		})
+		return fmt.Sprintf("the notes fail: %v", fails)
+	case 1:
+		on := s.rnd.IntN(3) > 0
+		s.run(s.m.checkReleases(on))
+		return fmt.Sprintf("release.check is %v", on)
+	case 2:
+		s.newest++
+		what = fmt.Sprintf("0.%d.0", s.newest+1)
+		s.shelf.installed(what)
+		what += " is installed"
+	default:
+		s.newest++
+		what = fmt.Sprintf("0.%d.0", s.newest+1)
+		s.shelf.known(what)
+		what += " is out"
+	}
+	s.take(tea.FocusMsg{})
+	return what
+}
+
+// opensNotes goes to the release notes as one does, and presses something there.
+func (s *simulation) opensNotes() {
+	s.t.Helper()
+	s.log = append(s.log, "the release notes")
+	s.take(keyPress("?"))
+	s.take(keyPress("w"))
+	if _, ok := s.m.over.(*notesPopup); !ok {
+		return // the keys went somewhere else
+	}
+	s.noted++
+	s.pass(time.Duration(s.rnd.IntN(600)) * time.Millisecond)
+	if at := s.m.screen().places; len(at) > 0 {
+		p := at[s.rnd.IntN(len(at))]
+		s.log = append(s.log, fmt.Sprintf("press %T at %d,%d", p.Target, p.X, p.Y))
+		s.take(tea.MouseClickMsg{X: p.X, Y: p.Y, Button: tea.MouseLeft})
+		s.take(tea.MouseReleaseMsg{X: p.X, Y: p.Y, Button: tea.MouseLeft})
+		s.asked = true // it can have been on quit
+	}
+}
+
+// newsInPlace fails when a word of a release hides what something else asks or
+// says, or is told again. was is the message before.
+func (s *simulation) newsInPlace(was message) {
+	s.t.Helper()
+	m := s.m
+	if !m.message.news {
+		return
+	}
+	if !m.free() {
+		s.t.Fatalf("%q hides what is asked: %+v, the popup %T", m.message.text, m.asking, m.over)
+	}
+	words := m.message.text.String()
+	if was.news && was.text == m.message.text {
+		return
+	}
+	if s.words == nil {
+		s.words = map[string]bool{}
+	}
+	if s.words[words] {
+		s.t.Fatalf("%q is told again", words)
+	}
+	s.words[words] = true
+}
+
+// releasesRight fails unless this pane knows what there is to know of the
+// releases, and told it.
+func (s *simulation) releasesRight() {
+	s.t.Helper()
+	m := s.m
+	want, err := s.shelf.Status(m.settings.Release.Check)
+	if err != nil {
+		s.t.Error(err)
+	}
+	if m.news.status != want {
+		s.t.Errorf("the pane knows %+v of the releases, and there is %+v", m.news.status, want)
+	}
+	if m.news.reading {
+		s.t.Error("the release notes are still read")
 	}
 }
 
@@ -740,6 +853,7 @@ func (s *simulation) quiet() {
 		}
 	}
 	m := s.m
+	s.releasesRight()
 	s.quietPull()
 	if m.tab == filesTab {
 		s.quietFiles()
@@ -771,7 +885,7 @@ func (s *simulation) quiet() {
 	if f := s.finder(); f.now != 0 || f.most > 1 || m.trip.stage != nowhere && (m.state != nil || m.trip.stage != landing) {
 		s.t.Errorf("%d searches still run, %d did at one time, and %+v is still to go to", f.now, f.most, m.trip)
 	}
-	if m.message.shown() {
+	if m.message.shown() && !m.message.news { // that one can have waited until now
 		s.t.Errorf("a message stays: %s", m.message.text)
 	}
 	if m.out.busy() || m.out.copying || m.out.leaving {
@@ -986,6 +1100,7 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 		was = strings.TrimRight(m.draft.Text, " \n")
 	}
 	wrote = wrote && m.diff.Changed() && strings.TrimSpace(draft.Text) != "" && (m.draft.ID == "" || draft.Text != was)
+	said := m.message
 	press, isClick := msg.(tea.MouseClickMsg)
 	onEscape := isClick && m.screen().places.At(press.X, press.Y).Target == keymap.Escape
 	var sent map[string]bool
@@ -998,6 +1113,7 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 	}
 	return func() {
 		s.t.Helper()
+		s.newsInPlace(said)
 		k, isKey := msg.(tea.KeyPressMsg)
 		dropped := isKey && k.Code == tea.KeyEscape || onEscape || isClick && s.cancels()
 		if wrote && !m.writing() && !dropped {

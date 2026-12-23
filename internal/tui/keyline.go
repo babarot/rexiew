@@ -243,12 +243,12 @@ func (m *model) moveKeys(back, on keymap.Action, in keymap.Place) string {
 func (m *model) row() []hint {
 	var hs []hint
 	switch {
+	case m.asking.what == askOpen:
+		hs = []hint{m.openHint()}
 	case m.over != nil:
 		hs = m.over.hints()
 	case m.writing():
 		hs = m.writingHints()
-	case m.asking.what == askOpen:
-		hs = []hint{m.openHint()}
 	case m.bar != nil:
 		hs = m.bar.hints()
 	case m.asking.what == askQuit:
@@ -293,7 +293,13 @@ func (m *model) keyLine() (draw.Line, draw.Places) {
 		labels = append(labels, m.label(text.Const("  "), nil, false, ""))
 	}
 	l, places := m.pen.Labels(labels...)
-	return m.pen.Fit(draw.Join(first, l), m.width, ground), places.Move(1, 0)
+	l, places = draw.Join(first, l), places.Move(1, 0)
+	if news, at := m.pen.Labels(m.newsLabels()...); news.Width() > 0 && l.Width()+news.Width()+2 <= m.width {
+		x := m.width - news.Width()
+		l = draw.Join(l, draw.Blank(x-l.Width(), ground), news)
+		places = append(places, at.Move(x, 0)...)
+	}
+	return m.pen.Fit(l, m.width, ground), places
 }
 
 type keyRow struct {
@@ -309,7 +315,11 @@ func (m *model) keyRows() []keyRow {
 	room := m.width - 1
 	rows := m.breakHints(m.row(), room)
 	if m.asking.what == askOpen { // the link is to stay under the finger
-		for n := len(m.breakHints(append(m.marks(), m.hints()...), room)); len(rows) < n; {
+		under := append(m.marks(), m.hints()...)
+		if m.over != nil {
+			under = m.over.hints()
+		}
+		for n := len(m.breakHints(under, room)); len(rows) < n; {
 			rows = append(rows, nil)
 		}
 	}

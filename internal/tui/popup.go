@@ -40,6 +40,9 @@ func (m *model) closePopup() {
 	if p, ok := m.over.(*searchPopup); ok {
 		p.end()
 	}
+	if m.asking.what == askOpen { // the link was in it
+		m.asking = question{}
+	}
 	m.over = nil
 }
 
@@ -192,7 +195,7 @@ type keysPopup struct {
 	narrow bool // as it was made
 }
 
-func (m *model) openKeys() {
+func (m *model) openKeys() tea.Cmd {
 	p := &keysPopup{m: m, from: keymap.InDiff, narrow: m.narrow()}
 	if m.listFocused() {
 		p.from = keymap.InList
@@ -200,12 +203,24 @@ func (m *model) openKeys() {
 	p.help = keyhelp.New(m.theme, p.told())
 	p.help.SetPen(m.pen)
 	m.openPopup(p)
+	return m.readReleases()
+}
+
+// refresh has the list be as one that was made now, but for what is folded and
+// where it is scrolled to.
+func (p *keysPopup) refresh() {
+	p.narrow = p.m.narrow()
+	p.help.SetTheme(p.m.theme)
+	p.help.SetPen(p.m.pen)
+	p.help.SetKeys(p.told())
 }
 
 // told is what the list of keys is made from.
 func (p *keysPopup) told() keyhelp.Keys {
-	return keyhelp.Keys{Map: p.m.settings.Keys, Exists: p.m.exists, Problems: p.m.problems,
+	k := keyhelp.Keys{Map: p.m.settings.Keys, Exists: p.m.exists, Problems: p.m.problems,
 		From: p.from, Narrow: p.m.narrow(), Version: p.m.version}
+	k.News, k.How = p.m.newerWords()
+	return k
 }
 
 func (p *keysPopup) keys() keymap.Place { return keymap.InKeyList }
@@ -217,7 +232,8 @@ func (p *keysPopup) hints() []hint {
 	}
 	if k := p.m.moveKeys(keymap.Up, keymap.Down, p.keys()); k != "" {
 		out = slices.Insert(out, 0, hint{key: text.Clean(k).Line(), what: text.Const("scroll")},
-			p.m.hint(keymap.FoldSection, p.keys(), text.Const("fold")))
+			p.m.hint(keymap.FoldSection, p.keys(), text.Const("fold")),
+			p.m.hint(keymap.WhatsNew, p.keys(), text.Const("what's new")))
 	}
 	return out
 }
@@ -240,12 +256,18 @@ func (p *keysPopup) do(a keymap.Action) tea.Cmd {
 		p.help.HalfPage(-1)
 	case keymap.FoldSection, keymap.Enter:
 		p.help.Fold()
+	case keymap.WhatsNew:
+		return p.openNotes()
 	}
 	return nil
 }
 
 func (p *keysPopup) press(h draw.Hit) (tea.Cmd, bool) {
-	return nil, p.help.Press(h) == keyhelp.Scrolled
+	did := p.help.Press(h)
+	if did == keyhelp.Asked {
+		return p.openNotes(), false
+	}
+	return nil, did == keyhelp.Scrolled
 }
 
 func (p *keysPopup) scroll(n int) { p.help.Scroll(n) }

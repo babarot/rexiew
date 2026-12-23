@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 	"github.com/babarot/rexiew/internal/tui/panetest"
@@ -221,6 +222,49 @@ func TestNotes(t *testing.T) {
 	}
 }
 
+// TestAbout has the version at the top with what is newer, whole in every width,
+// and the way to the release notes.
+func TestAbout(t *testing.T) {
+	k := keysOf("")
+	k.News, k.How = text.Const("v0.2.0 is out"), text.Const("github.com/babarot/rexiew/releases")
+	none := keysOf("[keys]\nwhats-new=[]")
+	other := keysOf("[keys]\nwhats-new=['N']")
+	for _, tt := range []struct {
+		name string
+		keys Keys
+		w    int
+		want string // the rows up to the empty one
+	}{
+		{"nothing newer", keysOf(""), 74, "rexiew v0.1.0 w what's new"},
+		{"another key", other, 74, "rexiew v0.1.0 N what's new"},
+		{"no key", none, 74, "rexiew v0.1.0"},
+		{"newer", k, 100, "rexiew v0.1.0 v0.2.0 is out · github.com/babarot/rexiew/releases w what's new"},
+		{"without room for the key", k, 74, "rexiew v0.1.0 v0.2.0 is out · github.com/babarot/rexiew/releases|w what's new"},
+		{"narrow", k, 58, "rexiew v0.1.0|v0.2.0 is out · github.com/babarot/rexiew/releases|w what's new"},
+		{"narrower", k, 40, "rexiew v0.1.0|v0.2.0 is out|github.com/babarot/rexiew/releases|w what's new"},
+	} {
+		p := whole(t, tt.keys, tt.w)
+		var got []string
+		for _, l := range screen(t, p) {
+			if strings.TrimSpace(l) == "" {
+				break
+			}
+			got = append(got, strings.Join(strings.Fields(l), " "))
+		}
+		if s := strings.Join(got, "|"); s != tt.want {
+			t.Errorf("%s: the top is %q, want %q", tt.name, s, tt.want)
+		}
+		if tt.name == "no key" {
+			continue
+		}
+		y := rowOf(t, p, " what's new ")
+		x, _, _ := strings.Cut(screen(t, p)[y], " what's new ")
+		if did := p.Press(p.View().Places.At(len([]rune(x)), y)); did != Asked {
+			t.Errorf("%s: a press on what's new did %v", tt.name, did)
+		}
+	}
+}
+
 func TestFold(t *testing.T) {
 	p := New(panetest.Mocha(t), keysOf(""))
 	p.SetSize(74, 60)
@@ -357,6 +401,9 @@ func TestRandom(t *testing.T) {
 				p.SetSize(pick(30), pick(5))
 			case 2:
 				k := keysOf(srcs[pick(len(srcs))])
+				if pick(2) == 0 {
+					k.News, k.How = text.Const("v0.2.0 is out"), text.Const("update with Nix")
+				}
 				k.From, k.Narrow = keymap.Place(pick(2)), pick(3) == 0
 				if pick(2) == 0 {
 					k.Exists = viewer

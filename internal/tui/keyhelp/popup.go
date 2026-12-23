@@ -42,6 +42,9 @@ type Keys struct {
 	Narrow bool
 	// Version is that of rexiew, as v1.2.3.
 	Version string
+	// News tells of a newer version, and How the way to it, in a few words. Both
+	// are empty when there is none.
+	News, How text.Line
 }
 
 // Popup is the list of keys. Make one with New.
@@ -58,9 +61,11 @@ type Popup struct {
 }
 
 // line is a row of the popup, and the section it is the heading of, or none.
+// notes is where the way to the release notes is in it, if it is there.
 type line struct {
 	draw.Line
 	heading sectionID
+	notes   draw.Place
 }
 
 // New makes a popup without a size, as it is when it is opened.
@@ -117,15 +122,15 @@ func (p *Popup) scrollTo(top int) { p.top = p.bar().To(top) }
 // Scroll moves the rows n down, or up when n is below 0.
 func (p *Popup) Scroll(n int) { p.scrollTo(p.top + n) }
 
-// pageRows is how far a page goes: the same in every size, so that one keeps
+// PageRows is how far a page goes: the same in every size, so that one keeps
 // count of where one is.
-const pageRows = 10
+const PageRows = 10
 
 // Page scrolls n pages of ten rows down, or up when n is below 0.
-func (p *Popup) Page(n int) { p.Scroll(n * pageRows) }
+func (p *Popup) Page(n int) { p.Scroll(n * PageRows) }
 
 // HalfPage scrolls by half of what Page does.
-func (p *Popup) HalfPage(n int) { p.Scroll(n * pageRows / 2) }
+func (p *Popup) HalfPage(n int) { p.Scroll(n * PageRows / 2) }
 
 // Fold folds or unfolds the section of the first heading in sight. With none in
 // sight it is the section that the rows in sight are of, whose heading comes to
@@ -155,6 +160,7 @@ func (p *Popup) toggle(id sectionID) {
 type (
 	headingTarget struct{ id sectionID }
 	barTarget     struct{}
+	notesTarget   struct{}
 )
 
 // Did is what a press did.
@@ -164,6 +170,7 @@ const (
 	Nothing  Did = iota
 	Toggled      // a section is folded now, or no longer
 	Scrolled     // the scrollbar moved the rows
+	Asked        // the release notes are asked for
 )
 
 // Press does what a press at a place of the last View asks for: the heading of
@@ -177,6 +184,8 @@ func (p *Popup) Press(h draw.Hit) Did {
 	case barTarget:
 		p.scrollTo(p.bar().Press(h))
 		return Scrolled
+	case notesTarget:
+		return Asked
 	}
 	return Nothing
 }
@@ -185,7 +194,7 @@ func (p *Popup) bar() draw.Bar { return draw.Bar{Top: p.top, Room: p.height, Tot
 
 // View draws the popup. It changes nothing of what it shows.
 func (p *Popup) View() draw.View {
-	return p.pen.Rows(p.bar(), p.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
+	v := p.pen.Rows(p.bar(), p.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
 		l := p.lines[n]
 		var target any
 		if l.heading != none {
@@ -193,4 +202,10 @@ func (p *Popup) View() draw.View {
 		}
 		return draw.Join(draw.Blank(1, p.theme.Plain.Ground), l.Line), target
 	})
+	for n := p.top; n < min(p.top+p.height, len(p.lines)); n++ {
+		if at := p.lines[n].notes; at.W > 0 && at.X+1+at.W < p.width {
+			v.Places = append(v.Places, draw.Places{at}.Move(1, n-p.top)...)
+		}
+	}
+	return v
 }

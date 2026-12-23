@@ -1,0 +1,40 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
+╭ cart/cart.go  +14 -2 ─╭ keys ────────────────────────────────────────────────────────────────────╮hanges (4) ────────────╮
+│    …   …  ⋯ 20 unmodif│ rexiew v0.1.0  v0.2.0 is out · update with Nix             w what's new  │ cart/                 │
+│   21  21   // line 21 │                                                                          │ M cart.go      +14 -2 │
+│   22  22   // line 22 │ ▾ the diff pane ───────────────────────────────────────────────────────  │ A cart_test.go +14 -0 │
+│   23  23   // line 23 │   c               comment on the line, or on the selection               │ go.mod          +1 -1 │
+│▎  24     - // Total ad│   e               edit the comment, else open the editor                 │ README.md     +60 -45 │
+│       24 + // Total ad│   d               delete the comment the cursor is on                    │                       │
+│   25  25   func (c *Ca│   ]               next change                                            │                       │
+│   26  26       if len(│   [               previous change                                        │                       │
+│   27  27           ret│   n               next comment                                           │                       │
+│   28  28       }      │   N               previous comment                                       │                       │
+│   29  29       sum := │   :               go to a line                                           │                       │
+│   30  30       for _, │   ctrl+f          find in this file                                      │                       │
+│   31     -         sum│   v               select lines (j/k stretch)                             │                       │
+│       31 +         sum│   space           select the line and go down                            │                       │
+│   32  32       }      │   h left          scroll left; fold; old side                            │                       │
+│   33  33       return │   l right         scroll right; open a fold                              │                       │
+│   34  34   }          │   enter           comment on the lines chosen, or the line; open a fold  │                       │
+│       35 +            │ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
+│       36 + // Remove t│ ▸ anywhere (32) ───────────────────────────────────────────────────────  │                       │
+│       37 + // the cart│ ▸ writing a comment (3) · only while writing ──────────────────────────  │                       │
+│       38 + func (c *Ca│ ▸ a popup (6) · only in a popup ───────────────────────────────────────  │                       │
+│       39 +     for i, │ ▸ this list (8) ───────────────────────────────────────────────────────  │                       │
+│       40 +         if │ ▸ mouse (9) ───────────────────────────────────────────────────────────  │                       │
+│       41 +            │                                                                          │                       │
+│       42 +            │                                                                          │                       │
+│       43 +         }  │                                                                          │                       │
+│       44 +     }      │                                                                          │                       │
+│       45 +     return │                                                                          │                       │
+│       46 + }          │                                                                          │                       │
+│                       │                                                                          │                       │
+│                       │                                                                          │                       │
+│                       │                                                                          │                       │
+│                       │                                                                          │                       │
+│                       │                                                                          │                       │
+│                       │                                                                          │                       │
+│                       ╰──────────────────────────────────────────────────────────────────────────╯                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ ↑↓ scroll  z fold  w what's new  esc close                                                                                 

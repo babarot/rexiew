@@ -93,6 +93,8 @@ func (m *model) retheme() tea.Cmd {
 	switch over := m.over.(type) {
 	case *keysPopup:
 		over.help.SetTheme(t)
+	case *notesPopup:
+		over.pane.SetTheme(t)
 	case *searchPopup:
 		over.preview.pane.SetTheme(t)
 	}

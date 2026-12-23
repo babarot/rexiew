@@ -41,7 +41,7 @@ func TestPanic(t *testing.T) {
 		}
 		defer func() { _ = log.Close() }()
 		r := panics{&reader{}}
-		err = Run(t.Context(), Options{Settings: config.Default(), Changes: r, Refs: newRefs(), PRs: newHub(func() time.Duration { return 0 }), Files: preparer{}, Store: &store{}, Comments: comment.Open(t.TempDir(), "/shop"), Worktree: &tree{},
+		err = Run(t.Context(), Options{Settings: config.Default(), Changes: r, Refs: newRefs(), PRs: newHub(func() time.Duration { return 0 }), Releases: newShelf(t, t.TempDir(), func() time.Duration { return 0 }), Files: preparer{}, Store: &store{}, Comments: comment.Open(t.TempDir(), "/shop"), Worktree: &tree{},
 			Log: slog.New(slog.NewTextHandler(log, nil)), Out: os.Stdout, Env: os.Environ()})
 		if err == nil || errors.Is(err, context.Canceled) {
 			t.Fatalf("Run returned %v", err)
@@ -111,7 +111,7 @@ func (p panicsLater) Next(context.Context) (changes.Update, error) {
 func TestPanicKeepsDraft(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	if dir := os.Getenv(draftEnv); dir != "" {
-		err := Run(t.Context(), Options{Settings: config.Default(), Changes: panicsLater{&reader{}, dir, new(bool)}, Refs: newRefs(), PRs: newHub(func() time.Duration { return 0 }),
+		err := Run(t.Context(), Options{Settings: config.Default(), Changes: panicsLater{&reader{}, dir, new(bool)}, Refs: newRefs(), PRs: newHub(func() time.Duration { return 0 }), Releases: newShelf(t, t.TempDir(), func() time.Duration { return 0 }),
 			Files: changes.NewPreparer(highlight.New(), log), Store: &store{}, Comments: comment.Open(dir, "/shop"), Worktree: &tree{},
 			Log: log, Out: os.Stdout, Env: os.Environ()})
 		if err == nil || !strings.Contains(err.Error(), "a bug in rexiew") {

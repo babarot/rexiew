@@ -1,0 +1,12 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                                                                 rexiew // send → claude · cart-total 
+╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────────────────────────────────────────╮ ╭ Changes (4) ──────────────────────╮
+│    …   …  ⋯ 20 unmodified lines  @@ -21,14 +21,26 @@                                                                            ↑│ │ ▾ cart/                           │
+│   21  21   // line 21                                                                                                           █│ │   M cart.go                +14 -2 │
+│   22  22   // line 22                                                                                                           █│ │   A cart_test.go           +14 -0 │
+│   23  23   // line 23                                                                                                           ││ │ M go.mod                    +1 -1 │
+│▎  24     - // Total adds up the prices of the items.                                                                            ││⋮│ M README.md               +60 -45 │
+│       24 + // Total adds up the price times the quantity of each item.                                                          ││ │                                   │
+│   25  25   func (c *Cart) Total() (int, error) {                                                                                ││ │                                   │
+│   26  26       if len(c.items) == 0 {                                                                                           ↓│ │                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
+ ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  ↑↓ move  ? all keys  q quit                                       rexiew v0.2.0 is available · ? w what's new 

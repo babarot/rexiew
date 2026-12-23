@@ -380,7 +380,7 @@ func (m *model) onFocused(msg focusedMsg) tea.Cmd {
 		m.out.leaving = false
 		return tea.Quit
 	}
-	if msg.err != nil && m.message.shown() {
+	if msg.err != nil && m.message.shown() && !m.message.news {
 		return m.say(text.Concat(m.message.text, text.Const(" · its pane could not be focused")))
 	}
 	return nil

@@ -17,6 +17,7 @@ import (
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/highlight"
 	"github.com/babarot/rexiew/internal/logging"
+	"github.com/babarot/rexiew/internal/release"
 	"github.com/babarot/rexiew/internal/state"
 	"github.com/babarot/rexiew/internal/tui"
 	"github.com/babarot/rexiew/internal/version"
@@ -32,7 +33,7 @@ type startFlags struct {
 }
 
 // start opens the log and shows the screen on out until the user quits.
-func start(environ []string, flags startFlags, out io.Writer) (err error) {
+func (b build) start(environ []string, flags startFlags, out io.Writer) (err error) {
 	env := xdg.Env(environ)
 	level, err := logLevel(flags.debug, env.Get(LevelEnv))
 	if err != nil {
@@ -60,7 +61,7 @@ func start(environ []string, flags startFlags, out io.Writer) (err error) {
 	var lent lease
 	ctx, stop := untilSignal(&lent)
 	defer stop()
-	err = show(ctx, environ, flags.agent, &lent, log, out, stateDir, filepath.Join(configDir, config.FileName))
+	err = b.show(ctx, environ, flags.agent, &lent, log, out, stateDir, filepath.Join(configDir, config.FileName))
 	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
 		return nil
 	}
@@ -69,7 +70,7 @@ func start(environ []string, flags startFlags, out io.Writer) (err error) {
 
 // show finds the repository of the current directory and runs the screen. What
 // can fail does so before the screen opens, so that it can be read.
-func show(ctx context.Context, environ []string, beside string, lent *lease, log *slog.Logger, out io.Writer, stateDir, configPath string) (err error) {
+func (b build) show(ctx context.Context, environ []string, beside string, lent *lease, log *slog.Logger, out io.Writer, stateDir, configPath string) (err error) {
 	if f, ok := out.(*os.File); !ok || !term.IsTerminal(f.Fd()) {
 		return errors.New("the output is not a terminal, and rexiew has nowhere to draw")
 	}
@@ -95,7 +96,7 @@ func show(ctx context.Context, environ []string, beside string, lent *lease, log
 	o := tui.Options{
 		Settings: settings.Settings,
 		Problems: settings.Problems,
-		Version:  "v" + version.Version,
+		Version:  b.name(),
 		Kept:     kept,
 		Store:    store,
 		Changes:  changes.NewReader(repo, changes.Uncommitted{}, log),
@@ -109,12 +110,16 @@ func show(ctx context.Context, environ []string, beside string, lent *lease, log
 		Worktree: repo,
 		Search:   repo,
 		Editor:   editors,
+		Releases: release.New(release.Options{Dir: stateDir, Running: b.version, Released: b.released, Env: environ, Site: b.site, Files: b.files}),
 		Root:     repo.Root(),
 		Beside:   beside,
 		Log:      log,
 		Out:      out,
 		Env:      environ,
 	}
+	// Asked for now, as an update can take the program away while it runs.
+	exe, _ := os.Executable() // without it the hint is the page of the releases
+	o.HowToUpdate = release.UpdateHint(exe)
 	agents, err := openAgents(ctx, environ, repo, log)
 	if err != nil {
 		o.NoAgents = err

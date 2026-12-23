@@ -25,6 +25,7 @@ type (
 	pickPlace    struct{} // what sends to the agent chosen in the list
 	configPlace  struct{} // the count of mistakes in the config file
 	scopePlace   struct{ scope comment.Scope }
+	newsPlace    struct{} // the way to the release notes in the row of keys
 )
 
 // wheelRows is how far a step of the wheel scrolls.
@@ -312,6 +313,8 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 		m.drag = &gapDrag{at: m.across(e)}
 	case messagePlace:
 		m.hush()
+	case newsPlace:
+		return m.openWhatsNew()
 	case configPlace:
 		return m.say(text.Const("rexiew config check tells what is wrong in config.toml"))
 	}

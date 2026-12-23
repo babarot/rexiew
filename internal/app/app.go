@@ -47,6 +47,27 @@ const (
 // Run runs rexiew with args, the command line without the program's name, in
 // the environment env, and returns the exit code.
 func Run(args, env []string, stdout, stderr io.Writer) int {
+	return build{version: version.Version, released: version.IsRelease()}.run(args, env, stdout, stderr)
+}
+
+// build is what this rexiew was built as.
+type build struct {
+	version  string
+	released bool
+	// site and files stand in for GitHub in tests, as in release.Options.
+	site, files string
+}
+
+// name is the version for the screen, with the commit when it is no release.
+func (b build) name() string {
+	if b.released {
+		return "v" + b.version
+	}
+	return "v" + version.String()
+}
+
+// run is Run for a rexiew that was built as b.
+func (b build) run(args, env []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("rexiew", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
@@ -78,7 +99,7 @@ func Run(args, env []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "rexiew: unknown command %q\n", fs.Arg(0))
 		return exitUsage
 	}
-	if err := start(env, startFlags{agent: *agent, debug: *debug}, stdout); err != nil {
+	if err := b.start(env, startFlags{agent: *agent, debug: *debug}, stdout); err != nil {
 		fmt.Fprintf(stderr, "rexiew: %s\n", text.Clean(err.Error()).Line())
 		return exitError
 	}

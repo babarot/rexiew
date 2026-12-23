@@ -56,6 +56,7 @@ type model struct {
 	searching
 	editing
 	looking looking
+	news    news
 	out     outgoing
 	message message
 	drag    drag
@@ -110,6 +111,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		following: following{tree: o.Worktree},
 		searching: searching{searcher: o.Search},
 		editing:   editing{editor: o.Editor},
+		news:      news{from: o.Releases, how: o.HowToUpdate},
 		out:       outgoing{agents: o.Agents, why: o.NoAgents, beside: o.Beside, root: o.Root, over: make(chan sent, 1)},
 		size: listSize{store: o.Store, columns: o.Kept.ListWidth, rows: o.Kept.ListHeight,
 			set: o.Settings.FileList.Width},
@@ -131,7 +133,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.nextRefs(), m.waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.nextRefs(), m.startReleases(), m.waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
@@ -158,7 +160,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // goOn does what can be done now that a message was taken in.
 func (m *model) goOn() tea.Cmd {
-	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere())
+	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere(), m.tellNews())
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
@@ -278,6 +280,21 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		m.onCode(msg)
 	case savedMsg:
 		return m.onSaved(msg)
+	case startedMsg:
+		return m.onStarted(msg)
+	case lookHourMsg:
+		return tea.Batch(m.lookForRelease(), m.nextLook())
+	case lookedReleaseMsg:
+		return m.readReleases()
+	case releasesMsg:
+		m.onReleases(msg)
+	case claimedMsg:
+		m.news.mine = msg.version
+	case notesMsg:
+		m.onNotes(msg)
+
+	case tea.FocusMsg: // another pane can have been opened with a new version
+		return m.readReleases()
 
 	case tea.ModeReportMsg:
 		// Bubble Tea counts an emoji of several characters as one from here
@@ -312,6 +329,8 @@ func (m *model) setPen(p draw.Pen) {
 	switch over := m.over.(type) {
 	case *keysPopup:
 		over.help.SetPen(p)
+	case *notesPopup:
+		over.pane.SetPen(p)
 	case *basesPopup:
 		over.filter.SetPen(p)
 	case *searchPopup:
@@ -335,6 +354,7 @@ func (m *model) View() tea.View {
 	}
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	v.ReportFocus = true
 	// Without this a terminal may tell of ? as shift and /.
 	v.KeyboardEnhancements.ReportAlternateKeys = true
 	v.ProgramStatus = m.status()
