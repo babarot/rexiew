@@ -200,8 +200,9 @@ func TestConfigEditor(t *testing.T) {
 				}
 				return
 			}
-			if b, err := os.ReadFile(filepath.Join(bin, tt.ran+".args")); err != nil || !strings.Contains(string(b), path) {
-				t.Errorf("the editor got %q, %v", b, err)
+			// One with a window is not waited for, and may only just begin.
+			if args, _ := inFile(filepath.Join(bin, tt.ran+".args")); !strings.Contains(args, path) {
+				t.Errorf("the editor got %q", args)
 			}
 		})
 	}

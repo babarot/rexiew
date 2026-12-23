@@ -22,14 +22,19 @@ func (p *program) release(x, y int) {
 	p.types(fmt.Sprintf("\x1b[<0;%d;%dm", x+1, y+1))
 }
 
-// find is where s is on the screen, or -1.
+// find is where s is on the screen, once it is there.
 func (p *program) find(s string) (x, y int) {
-	for y, l := range strings.Split(p.still(), "\n") {
-		if before, _, ok := strings.Cut(l, s); ok {
-			return len([]rune(before)), y
+	p.t.Helper()
+	p.until(s+" is on the screen", func() bool {
+		for row, l := range strings.Split(p.still(), "\n") {
+			if before, _, ok := strings.Cut(l, s); ok {
+				x, y = len([]rune(before)), row
+				return true
+			}
 		}
-	}
-	return -1, -1
+		return false
+	})
+	return x, y
 }
 
 // until waits for something to be so on the screen.

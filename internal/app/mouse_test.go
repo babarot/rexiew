@@ -13,9 +13,9 @@ import (
 	"github.com/babarot/rexiew/internal/gittest"
 )
 
-// inverse is the sequence for text in the color of the ground, alone or with
-// colors.
-var inverse = regexp.MustCompile(`\x1b\[([0-9]+;)?7[;m]`)
+// inverse is the sequence for text in the color of the ground, alone or after
+// colors. No color of rexiew has the number 7.
+var inverse = regexp.MustCompile(`\x1b\[([0-9;]+;)?7m`)
 
 // wheel is a step of the wheel, by the number a terminal has for it.
 func (p *program) wheel(button, x, y int) {
@@ -45,9 +45,10 @@ func TestProgramMouse(t *testing.T) {
 
 	p.wants("func main")
 	x, y := p.find("func main")
+	before := len(p.written())
 	p.press(x, y)
 	p.drag(x+5, y+1)
-	p.until("text that looks chosen", func() bool { return inverse.MatchString(p.written()) })
+	p.until("text that looks chosen", func() bool { return inverse.MatchString(p.written()[before:]) })
 	p.drag(x+9, y+1)
 	p.release(x+9, y+1)
 	p.wants("copied 21 chars")
@@ -61,11 +62,9 @@ func TestProgramMouse(t *testing.T) {
 
 	p.types("f")
 	p.wants("b.md  +")
-	if !strings.Contains(p.still(), "m source") {
-		p.types("m")
-	}
-	p.wants("m source")
-	p.wants("Read the plan")
+	p.wants("m rendered")
+	p.types("m")
+	p.wants("m source", "Read the plan")
 	x, y = p.find("Read the plan")
 	p.press(x, y)
 	p.drag(x+3, y)

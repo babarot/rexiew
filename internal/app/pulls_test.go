@@ -109,8 +109,9 @@ func TestProgramPR(t *testing.T) {
 	p.wants("Greet in the morning", "● open #7", "1 of 1 checks failed", "So that all are greeted.", "greeting.go:3")
 	p.types("o")
 	p.wants("opened the PR in the browser")
-	if b, err := os.ReadFile(filepath.Join(data, "opened")); err != nil || string(b) != "--new https://github.com/shop/cart/pull/7\n" {
-		t.Errorf("the browser got %q, %v", b, err)
+	// A browser that takes its time counts as opened before it has begun.
+	if got := p.waitsForFile(filepath.Join(data, "opened")); got != "--new https://github.com/shop/cart/pull/7\n" {
+		t.Errorf("the browser got %q", got)
 	}
 	if b, err := os.ReadFile(filepath.Join(data, "tty")); err != nil || strings.Trim(string(b), "? \n") != "" {
 		t.Errorf("the browser has the terminal %q, %v, and ends when that closes", b, err)

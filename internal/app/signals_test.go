@@ -18,8 +18,9 @@ func TestLeaseEndsLate(t *testing.T) {
 	if !l.covers(now.Add(1000 * time.Hour)) {
 		t.Error("it ends while the editor runs")
 	}
+	before := time.Now()
 	l.end()
-	if !l.covers(time.Now().Add(late/2)) || l.covers(time.Now().Add(2*late)) {
+	if !l.covers(before.Add(late/2)) || l.covers(time.Now().Add(2*late)) {
 		t.Error("it is to end a moment after the editor")
 	}
 }

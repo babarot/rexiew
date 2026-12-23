@@ -28,14 +28,22 @@ func fakeEditor(t *testing.T, dir, name, script string) (args string) {
 // waitsForFile waits until there is something in a file.
 func (p *program) waitsForFile(path string) string {
 	p.t.Helper()
-	for until := time.Now().Add(patience); ; time.Sleep(5 * time.Millisecond) {
+	s, ok := inFile(path)
+	if !ok {
+		p.t.Fatalf("there is no %s; the screen is\n%s", path, p.screen())
+	}
+	return s
+}
+
+// inFile is what is in a file once there is something, or false when that never
+// comes.
+func inFile(path string) (string, bool) {
+	for until := time.Now().Add(patience); time.Now().Before(until); time.Sleep(5 * time.Millisecond) {
 		if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-			return string(b)
-		}
-		if time.Now().After(until) {
-			p.t.Fatalf("there is no %s; the screen is\n%s", path, p.screen())
+			return string(b), true
 		}
 	}
+	return "", false
 }
 
 // oddRepository has a change on the third line of a file with an odd name, and
@@ -263,7 +271,7 @@ func TestProgramSearch(t *testing.T) {
 	p.types("\x06")
 	p.wants("find  morning", "1/1")
 	p.types("\x1b")
-	p.wants("q quit")
+	p.gone("find  morning") // a key right behind the escape would be one with alt
 	p.types(":1\r")
 	p.types("q")
 	p.ends()

@@ -245,7 +245,7 @@ func (p *program) ends() {
 	}
 	// The last of what it wrote can take a moment to arrive.
 	wrong := p.modesLeft()
-	for until := time.Now().Add(5 * time.Second); len(wrong) > 0 && time.Now().Before(until); wrong = p.modesLeft() {
+	for until := time.Now().Add(patience); len(wrong) > 0 && time.Now().Before(until); wrong = p.modesLeft() {
 		time.Sleep(5 * time.Millisecond)
 	}
 	for _, s := range wrong {
@@ -275,9 +275,7 @@ func TestProgram(t *testing.T) {
 	dir := repository(t)
 	p := startProgram(t, dir, nil, "--debug", "--agent", "block:1")
 	p.wants("greeting.go  +3 -0", `"good morning"`, "Changes (1)", "uncommitted", "q quit")
-	if !strings.Contains(p.written(), "\x1b]7501;") {
-		t.Error("Rex is not told how it is doing")
-	}
+	p.wantsWritten("\x1b]7501;") // Rex is told how it is doing
 
 	gittest.Write(t, dir, "greeting.go", "package main\n\nconst word = \"good evening\"\n")
 	p.wants(`"good evening"`)
@@ -399,8 +397,8 @@ func TestProgramWithMistakes(t *testing.T) {
 		gittest.Write(t, home, ".config/rexiew/config.toml", "[diff]\nwrap = 1\n[file_list]\nposition = \"bottom\"\n")
 	})
 	p.wants("good morning", "● config: 1 error")
-	if strings.Contains(p.screen(), "│ │") {
-		t.Errorf("the list is not at the bottom:\n%s", p.screen())
+	if s := p.still(); strings.Contains(s, "│ │") {
+		t.Errorf("the list is not at the bottom:\n%s", s)
 	}
 	p.types("q")
 	p.ends()

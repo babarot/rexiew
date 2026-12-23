@@ -53,7 +53,7 @@ func TestProgramSettings(t *testing.T) {
 	later := startAt(t, dir, home)
 	later.wants("good morning", "┌")
 	for _, p := range []*program{later, other} {
-		if s := p.screen(); strings.Contains(s, "╭") || strings.Contains(s, "● 2") {
+		if s := p.still(); strings.Contains(s, "╭") || strings.Contains(s, "● 2") {
 			t.Errorf("not all of the settings are used:\n%s", s)
 		}
 		p.types("q")
