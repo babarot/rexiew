@@ -223,7 +223,7 @@ func TestSubmitOnce(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			f := submits(t)
-			f.limits.press = 500 * time.Millisecond
+			f.limits.press = 3 * time.Second // less can be over before the program has begun
 			if tt.does != "exec sleep 60" {
 				f.limits.press = 10 * time.Second
 			}
