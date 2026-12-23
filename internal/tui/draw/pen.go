@@ -34,6 +34,10 @@ func (p Pen) next(s string) (size, cells int) {
 	return len(c), w
 }
 
+// Next is the character of l that starts at byte from, as the reader sees it:
+// how many bytes and how many cells it has. There must be one.
+func (p Pen) Next(l text.Line, from int) (size, cells int) { return p.next(l.String()[from:]) }
+
 // Width is how many cells l takes.
 func (p Pen) Width(l text.Line) int { return p.width(l.String()) }
 

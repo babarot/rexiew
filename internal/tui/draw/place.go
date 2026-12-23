@@ -2,6 +2,9 @@ package draw
 
 import "slices"
 
+// Point is a cell, from the top left corner of what was drawn.
+type Point struct{ X, Y int }
+
 // Place is a rectangle of the screen that can be pressed. Target says what
 // that means, in a type of whoever drew it.
 type Place struct {
