@@ -389,12 +389,15 @@ func TestRelativePathEntryRunsNothing(t *testing.T) {
 func TestStartOutlives(t *testing.T) {
 	t.Parallel()
 	if os.Getenv("REXIEW_TEST_START") != "" { // the process that ends
-		c := script(`echo $$ >pid; while [ ! -e go ]; do sleep 0.01; done; echo words >&2; echo words; touch over`)
+		c := script(`n=0; while [ ! -e go ] && [ $n -lt 1000 ]; do sleep 0.02; n=$((n+1)); done; echo words >&2; echo words; touch over`)
 		c.Dir = os.Getenv("REXIEW_TEST_START")
 		if err := Start(t.Context(), c, 50*time.Millisecond); err != nil {
 			t.Fatal(err)
 		}
 		_ = syscall.Kill(0, syscall.SIGKILL)
+		// The signal can take a moment. The test must not go on meanwhile: it
+		// would start a program that nobody ends.
+		select {}
 	}
 	dir := t.TempDir()
 	self, err := os.Executable()

@@ -113,7 +113,7 @@ func TestInterruptIsForTheEditor(t *testing.T) {
 func TestEndWithTheEditor(t *testing.T) {
 	t.Parallel()
 	bin := t.TempDir()
-	fakeEditor(t, bin, "vi", "trap 'echo saved > "+bin+"/kept; exit' HUP; echo EDITING; while :; do sleep 0.05; done")
+	fakeEditor(t, bin, "vi", "trap 'echo saved > "+bin+"/kept; exit' HUP; echo EDITING; n=0; while [ $n -lt 1200 ]; do sleep 0.05; n=$((n+1)); done")
 	p := startWith(t, []string{"EDITOR=" + bin + "/vi"}, repository(t), t.TempDir())
 	p.wants("good morning")
 	p.types("e")
