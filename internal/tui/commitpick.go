@@ -53,7 +53,6 @@ type historyMsg struct {
 // be closed: then they are for nobody.
 func (m *model) openCommits() tea.Cmd {
 	p := &commitsPopup{m: m, base: m.base, now: time.Now()}
-	p.tapped = -1
 	m.over = p
 	return m.call(func(ctx context.Context) tea.Msg {
 		h, err := m.refs.History(ctx, p.base)
@@ -130,7 +129,7 @@ func (p *commitsPopup) hints() []hint {
 }
 
 func (p *commitsPopup) do(a keymap.Action) tea.Cmd {
-	p.tapped = -1
+	p.clicks.stop()
 	switch a {
 	case keymap.Escape:
 		if p.ranged {
@@ -164,7 +163,7 @@ func (p *commitsPopup) open() tea.Cmd {
 func (p *commitsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	t, ok := h.Target.(pickTarget)
 	if !ok || t.n >= p.n {
-		p.tapped = -1
+		p.clicks.stop()
 		return nil, false
 	}
 	cmd, second := p.tap(t.n)
@@ -220,7 +219,7 @@ func (p *commitsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 		lines = append(lines, p.m.faintRow(text.Const("no commits yet")))
 	}
 	authors, written := p.authors(), p.written()
-	rows, places := p.m.viewPicks(&p.pickList, p.width, 0, func(n int) draw.Line { return p.row(n, authors, written[n]) })
+	rows, places := p.m.viewPicks(&p.pickList, p.width, 0, func(n int) draw.Line { return p.row(n, authors, written[n]) }, p.m.faintRow)
 	return p.m.popupTitle(p.title()), append(lines, rows...), places
 }
 

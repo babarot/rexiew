@@ -223,7 +223,7 @@ func (m *model) pressKey(k heldKey) tea.Cmd {
 	if p, ok := m.over.(*agentsPopup); ok {
 		if n, ok := number(k.name); ok {
 			m.hush()
-			p.tapped = -1
+			p.clicks.stop()
 			return p.pick(n - 1)
 		}
 	}

@@ -12,7 +12,6 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
-	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
 const (
@@ -30,14 +29,13 @@ type commentsPopup struct {
 	items []comment.Item
 	sends int // how many there were
 	at    int // what is chosen: a comment, or past those a send, the latest first
-	// asked is the one that is to be deleted when that is asked for again, and
-	// tapped the one that was clicked, to go to with the second click.
-	asked, tapped string
-	again         timer // for the second click
+	// asked is the one that is to be deleted when that is asked for again.
+	asked string
+	// clicks are those on a comment, by its ID. The second one goes to it.
+	clicks twice[string]
 
+	window
 	width, height int
-	top           int
-	free          bool // the wheel moved the rows
 }
 
 // listedTarget is a comment in the list.
@@ -133,7 +131,8 @@ func (p *commentsPopup) hints() []hint {
 
 func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 	asked := p.asked
-	p.asked, p.tapped, p.free = "", "", false
+	p.asked, p.free = "", false
+	p.clicks.stop()
 	it, _ := p.item()
 	id := it.ID
 	if n, ok := p.sent(); ok {
@@ -183,24 +182,20 @@ func (p *commentsPopup) Page(n int) { p.Down(n * max(p.height-1, 1)) }
 func (p *commentsPopup) HalfPage(n int) { p.Down(n * max(p.height/2, 1)) }
 
 func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
-	tapped := p.tapped
-	p.asked, p.tapped = "", ""
-	if t, ok := h.Target.(sentTarget); ok && t.n < p.sends {
-		p.at = len(p.items) + t.n
-		return nil, false
-	}
+	p.asked = ""
 	t, ok := h.Target.(listedTarget)
 	if !ok || !p.choose(t.id) {
+		p.clicks.stop()
+		if t, ok := h.Target.(sentTarget); ok && t.n < p.sends {
+			p.at = len(p.items) + t.n
+		}
 		return nil, false
 	}
-	if tapped == t.id {
-		return p.m.goTo(t.id, false), false
+	cmd, second := p.clicks.click(t.id)
+	if second {
+		cmd = p.m.goTo(t.id, false)
 	}
-	p.tapped = t.id
-	return p.again.after(askTime, func() tea.Cmd {
-		p.tapped = ""
-		return nil
-	}), false
+	return cmd, false
 }
 
 func (p *commentsPopup) scroll(n int) {
@@ -229,14 +224,8 @@ func (p *commentsPopup) arrange(w, h int) {
 // fit keeps the rows within the popup, and what is chosen in sight.
 func (p *commentsPopup) fit() {
 	rows := p.rows()
-	if !p.free {
-		at := slices.IndexFunc(rows, func(r listedRow) bool { return r.kind == chooseRow && r.n == p.at })
-		if at > 0 && rows[at-1].kind != chooseRow && at-1 < p.top {
-			p.top = at - 1 // with the name of its file
-		}
-		p.top = max(min(p.top, at), at-p.height+1)
-	}
-	p.top = max(min(p.top, len(rows)-p.height), 0)
+	at := slices.Index(rows, listedRow{n: p.at})
+	p.window.fit(len(rows), p.height, at, at > 0 && rows[at-1].kind != chooseRow)
 }
 
 // listedRow is a row of the list.
@@ -284,13 +273,10 @@ func (p *commentsPopup) rows() []listedRow {
 }
 
 func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
-	in := p.m.theme.Plain
 	words := text.Concat(text.Const("Comments ("), text.Int(len(p.items)), text.Const(")"))
 	if p.sends > 0 {
 		words = text.Concat(words, text.Const(" · sent "), text.Int(p.sends))
 	}
-	title := []draw.Run{{Text: words,
-		Style: draw.Style{Ink: in.Frame, Ground: in.Ground, Bold: true}}}
 	rows := p.rows()
 	var lines []draw.Line
 	var places draw.Places
@@ -302,7 +288,7 @@ func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 		case r.kind == blankRow:
 			lines = append(lines, draw.Line{})
 		case r.kind == sentHead:
-			lines = append(lines, p.faint(text.Const("sent  until rexiew quits")))
+			lines = append(lines, p.m.noteRow(text.Const("sent  until rexiew quits")))
 		case r.kind == partRow:
 			lines, target = append(lines, p.part(p.m.out.history.At(r.n).Comments[r.part])), sentTarget{r.n}
 		case r.n < len(p.items):
@@ -315,25 +301,17 @@ func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 			places = append(places, draw.Place{Y: y, W: p.width, H: 1, Target: target})
 		}
 	}
-	return title, lines, places
-}
-
-// faint is a row that cannot be chosen.
-func (p *commentsPopup) faint(t text.Line) draw.Line {
-	in := p.m.theme.Plain
-	return draw.Join(draw.Blank(1, in.Ground), p.m.pen.Line(draw.Run{Text: t, Style: draw.Style{Ink: in.Faint, Ground: in.Ground}}))
+	return p.m.popupTitle(words), lines, places
 }
 
 // send is the row of a send, by its number from the latest.
 func (p *commentsPopup) send(n int) draw.Line {
-	s, on, mark := p.m.out.history.At(n), p.m.theme.Plain, text.Const(" ")
-	if p.at == len(p.items)+n {
-		on, mark = p.m.theme.Selected, text.Const("▎")
-	}
+	s := p.m.out.history.At(n)
+	on, mark := p.m.rowOn(p.at == len(p.items)+n)
 	run := func(t text.Line, ink color.Color, bold bool) draw.Run {
 		return draw.Run{Text: t, Style: draw.Style{Ink: ink, Ground: on.Ground, Bold: bold}}
 	}
-	return p.chosen(on, run(mark, on.Frame, true), run(text.Concat(text.Const(" "), clock(s.At)), on.Faint, false),
+	return p.m.fullRow(on, p.width, run(mark, on.Frame, true), run(text.Concat(text.Const(" "), clock(s.At)), on.Faint, false),
 		run(text.Concat(text.Const("  → "), s.To), on.Text, false),
 		run(text.Concat(text.Const("  "), p.m.count(len(s.Comments))), on.Faint, false))
 }
@@ -347,14 +325,7 @@ func (p *commentsPopup) part(c send.SentComment) draw.Line {
 	s := c.Where.String()
 	at := c.Where.Slice(strings.LastIndexByte(s, '/')+1, len(s))
 	pad := text.Const(" ").Repeat(max(column-p.m.pen.Width(at), 0))
-	return p.faint(text.Concat(text.Const("   "), at, pad, text.Const(" "), c.First))
-}
-
-// chosen is a row that can be chosen, on its ground, with a blank at both ends.
-func (p *commentsPopup) chosen(on theme.Surface, runs ...draw.Run) draw.Line {
-	ground := p.m.theme.Plain.Ground
-	return draw.Join(draw.Blank(min(1, p.width), ground),
-		p.m.pen.Fit(p.m.pen.Line(runs...), max(p.width-2, 0), on.Ground), draw.Blank(max(min(1, p.width-1), 0), ground))
+	return p.m.noteRow(text.Concat(text.Const("   "), at, pad, text.Const(" "), c.First))
 }
 
 func (p *commentsPopup) file(path string) draw.Line {
@@ -371,10 +342,8 @@ func (p *commentsPopup) file(path string) draw.Line {
 }
 
 func (p *commentsPopup) row(i int) draw.Line {
-	it, on, mark := p.items[i], p.m.theme.Plain, text.Const(" ")
-	if i == p.at {
-		on, mark = p.m.theme.Selected, text.Const("▎")
-	}
+	it := p.items[i]
+	on, mark := p.m.rowOn(i == p.at)
 	var runs []draw.Run
 	add := func(t text.Line, s draw.Style) {
 		s.Ground = on.Ground

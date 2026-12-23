@@ -73,15 +73,14 @@ type searchPopup struct {
 
 	looks latest // for the words as they are now
 
-	at, top int
-	free    bool // the wheel moved the rows
+	at int
+	window
 	// want is the row to choose once it is there, and going that enter was
 	// pressed before there was any.
 	want  int
 	going bool
 
-	tapped int   // as in pickList
-	again  timer // for the second click
+	clicks twice[int]
 
 	width, room, below int
 	preview            *preview
@@ -123,7 +122,7 @@ type foundPart struct {
 
 func (m *model) openSearch() tea.Cmd {
 	m.endSearch() // one that was closed by a key just before
-	p := &searchPopup{m: m, entry: newEntry(maxWords, m.last.words, m.pen), code: m.last.code, want: m.last.at, tapped: -1}
+	p := &searchPopup{m: m, entry: newEntry(maxWords, m.last.words, m.pen), code: m.last.code, want: m.last.at}
 	p.preview = newPreview(m)
 	m.over, m.search = p, p
 	list := m.call(func(ctx context.Context) tea.Msg {
@@ -270,7 +269,7 @@ func (m *model) onFound(msg foundMsg) tea.Cmd {
 // is one to go back to. all tells that no more will come.
 func (p *searchPopup) arrived(anew, all bool) tea.Cmd {
 	if anew && p.want < 0 {
-		p.at, p.free = 0, false
+		p.at = 0
 	}
 	if p.want >= 0 && (p.want < p.len() || all) {
 		p.at, p.want = min(p.want, max(p.len()-1, 0)), -1
@@ -350,7 +349,8 @@ func (p *searchPopup) switchTo(code bool) tea.Cmd {
 	if p.code == code {
 		return nil
 	}
-	p.code, p.at, p.top, p.free, p.want, p.going, p.tapped = code, 0, 0, false, -1, false, -1
+	p.code, p.at, p.top, p.want, p.going = code, 0, 0, -1, false
+	p.clicks.stop()
 	return p.see()
 }
 
@@ -375,7 +375,7 @@ func (p *searchPopup) hints() []hint {
 }
 
 func (p *searchPopup) do(a keymap.Action) tea.Cmd {
-	p.tapped = -1
+	p.clicks.stop()
 	switch a {
 	case keymap.Escape:
 		p.m.over = nil
@@ -396,7 +396,7 @@ func (p *searchPopup) do(a keymap.Action) tea.Cmd {
 func (p *searchPopup) move(n int) tea.Cmd { return p.choose(p.at + n) }
 
 func (p *searchPopup) choose(at int) tea.Cmd {
-	p.want, p.going, p.free, p.selected = -1, false, false, false
+	p.want, p.going, p.selected = -1, false, false
 	p.at = max(min(at, p.len()-1), 0)
 	return p.see()
 }
@@ -420,31 +420,25 @@ func (p *searchPopup) typed(anew bool) tea.Cmd {
 	if !anew {
 		return nil
 	}
-	p.want, p.tapped = -1, -1
+	p.want = -1
+	p.clicks.stop()
 	return p.look()
 }
 
 func (p *searchPopup) press(h draw.Hit) (tea.Cmd, bool) {
-	tapped := p.tapped
-	p.tapped = -1
+	if t, ok := h.Target.(pickTarget); ok && t.n < p.len() {
+		cmd, second := p.clicks.click(t.n)
+		if second {
+			return p.open(), false
+		}
+		return tea.Batch(p.choose(t.n), cmd), false
+	}
+	p.clicks.stop()
 	switch t := h.Target.(type) {
 	case filterTarget:
 		p.entry.press(h.X)
 	case modePlace:
 		return p.switchTo(t.code), false
-	case pickTarget:
-		if t.n >= p.len() {
-			break
-		}
-		if tapped == t.n {
-			return p.open(), false
-		}
-		cmd := p.choose(t.n)
-		p.tapped = t.n
-		return tea.Batch(cmd, p.again.after(askTime, func() tea.Cmd {
-			p.tapped = -1
-			return nil
-		})), false
 	}
 	return nil, false
 }

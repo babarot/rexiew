@@ -5,20 +5,58 @@ import (
 
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
 // pickList is the rows of a popup to pick one from: which one is chosen, and
 // which are in sight. When not all are, the last row tells how many more there
 // are.
 type pickList struct {
+	window
 	n    int // how many there are
 	at   int
+	room int // the rows of the screen
+	// clicks are those on a row. The second one uses it.
+	clicks twice[int]
+}
+
+// window is which rows of a list are in sight.
+type window struct {
 	top  int
-	room int  // the rows of the screen
-	free bool // the wheel moved them
-	// tapped is the row that was clicked, which the next click uses, or -1.
-	tapped int
-	again  timer // for the second click
+	free bool // the wheel moved them, so what is chosen can be out of sight
+}
+
+// fit keeps the window within n rows, of which it has room for some, and row at,
+// that is chosen, in sight. With head the row above that is its heading, which
+// comes with it from the top.
+func (w *window) fit(n, room, at int, head bool) {
+	if !w.free {
+		if head && at-1 < w.top {
+			w.top = at - 1
+		}
+		w.top = max(min(w.top, at), at-room+1)
+	}
+	w.top = max(min(w.top, n-room), 0)
+}
+
+// twice tells the second click on a row from the first.
+type twice[T comparable] struct {
+	row T
+	timer
+}
+
+// waits reports whether the next click on row is the second one.
+func (t *twice[T]) waits(row T) bool { return t.runs && t.row == row }
+
+// click reports whether this is the second click on row. After the first one,
+// the command ends the time there is for that.
+func (t *twice[T]) click(row T) (cmd tea.Cmd, second bool) {
+	if t.waits(row) {
+		t.stop()
+		return nil, true
+	}
+	t.row = row
+	return t.after(askTime, func() tea.Cmd { return nil }), false
 }
 
 // pickTarget is a row of such a list.
@@ -37,7 +75,8 @@ func (l *pickList) goTo(at int) {
 
 // set gives the list another number of rows.
 func (l *pickList) set(n, at int) {
-	l.n, l.tapped = n, -1
+	l.n = n
+	l.clicks.stop()
 	l.goTo(at)
 }
 
@@ -49,12 +88,7 @@ func (l *pickList) rows() int {
 	return max(l.room, 0)
 }
 
-func (l *pickList) fit() {
-	if !l.free {
-		l.top = max(min(l.top, l.at), l.at-l.rows()+1)
-	}
-	l.top = max(min(l.top, l.n-l.rows()), 0)
-}
+func (l *pickList) fit() { l.window.fit(l.n, l.rows(), l.at, false) }
 
 func (l *pickList) scroll(n int) {
 	l.free = true
@@ -67,38 +101,48 @@ func (l *pickList) size(rows int) {
 	l.fit()
 }
 
-// tap is a click on row n, and reports whether it is the second one there. After
-// the first one, the command ends the time for that.
+// tap is a click on row n, which chooses it. It reports what twice.click does.
 func (l *pickList) tap(n int) (cmd tea.Cmd, second bool) {
-	if l.tapped == n {
-		l.tapped = -1
-		return nil, true
+	if cmd, second = l.clicks.click(n); !second {
+		l.goTo(n)
 	}
-	l.goTo(n)
-	l.tapped = n
-	return l.again.after(askTime, func() tea.Cmd {
-		l.tapped = -1
-		return nil
-	}), false
+	return cmd, second
 }
 
-// viewPicks draws the rows in sight, the first of them at row y of the popup.
-func (m *model) viewPicks(l *pickList, w, y int, row func(n int) draw.Line) (lines []draw.Line, places draw.Places) {
+// viewPicks draws the rows in sight, the first of them at row y of the popup, and
+// with note how many more there are.
+func (m *model) viewPicks(l *pickList, w, y int, row func(n int) draw.Line, note func(t text.Line) draw.Line) (lines []draw.Line, places draw.Places) {
 	end := min(l.top+l.rows(), l.n)
 	for n := l.top; n < end; n++ {
 		places = append(places, draw.Place{Y: y + len(lines), W: w, H: 1, Target: pickTarget{n}})
 		lines = append(lines, row(n))
 	}
 	if more := l.n - end; more > 0 && len(lines) < l.room {
-		lines = append(lines, m.faintRow(text.Concat(text.Const("… "), text.Int(more), text.Const(" more"))))
+		lines = append(lines, note(text.Concat(text.Const("… "), text.Int(more), text.Const(" more"))))
 	}
 	return lines, places
 }
 
-// faintRow is a row of a popup that cannot be chosen.
-func (m *model) faintRow(t text.Line) draw.Line {
+// noteRow is a row of a popup that cannot be chosen, and faintRow one that begins
+// where the text of those that can be does.
+func (m *model) noteRow(t text.Line) draw.Line {
 	in := m.theme.Plain
-	return draw.Join(draw.Blank(1, in.Ground), m.pen.Line(draw.Run{Text: text.Concat(text.Const("  "), t), Style: draw.Style{Ink: in.Faint, Ground: in.Ground}}))
+	return draw.Join(draw.Blank(1, in.Ground), m.pen.Line(draw.Run{Text: t, Style: draw.Style{Ink: in.Faint, Ground: in.Ground}}))
+}
+
+func (m *model) faintRow(t text.Line) draw.Line { return m.noteRow(text.Concat(text.Const("  "), t)) }
+
+// rowOn is what a row that can be chosen is drawn on, and the mark it begins with.
+func (m *model) rowOn(chosen bool) (on theme.Surface, mark text.Line) {
+	if chosen {
+		return m.theme.Selected, text.Const("▎")
+	}
+	return m.theme.Plain, text.Const(" ")
+}
+
+// fullRow is a row with runs on the ground of on, w columns wide.
+func (m *model) fullRow(on theme.Surface, w int, runs ...draw.Run) draw.Line {
+	return m.padded(m.pen.Fit(m.pen.Line(runs...), max(w-2, 0), on.Ground), w)
 }
 
 // padded is a row of a popup, w columns wide, with a blank at both ends.

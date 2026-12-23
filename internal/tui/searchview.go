@@ -82,13 +82,8 @@ func (p *searchPopup) shown(rows int) int {
 // fit keeps what is chosen in sight, with the name of its file above it.
 func (p *searchPopup) fit() {
 	rows := p.rows()
-	room := p.shown(len(rows))
 	at := max(slices.Index(rows, searchRow{n: p.at}), 0)
-	if at > 0 && rows[at-1].head && at-1 < p.top {
-		p.top = at - 1
-	}
-	p.top = max(min(p.top, at), at-room+1)
-	p.top = max(min(p.top, len(rows)-room), 0)
+	p.window.fit(len(rows), p.shown(len(rows)), at, at > 0 && rows[at-1].head)
 }
 
 // chips are the two kinds of search with what each found.

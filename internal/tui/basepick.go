@@ -71,7 +71,6 @@ type (
 func (m *model) openBases() tea.Cmd {
 	p := &basesPopup{m: m, filter: field.NewLine(maxFilter), now: time.Now()}
 	p.filter.SetPen(m.pen)
-	p.tapped = -1
 	m.over = p
 	return m.call(func(ctx context.Context) tea.Msg {
 		bs, err := m.refs.Branches(ctx)
@@ -180,7 +179,7 @@ func (p *basesPopup) hints() []hint {
 }
 
 func (p *basesPopup) do(a keymap.Action) tea.Cmd {
-	p.tapped = -1
+	p.clicks.stop()
 	switch a {
 	case keymap.Escape:
 		if p.filter.Text() != "" {
@@ -233,7 +232,7 @@ func (p *basesPopup) press(h draw.Hit) (tea.Cmd, bool) {
 		}
 		return cmd, false
 	}
-	p.tapped = -1
+	p.clicks.stop()
 	return nil, false
 }
 
@@ -299,17 +298,15 @@ func (p *basesPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 	case len(p.rows) == 0:
 		lines = append(lines, p.m.faintRow(text.Const("no branches match")))
 	}
-	rows, at := p.m.viewPicks(&p.pickList, p.width, filterRows, p.row)
+	rows, at := p.m.viewPicks(&p.pickList, p.width, filterRows, p.row, p.m.faintRow)
 	return p.m.popupTitle(words), append(lines, rows...), append(places, at...)
 }
 
 // row is a branch with what there is to know of it. That is left out word by
 // word from its end before the name is cut.
 func (p *basesPopup) row(n int) draw.Line {
-	r, on, mark := p.rows[n], p.m.theme.Plain, text.Const(" ")
-	if n == p.at {
-		on, mark = p.m.theme.Selected, text.Const("▎")
-	}
+	r := p.rows[n]
+	on, mark := p.m.rowOn(n == p.at)
 	room := max(p.width-2, 0)
 	run := func(t text.Line, s draw.Style) draw.Run { s.Ground = on.Ground; return draw.Run{Text: t, Style: s} }
 	head := p.m.pen.Line(run(mark, draw.Style{Ink: on.Frame, Bold: true}),

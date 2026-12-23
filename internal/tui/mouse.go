@@ -107,7 +107,7 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 		if !ok {
 			return nil
 		}
-		p.tapped = -1
+		p.clicks.stop()
 		if again {
 			return p.pick(p.at)
 		}

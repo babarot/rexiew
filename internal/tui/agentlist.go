@@ -25,30 +25,22 @@ const (
 // opened, so that no row moves away under a finger; a paste looks at the agent
 // once more.
 type agentsPopup struct {
+	pickList
 	m      *model
 	choice send.Choice
 	known  bool      // the answer is there
 	unsure bool      // there can be others
 	since  time.Time // when the agents came
-	at     int
 	// typing is set by a key that is none of the list: whoever presses that
 	// writes, and does not look at the list. No key sends then until one asks
 	// for the list again.
 	typing bool
 
-	tapped int   // the one that was clicked, and is sent to by the second click; or -1
-	again  timer // for the second click
-
 	width, height int
-	top           int
-	free          bool // the wheel moved the rows
 }
 
-// agentTarget is an agent in the list.
-type agentTarget struct{ n int }
-
 func (m *model) openAgents() *agentsPopup {
-	p := &agentsPopup{m: m, tapped: -1}
+	p := &agentsPopup{m: m}
 	m.over = p
 	return p
 }
@@ -56,7 +48,7 @@ func (m *model) openAgents() *agentsPopup {
 // take shows the agents there are.
 func (p *agentsPopup) take(c send.Choice, unsure bool) {
 	p.choice, p.known, p.unsure, p.since = c, true, unsure, time.Now()
-	p.at = c.Cursor(p.m.out.last)
+	p.n, p.at = len(c.Options), c.Cursor(p.m.out.last)
 }
 
 func (p *agentsPopup) keys() keymap.Place { return keymap.InPopup }
@@ -77,7 +69,8 @@ func (p *agentsPopup) hints() []hint {
 }
 
 func (p *agentsPopup) do(a keymap.Action) tea.Cmd {
-	p.tapped, p.free = -1, false
+	p.clicks.stop()
+	p.free = false
 	switch a {
 	case keymap.Escape, keymap.Quit:
 		p.m.over = nil
@@ -126,37 +119,26 @@ func (m *model) sendTo(a send.Agent) tea.Cmd {
 	return m.deliver(a)
 }
 
-func (p *agentsPopup) Down(n int) { p.at = max(min(p.at+n, len(p.choice.Options)-1), 0) }
-
 func (p *agentsPopup) Page(n int) { p.Down(n * max(p.height-1, 1)) }
 
 func (p *agentsPopup) HalfPage(n int) { p.Down(n * max(p.height/2, 1)) }
 
 func (p *agentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
-	tapped := p.tapped
-	p.tapped = -1
-	t, ok := h.Target.(agentTarget)
+	t, ok := h.Target.(pickTarget)
 	if !ok {
+		p.clicks.stop()
 		return nil, false
 	}
 	p.typing = false // whoever presses a row looks at it
-	if tapped == t.n {
-		if p.early() {
-			p.tapped = t.n // the next one sends
-		}
+	if p.early() && p.clicks.waits(t.n) {
+		return p.pick(t.n), false // the next click sends
+	}
+	cmd, second := p.clicks.click(t.n)
+	if second {
 		return p.pick(t.n), false
 	}
-	p.at, p.tapped = t.n, t.n
-	return p.again.after(askTime, func() tea.Cmd {
-		p.tapped = -1
-		return nil
-	}), false
-}
-
-func (p *agentsPopup) scroll(n int) {
-	p.free = true
-	p.top += n
-	p.fit()
+	p.at = t.n
+	return cmd, false
 }
 
 // place is a quarter down the screen.
@@ -173,25 +155,7 @@ func (p *agentsPopup) place(rows int) area {
 
 func (p *agentsPopup) arrange(w, h int) {
 	p.width, p.height = max(w, 0), max(h, 0)
-	p.fit()
-}
-
-// room is how many rows there are for the agents, without the one that tells
-// of more.
-func (p *agentsPopup) room() int {
-	r := p.height - len(p.shownNotes())
-	if len(p.choice.Options) > r && r > 1 {
-		r--
-	}
-	return max(r, 0)
-}
-
-// fit keeps the rows within the popup, and the agent chosen in sight.
-func (p *agentsPopup) fit() {
-	if !p.free {
-		p.top = max(min(p.top, p.at), p.at-p.room()+1)
-	}
-	p.top = max(min(p.top, len(p.choice.Options)-p.room()), 0)
+	p.size(p.height - len(p.shownNotes()))
 }
 
 // notes are what there is to know before one picks, for a popup that is w
@@ -224,36 +188,21 @@ func (p *agentsPopup) shownNotes() []text.Line {
 }
 
 func (p *agentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
-	in := p.m.theme.Plain
 	words := text.Const("send to which agent?")
 	if !p.m.narrow() {
 		words = text.Concat(text.Const("send "), p.m.count(p.m.set.Len()), text.Const(" to which agent?"))
 	}
-	title := []draw.Run{{Text: words, Style: draw.Style{Ink: in.Frame, Ground: in.Ground, Bold: true}}}
-	faint := func(t text.Line) draw.Line {
-		return draw.Join(draw.Blank(1, in.Ground), p.m.pen.Line(draw.Run{Text: t, Style: draw.Style{Ink: in.Faint, Ground: in.Ground}}))
-	}
 	var lines []draw.Line
 	for _, t := range p.shownNotes() {
-		lines = append(lines, faint(t))
+		lines = append(lines, p.m.noteRow(t))
 	}
-	var places draw.Places
-	end := min(p.top+p.room(), len(p.choice.Options))
-	for n := p.top; n < end; n++ {
-		places = append(places, draw.Place{Y: len(lines), W: p.width, H: 1, Target: agentTarget{n}})
-		lines = append(lines, p.row(n))
-	}
-	if more := len(p.choice.Options) - end; more > 0 && len(lines) < p.height {
-		lines = append(lines, faint(text.Concat(text.Const("… "), text.Int(more), text.Const(" more"))))
-	}
-	return title, lines, places
+	rows, places := p.m.viewPicks(&p.pickList, p.width, len(lines), p.row, p.m.noteRow)
+	return p.m.popupTitle(words), append(lines, rows...), places
 }
 
 func (p *agentsPopup) row(n int) draw.Line {
-	o, on, mark := p.choice.Options[n], p.m.theme.Plain, text.Const(" ")
-	if n == p.at {
-		on, mark = p.m.theme.Selected, text.Const("▎")
-	}
+	o := p.choice.Options[n]
+	on, mark := p.m.rowOn(n == p.at)
 	var runs []draw.Run
 	add := func(t text.Line, s draw.Style) {
 		s.Ground = on.Ground
@@ -266,7 +215,7 @@ func (p *agentsPopup) row(n int) draw.Line {
 	add(mark, draw.Style{Ink: on.Frame, Bold: true})
 	add(text.Concat(number, text.Const("  ")), draw.Style{Ink: on.Faint})
 	add(o.Name(), draw.Style{Ink: on.Text, Bold: true})
-	if p.tapped == n {
+	if p.clicks.waits(n) {
 		add(text.Const("  tap again to send"), draw.Style{Ink: on.Comment, Bold: true})
 	}
 	about := text.Const("  ")
@@ -291,7 +240,5 @@ func (p *agentsPopup) row(n int) draw.Line {
 	if o.Where == send.Unknown {
 		add(text.Const("  folder unknown"), draw.Style{Ink: on.Modified})
 	}
-	ground := p.m.theme.Plain.Ground
-	return draw.Join(draw.Blank(min(1, p.width), ground),
-		p.m.pen.Fit(p.m.pen.Line(runs...), max(p.width-2, 0), on.Ground), draw.Blank(max(min(1, p.width-1), 0), ground))
+	return p.m.fullRow(on, p.width, runs...)
 }
