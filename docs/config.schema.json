@@ -1,0 +1,981 @@
+{
+  "$id": "https://raw.githubusercontent.com/babarot/rexiew/main/docs/config.schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "description": "The settings of rexiew.",
+  "properties": {
+    "agent": {
+      "additionalProperties": false,
+      "description": "Sending comments to the agent.",
+      "properties": {
+        "focus_after_send": {
+          "default": true,
+          "description": "Go to the agent's pane after sending.",
+          "type": "boolean"
+        },
+        "review_prefix": {
+          "default": "",
+          "description": "Text put before the comments. It arrives as pasted text, so a /command in it is not run.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "diff": {
+      "additionalProperties": false,
+      "description": "How a diff is shown.",
+      "properties": {
+        "scrolloff": {
+          "default": 3,
+          "description": "How many lines to keep in sight above and below the cursor.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "signs": {
+          "default": true,
+          "description": "Mark changed lines with + and -; without it, with a bar.",
+          "type": "boolean"
+        },
+        "view": {
+          "default": "unified",
+          "description": "One column, or the old and the new side by side where the diff has 135 columns or more.",
+          "enum": [
+            "unified",
+            "split"
+          ],
+          "type": "string"
+        },
+        "wrap": {
+          "default": true,
+          "description": "Wrap long lines; without it they are cut and scroll sideways.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "file_list": {
+      "additionalProperties": false,
+      "description": "Where the list of files is.",
+      "properties": {
+        "position": {
+          "default": "right",
+          "description": "The side of the diff the list of files is on.",
+          "enum": [
+            "right",
+            "left",
+            "top",
+            "bottom"
+          ],
+          "type": "string"
+        },
+        "width": {
+          "description": "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 40 at most.",
+          "minimum": 16,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "forge": {
+      "additionalProperties": false,
+      "description": "The hosts of forges you run yourself, so that their repositories are known.",
+      "properties": {
+        "azure_devops": {
+          "default": "",
+          "description": "The host of an Azure DevOps Server.",
+          "type": "string"
+        },
+        "github": {
+          "default": "",
+          "description": "The host of a GitHub Enterprise Server, such as github.example.com.",
+          "type": "string"
+        },
+        "gitlab": {
+          "default": "",
+          "description": "The host of a self-managed GitLab.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "keys": {
+      "additionalProperties": false,
+      "description": "The keys read in any pane.",
+      "properties": {
+        "base-pick": {
+          "default": [
+            "B"
+          ],
+          "description": "the branch the branch scope compares with",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "comments": {
+          "default": [
+            "C"
+          ],
+          "description": "the list of comments",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "commit-pick": {
+          "default": [
+            "G"
+          ],
+          "description": "the commits the commits scope shows",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "copy": {
+          "default": [
+            "y"
+          ],
+          "description": "copy the comments",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "diff": {
+          "additionalProperties": false,
+          "description": "The keys read while the diff has the focus, before those of [keys].",
+          "properties": {
+            "comment": {
+              "default": [
+                "c"
+              ],
+              "description": "comment on the line, or on the selection",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "delete": {
+              "default": [
+                "d"
+              ],
+              "description": "delete the comment the cursor is on",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "edit": {
+              "default": [
+                "e"
+              ],
+              "description": "edit the comment, else open the editor",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "find": {
+              "default": [
+                "ctrl+f"
+              ],
+              "description": "find in this file",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "goto-line": {
+              "default": [
+                ":"
+              ],
+              "description": "go to a line",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "next-change": {
+              "default": [
+                "]"
+              ],
+              "description": "next change",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "next-comment": {
+              "default": [
+                "n"
+              ],
+              "description": "next comment",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "prev-change": {
+              "default": [
+                "["
+              ],
+              "description": "previous change",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "prev-comment": {
+              "default": [
+                "N"
+              ],
+              "description": "previous comment",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "scroll-left": {
+              "default": [
+                "h",
+                "left"
+              ],
+              "description": "scroll left; fold; old side",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "scroll-right": {
+              "default": [
+                "l",
+                "right"
+              ],
+              "description": "scroll right; open a fold",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "select": {
+              "default": [
+                "v"
+              ],
+              "description": "select lines (j/k stretch)",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "select-down": {
+              "default": [
+                "space"
+              ],
+              "description": "select the line and go down",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            }
+          },
+          "type": "object"
+        },
+        "down": {
+          "default": [
+            "j",
+            "down"
+          ],
+          "description": "down",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "half-down": {
+          "default": [
+            "ctrl+d"
+          ],
+          "description": "half a page down",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "half-up": {
+          "default": [
+            "ctrl+u"
+          ],
+          "description": "half a page up",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "list": {
+          "additionalProperties": false,
+          "description": "The keys read while the list of files has the focus, before those of [keys].",
+          "properties": {
+            "fold": {
+              "default": [
+                "h",
+                "left"
+              ],
+              "description": "fold the folder",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "unfold": {
+              "default": [
+                "l",
+                "right"
+              ],
+              "description": "unfold the folder",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            }
+          },
+          "type": "object"
+        },
+        "list-grow": {
+          "default": [
+            "<"
+          ],
+          "description": "widen the file list",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "list-hide": {
+          "default": [
+            "z"
+          ],
+          "description": "hide the file list",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "list-position": {
+          "default": [
+            "p"
+          ],
+          "description": "move the file list",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "list-shrink": {
+          "default": [
+            ">"
+          ],
+          "description": "narrow the file list",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "next-file": {
+          "default": [
+            "f"
+          ],
+          "description": "next file",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "open-pr": {
+          "default": [
+            "o"
+          ],
+          "description": "open the PR in the browser",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "page-down": {
+          "default": [
+            "pgdown"
+          ],
+          "description": "a page down",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "page-up": {
+          "default": [
+            "pgup"
+          ],
+          "description": "a page up",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "prev-file": {
+          "default": [
+            "F"
+          ],
+          "description": "previous file",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "quit-discard": {
+          "default": [
+            "Q"
+          ],
+          "description": "quit, dropping unsent comments",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "refresh": {
+          "default": [
+            "r"
+          ],
+          "description": "read the changes again",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "rendered": {
+          "default": [
+            "m"
+          ],
+          "description": "Markdown: rendered / source",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "scope-next": {
+          "default": [
+            "shift+tab"
+          ],
+          "description": "next scope: uncommitted, branch, last turn, commits",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "search": {
+          "default": [
+            "/"
+          ],
+          "description": "search the files and the code",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "send": {
+          "default": [
+            "s"
+          ],
+          "description": "send the comments to the agent",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "send-to": {
+          "default": [
+            "S"
+          ],
+          "description": "send, choosing the agent",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "settings": {
+          "default": [
+            ","
+          ],
+          "description": "settings",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "split": {
+          "default": [
+            "|"
+          ],
+          "description": "side by side / unified",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "tab-all-files": {
+          "default": [
+            "2"
+          ],
+          "description": "Files tab",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "tab-changes": {
+          "default": [
+            "1"
+          ],
+          "description": "Changes tab",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "tab-pr": {
+          "default": [
+            "3"
+          ],
+          "description": "PR tab",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "up": {
+          "default": [
+            "k",
+            "up"
+          ],
+          "description": "up",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "whats-new": {
+          "default": [
+            "w"
+          ],
+          "description": "what's new: the release notes",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        },
+        "wrap": {
+          "default": [
+            "w"
+          ],
+          "description": "wrap long lines",
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minLength": 1,
+          "type": [
+            "array",
+            "string"
+          ],
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "open": {
+      "additionalProperties": false,
+      "description": "The commands that open a file or a URL.",
+      "properties": {
+        "editor": {
+          "default": "",
+          "description": "The command that opens a file at a line, such as code -g {file}:{line}. In quotes with other words, as in sh -c '…', they are \"$REXIEW_FILE\" and \"$REXIEW_LINE\". Empty, it is $VISUAL, $EDITOR or Git's core.editor.",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "description": "The command that opens a URL, in place of {url}. Empty, rexiew chooses one.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "panes": {
+      "additionalProperties": false,
+      "description": "How the panes are drawn.",
+      "properties": {
+        "frame": {
+          "default": "rounded",
+          "description": "The frame around the diff and the list of files. A narrow screen has none.",
+          "enum": [
+            "none",
+            "rounded",
+            "square"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "release": {
+      "additionalProperties": false,
+      "description": "New versions of rexiew.",
+      "properties": {
+        "check": {
+          "default": true,
+          "description": "Ask GitHub once a day whether there is a new version.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "start": {
+      "additionalProperties": false,
+      "description": "What rexiew shows when it opens.",
+      "properties": {
+        "markdown": {
+          "default": "source",
+          "description": "Whether a Markdown file is shown as its source or rendered.",
+          "enum": [
+            "source",
+            "rendered"
+          ],
+          "type": "string"
+        },
+        "scope": {
+          "default": "uncommitted",
+          "description": "The changes shown first: those not committed, those of the branch, or those of the agent's last turn.",
+          "enum": [
+            "uncommitted",
+            "branch",
+            "last-turn"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "theme": {
+      "additionalProperties": false,
+      "description": "The colors, from the built-in themes.",
+      "properties": {
+        "dark": {
+          "default": "mocha",
+          "description": "The theme on a dark background.",
+          "enum": [
+            "mocha",
+            "github-dark",
+            "tokyonight",
+            "gruvbox-dark",
+            "terminal",
+            "nord"
+          ],
+          "type": "string"
+        },
+        "light": {
+          "default": "latte",
+          "description": "The theme on a light background.",
+          "enum": [
+            "latte",
+            "github-light",
+            "tokyonight-day",
+            "gruvbox-light",
+            "terminal"
+          ],
+          "type": "string"
+        },
+        "mode": {
+          "default": "auto",
+          "description": "Which theme to use: auto follows the background of the terminal, light and dark keep to one.",
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "title": "rexiew config.toml",
+  "type": "object"
+}

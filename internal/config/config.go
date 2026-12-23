@@ -51,9 +51,7 @@ type File struct {
 // Problems are what is wrong with a file.
 type Problems []Problem
 
-// Errors counts the mistakes, without the warnings. While rexiew runs, a file
-// with any is not taken, and the settings from before stay: it may be half
-// written.
+// Errors counts the mistakes, without the warnings.
 func (ps Problems) Errors() int {
 	n := 0
 	for _, p := range ps {
@@ -96,16 +94,29 @@ func (p Problem) Message() string {
 
 // Load reads the config file at path. With no file there, every setting is at
 // its default.
-func Load(path string) File {
-	src, err := read(path)
+func Load(path string) File { return loaded(read(path)) }
+
+// loaded is the file from what read gave.
+func loaded(src []byte, err error) File {
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return File{Settings: Default(), Missing: true}
 	case err != nil:
-		return File{Settings: Default(), Problems: Problems{{Reason: "cannot be read, so the defaults are used: " + err.Error()}}}
+		return File{Settings: Default(), Problems: Problems{{Reason: "cannot be read, " + useDefaults + ": " + err.Error()}}}
 	}
 	return Parse(src)
 }
+
+// What is used in place of a file that cannot be read at all: at the start, and
+// while rexiew runs.
+const (
+	useDefaults = "so the defaults are used"
+	useLast     = "so the settings from before are used"
+)
+
+// errDangling is for a path where settings were meant to be, so it is not a
+// missing file.
+var errDangling = errors.New("it is a link to a file that is not there")
 
 // read reads a regular file: another, such as a pipe, could keep rexiew
 // waiting before there is a screen.
@@ -113,8 +124,7 @@ func read(path string) ([]byte, error) {
 	fi, err := os.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		if _, lerr := os.Lstat(path); lerr == nil {
-			// Settings were meant to be here, so this is not a missing file.
-			return nil, errors.New("it is a link to a file that is not there")
+			return nil, errDangling
 		}
 	}
 	if err != nil {
@@ -133,10 +143,13 @@ func read(path string) ([]byte, error) {
 	return src, reason(err)
 }
 
-// reason is err without the path, which is told anyway.
+// reason is err without its paths, which are told anyway.
 func reason(err error) error {
 	if pe, ok := errors.AsType[*fs.PathError](err); ok {
 		return pe.Err
+	}
+	if le, ok := errors.AsType[*os.LinkError](err); ok { // of a rename
+		return le.Err
 	}
 	return err
 }
@@ -154,7 +167,7 @@ func Parse(src []byte) File {
 			s.line, s.col = de.Position()
 			s.width = 1
 		}
-		p.Reason = "not TOML, so the defaults are used: " + strings.TrimPrefix(p.Reason, "toml: ")
+		p.Reason = "not TOML, " + useDefaults + ": " + strings.TrimPrefix(p.Reason, "toml: ")
 		r.report(p, s)
 		return r.f
 	}

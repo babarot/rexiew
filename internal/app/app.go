@@ -24,14 +24,15 @@ agent beside it.
 
 Usage:
   rexiew [flags]
-  rexiew config check [path]
+  rexiew config <command>
   rexiew install
   rexiew uninstall
 
 Commands:
-  config check  print the mistakes in the config file, without starting
-  install       add rexiew to Rex: a key that opens it, and its Lua module
-  uninstall     take out of Rex what install added
+  config     check, show or edit the config file, and print what each setting
+             does; see rexiew config --help
+  install    add rexiew to Rex: a key that opens it, and its Lua module
+  uninstall  take out of Rex what install added
 
 Flags:
 `

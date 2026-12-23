@@ -27,6 +27,23 @@ func Lock(ctx context.Context, path string, wait time.Duration) (unlock func(), 
 	if err != nil {
 		return nil, err
 	}
+	return take(ctx, f, wait)
+}
+
+// LockDir is Lock for a folder that is there, by the lock of the folder itself.
+// It is for files that are the user's own: a file for the lock would show up
+// among them. Some file systems have no such lock, and the error is an
+// *fs.PathError then.
+func LockDir(ctx context.Context, dir string, wait time.Duration) (unlock func(), err error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	return take(ctx, f, wait)
+}
+
+// take waits for the lock of f, and closes f without it.
+func take(ctx context.Context, f *os.File, wait time.Duration) (unlock func(), err error) {
 	ctx, cancel := context.WithTimeoutCause(ctx, wait, fmt.Errorf("%s: another rexiew has held it for %v", f.Name(), wait))
 	defer cancel()
 	for pause := time.Millisecond; ; pause = min(2*pause, 50*time.Millisecond) {

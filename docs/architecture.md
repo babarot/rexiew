@@ -25,7 +25,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 1 | `internal/tui/draw` | What every pane draws with: lines of styled text cut by cells, frames, the scrollbar and the places to press | `internal/text`, `internal/tui/theme` | `github.com/charmbracelet/x/ansi` |
 | 1 | `internal/tui/keymap` | The actions, their keys, and which action a key press is in each pane | `internal/near` | - |
 | 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | - |
-| 2 | `internal/config` | The settings: their table, and the config file with its mistakes | `internal/editor`, `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
+| 2 | `internal/config` | The settings: their table, what is told of them, and the config file: its mistakes, saving to it and reading it again when it changed | `internal/editor`, `internal/flock`, `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
 | 2 | `internal/tui/listpane` | The list of the files, those that changed or all of them: its folders, the cursor and the file shown, also when the files change, and its rows, drawn | `internal/text`, `internal/tui/draw`, `internal/tui/theme` | - |
 | 2 | `internal/tui/field` | A place to write text in, of several lines or of one: its cursor, the keys that move and delete, and its rows, drawn | `internal/text`, `internal/tui/draw` | - |
 | 2 | `internal/forge` | Reading the pull request of a branch through gh, glab or az, and when to read it again | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
