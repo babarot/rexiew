@@ -87,7 +87,8 @@ type model struct {
 	held []heldKey
 
 	trip  trip
-	trips int // how many there were
+	trips int   // how many there were
+	limit timer // for one that keys are held for
 }
 
 func newModel(ctx context.Context, o Options) (*model, error) {
@@ -157,9 +158,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // goOn does what can be done now that a message was taken in.
 func (m *model) goOn() tea.Cmd {
-	cmd := tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere())
-	m.reopened()
-	return cmd
+	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere())
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {

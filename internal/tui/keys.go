@@ -48,7 +48,7 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	if m.writing() {
 		return m.onTyped(k)
 	}
-	if w := m.typesInto(); w != nil && len(m.held) == 0 && !m.begins() {
+	if w := m.typesInto(); w != nil && len(m.held) == 0 && !m.trip.typed {
 		return m.typeInto(w, k)
 	}
 	if m.opening {
@@ -57,7 +57,7 @@ func (m *model) onKey(k tea.Key) tea.Cmd {
 	m.presses++
 	var cmds []tea.Cmd
 	for _, name := range keyNames(k) {
-		if m.begins() && name != "ctrl+c" {
+		if m.trip.typed && name != "ctrl+c" {
 			m.held = append(m.held, heldKey{name, m.presses})
 			continue
 		}
@@ -107,7 +107,7 @@ func (m *model) goesOn(a keymap.Action) bool {
 	case *commitsPopup, *basesPopup:
 		return len(m.held) == 0
 	case nil:
-		if m.pr.open || m.pr.visit != nil {
+		if m.pr.open || m.trip.visit != nil {
 			return false
 		}
 		return len(m.held) == 0 && m.loading() && (a == keymap.ScopeNext || a == keymap.BasePick || a == keymap.CommitPick)
@@ -161,8 +161,8 @@ func sends(a keymap.Action) bool {
 // for a comment does nothing then, and what is typed after it is meant for that
 // comment: it must not send the others.
 func (m *model) coming() bool {
-	if m.pr.open || m.pr.visit != nil {
-		return m.pr.visit != nil
+	if m.pr.open || m.trip.visit != nil {
+		return m.trip.visit != nil
 	}
 	return !m.loading() && (m.waiting() || m.shown.Path != "" && m.lines == nil)
 }

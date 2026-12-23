@@ -138,7 +138,7 @@ func (m *model) toScope(s comment.Scope) tea.Cmd {
 // In the Files tab it is done beside the screen, which stays as it is.
 func (m *model) look(v comment.View) tea.Cmd {
 	if v != m.view && m.tab == changesTab {
-		m.end()
+		m.cancel()
 	}
 	return m.lookOn(v)
 }

@@ -170,7 +170,7 @@ func TestPREnds(t *testing.T) {
 			reads := w.hub.reads
 			w.keys(keys...)
 			w.pass(time.Second)
-			if w.hub.reads == reads && w.m.pr.visit == nil {
+			if w.hub.reads == reads && w.m.trip.visit == nil {
 				t.Fatalf("%s: nothing goes on", name)
 			}
 			began := time.Now()
@@ -442,7 +442,7 @@ func TestQuoteNeverRuns(t *testing.T) {
 		w.clickOn("branch")
 		w.keys("3")
 		w.keys(append([]string{"c"}, typed...)...)
-		if !w.m.begins() {
+		if !w.m.trip.typed {
 			t.Fatal("it is not waited for")
 		}
 		w.files(shop()...)

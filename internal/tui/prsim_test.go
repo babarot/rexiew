@@ -50,7 +50,7 @@ func (s *simulation) quote() {
 	s.take(keyPress("c"))
 	// An enter among keys held before would save it, and what comes then is for the
 	// program again.
-	if s.m.begins() && len(s.m.held) == 0 && s.rnd.IntN(2) == 0 {
+	if s.m.trip.typed && len(s.m.held) == 0 && s.rnd.IntN(2) == 0 {
 		s.typesEarly()
 	}
 	if s.rnd.IntN(2) == 0 {
@@ -76,7 +76,7 @@ func (s *simulation) typesEarly() {
 		s.take(keyPress(string(k)))
 	}
 	for range 100 {
-		if !m.begins() {
+		if !m.trip.typed {
 			break
 		}
 		s.pass(200 * time.Millisecond)
@@ -87,8 +87,8 @@ func (s *simulation) typesEarly() {
 		return there || s.deleted[i.ID] // by another rexiew
 	})
 	switch {
-	case m.begins():
-		s.t.Fatalf("the comment is waited for without an end: %+v, trip %+v", m.pr.visit, m.trip)
+	case m.trip.typed:
+		s.t.Fatalf("the comment is waited for without an end: %+v", m.trip)
 	case open && !strings.HasSuffix(d.Text, typed), len(m.held) > 0, s.quit != quit, len(s.copied) != copied,
 		len(gone) > 0, len(s.rex.got()) != sent, !open && m.over != nil:
 		s.t.Fatalf("what was typed for a comment was done: open %v, %q, held %v, quit %v, %d comments gone, %d copied, %d sent, over %T", open, d.Text, m.held, s.quit, len(gone), len(s.copied)-copied, len(s.rex.got())-sent, m.over)
@@ -171,8 +171,8 @@ func (s *simulation) quietPull() {
 	if st := m.pr.next.Status(); !m.pr.open || st.PR == nil || st.PR.Title != pr.Title || st.Err != nil || m.pr.ready == nil || m.pr.ready.PR != st.PR {
 		s.t.Fatalf("the pull request is not the last one: open %v, %+v", m.pr.open, st)
 	}
-	if m.pr.visit != nil || m.pr.asked || m.pr.reads.goes() || s.hub.now != 0 || s.hub.most > 1 {
-		s.t.Errorf("not over: visit %v, asked %v, reading %v, %d at a time", m.pr.visit, m.pr.asked, m.pr.reads.goes(), s.hub.most)
+	if m.trip.visit != nil || m.trip.typed || m.pr.asked || m.pr.reads.goes() || s.hub.now != 0 || s.hub.most > 1 {
+		s.t.Errorf("not over: on the way %+v, asked %v, reading %v, %d at a time", m.trip, m.pr.asked, m.pr.reads.goes(), s.hub.most)
 	}
 	want := map[string]bool{}
 	for _, i := range m.set.List(nil) {

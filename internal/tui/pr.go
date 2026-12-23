@@ -58,12 +58,6 @@ type pulls struct {
 	tick  timer // for when to read again
 	spin  spinner
 	asked bool // by the user, who is told what came of it
-
-	visit *visit
-	// reopens tells that the target is a comment that quotes a thread already.
-	reopens bool
-	limit   timer // for the one that is waited for
-	visits  int
 }
 
 type (
@@ -308,10 +302,10 @@ func (m *model) openPull() tea.Cmd {
 		return nil
 	}
 	m.unask()
-	if m.trip.id != "" { // it would take one away again; a line is gone to in the tab below
+	// A line is gone to in the tab below, but these would take one away again.
+	if m.trip.id != "" || m.trip.visit != nil {
 		m.end()
 	}
-	m.pr.visit, m.pr.reopens = nil, false
 	m.held = nil
 	m.closeBar() // it is about the file, which is not in sight
 	if !m.pr.opened {

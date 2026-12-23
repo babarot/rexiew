@@ -72,7 +72,7 @@ func (m *model) behind() bool {
 // waiting reports that keys have nothing to act on yet, but soon will.
 func (m *model) waiting() bool {
 	switch {
-	case m.pr.visit != nil || m.pr.reopens: // what is typed can be for the comment there
+	case m.trip.visit != nil || m.trip.typed: // what is typed can be for the comment there
 		return true
 	case m.pr.open: // it can be read whatever the tab below waits for
 		return false
@@ -130,7 +130,7 @@ func (m *model) onUpdate(u changes.Update) tea.Cmd {
 		cmds = append(cmds, m.say(text.Const("read the changes again: nothing new")))
 	}
 	if u.State == nil && m.trip.stage == reading {
-		m.end()
+		m.cancel()
 	}
 	m.looking.due = m.looking.due || u.Changed || u.Asked
 	if u.State != nil && u.State != m.state {
@@ -157,7 +157,7 @@ func (m *model) setFiles(s *changes.State) tea.Cmd {
 	}
 	maps.DeleteFunc(m.places, func(p string, _ diffpane.Place) bool { return !m.has(p) })
 	if len(s.Files) == 0 && m.trip.stage == landing { // the note tells that there are no changes
-		m.end()
+		m.cancel()
 	}
 	return tea.Batch(m.land(), m.follow())
 }

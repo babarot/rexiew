@@ -413,15 +413,18 @@ func (m *model) viewWords(v comment.View) text.Line {
 // goTo puts the cursor on a comment, in whichever file it is, and opens it to
 // be changed when edit is set. For one that is not in what is on the screen, the
 // view it was written in is read first.
-func (m *model) goTo(id string, edit bool) tea.Cmd {
-	i, ok := m.set.Get(id)
+func (m *model) goTo(id string, edit bool) tea.Cmd { return m.toComment(trip{id: id, edit: edit}) }
+
+// toComment is goTo for a trip that may be on its way already.
+func (m *model) toComment(t trip) tea.Cmd {
+	i, ok := m.set.Get(t.id)
 	if !ok {
 		return nil
 	}
-	if m.lost[id] && m.state != nil { // without any changes there is no place to wait for
+	if m.lost[t.id] && m.state != nil { // without any changes there is no place to wait for
 		return m.placing()
 	}
-	t := trip{stage: arriving, spot: spot{path: i.Place.Path}, id: id, edit: edit}
+	t.stage, t.spot = arriving, spot{path: i.Place.Path}
 	if m.elsewhere(i) != (text.Line{}) {
 		v, ok := m.homeOf(i)
 		if !ok {
@@ -445,26 +448,19 @@ func (m *model) goTo(id string, edit bool) tea.Cmd {
 
 // headFor goes to another tab or view for a comment. landed goes on from there.
 func (m *model) headFor(v comment.View, t trip) tea.Cmd {
-	held := m.held
 	m.leavePull()
 	m.closePopup()
 	m.inList = false
 	t.stage = reading
-	var cmd tea.Cmd
 	switch {
 	case v.Scope == comment.Files:
-		cmd = m.switchTab(filesTab, t)
+		return m.switchTab(filesTab, t)
 	case m.tab == filesTab:
-		cmd = m.switchTab(changesTab, t)
-		cmd = tea.Batch(cmd, m.lookFor(v))
-	default:
-		m.begin(t)
-		cmd = m.lookFor(v)
+		cmd := m.switchTab(changesTab, t)
+		return tea.Batch(cmd, m.lookFor(v))
 	}
-	if m.begins() { // another way to the same comment, which they are for
-		m.held = held
-	}
-	return cmd
+	m.begin(t)
+	return m.lookFor(v)
 }
 
 func (m *model) notHere(i comment.Item) tea.Cmd {
@@ -480,17 +476,26 @@ func (m *model) landed() tea.Cmd {
 		return nil
 	}
 	t := m.trip
-	m.end()
 	i, ok := m.set.Get(t.id)
 	switch {
 	case !ok || m.over != nil: // something else was opened meanwhile
+		m.cancel()
 		return nil
 	case m.elsewhere(i) != (text.Line{}):
 		// Its lines can be as they were before, and be no change any more.
 		if m.tab == changesTab && i.Code.Now() && !i.Place.Gone {
 			return m.headFor(comment.View{Scope: comment.Files}, t)
 		}
-		return m.notHere(i)
+		cmd := m.notHere(i)
+		m.cancel()
+		return cmd
 	}
-	return tea.Batch(m.goTo(t.id, t.edit), m.say(text.Concat(text.Const("went to "), m.viewWords(m.seen()))))
+	cmd := tea.Batch(m.toComment(t), m.say(text.Concat(text.Const("went to "), m.viewWords(m.seen()))))
+	if m.trip.n == t.n { // there is no way to it after all
+		m.cancel()
+	}
+	if t.typed && !m.trip.typed { // the message is another one by now
+		m.dropTyped()
+	}
+	return cmd
 }

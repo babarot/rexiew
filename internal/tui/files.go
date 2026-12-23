@@ -255,14 +255,14 @@ func (m *model) takeAll(u allMsg) tea.Cmd {
 	if u.Err != nil {
 		m.log.Debug("the files are not listed", logging.KeyError, u.Err)
 		m.showNote()
-		sought := m.trip.looksFor()
-		if sought {
-			m.end()
+		var cmd tea.Cmd
+		if m.all.known != nil && (was == nil || asked || m.trip.looksFor()) {
+			cmd = m.say(text.Concat(text.Const("refresh failed: "), text.Clean(u.Err.Error()).Line()))
 		}
-		if m.all.known != nil && (was == nil || asked || sought) {
-			return m.say(text.Concat(text.Const("refresh failed: "), text.Clean(u.Err.Error()).Line()))
+		if m.trip.looksFor() {
+			m.cancel()
 		}
-		return nil
+		return cmd
 	}
 	m.all.due, m.looking.due = true, true
 	if m.all.known == nil {
@@ -270,7 +270,7 @@ func (m *model) takeAll(u allMsg) tea.Cmd {
 			m.trip.stage = listing
 		}
 	} else if l, _ := m.list.Shown(); m.trip.looksFor() && l.Path != m.trip.from {
-		m.end()
+		m.cancel()
 	}
 	var cmds []tea.Cmd
 	if asked {
@@ -372,10 +372,11 @@ func (m *model) openTo(t trip) tea.Cmd {
 
 func (m *model) onOpenedTo(msg openedToMsg) tea.Cmd {
 	if msg.err != nil {
+		cmd := m.cannotOpen(msg.path, msg.err)
 		if m.trip.n == msg.trip { // else one is on the way to another by now
-			m.end()
+			m.cancel()
 		}
-		return m.cannotOpen(msg.path, msg.err)
+		return cmd
 	}
 	for path, in := range msg.in {
 		m.all.opened = m.all.opened.with(path, in)
@@ -422,7 +423,7 @@ func (m *model) takeRelisted() tea.Cmd {
 	case t.stage == opening:
 		t.stage = reading
 	case t.stage == relisting && t.from != "" && was.Path != t.from:
-		m.end()
+		m.cancel()
 	case t.stage == relisting:
 		return tea.Batch(m.landSought(), m.follow())
 	}
@@ -438,10 +439,10 @@ func (m *model) landSought() tea.Cmd {
 	case m.list.ShowFile(t.path):
 		t.stage = landing
 	case m.all.known.Left > 0:
-		return m.endWith(text.Concat(text.Name(t.path), text.Const(" is not among the "), draw.Grouped(len(m.all.known.Paths)),
+		return m.giveUp(text.Concat(text.Name(t.path), text.Const(" is not among the "), draw.Grouped(len(m.all.known.Paths)),
 			text.Const(" files listed: Files stays where it was")))
 	default:
-		return m.endWith(text.Concat(text.Name(t.path), text.Const(" is not there any more: Files stays where it was")))
+		return m.giveUp(text.Concat(text.Name(t.path), text.Const(" is not there any more: Files stays where it was")))
 	}
 	return nil
 }

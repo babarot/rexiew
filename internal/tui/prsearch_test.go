@@ -49,7 +49,7 @@ func TestPRLateRefusal(t *testing.T) {
 		w.keys("c", "enter")
 		w.clickOn("branch")
 		w.keys("3", "c")
-		if !w.m.begins() {
+		if !w.m.trip.typed {
 			t.Fatal("it is not waited for")
 		}
 		w.pass(visitLimit)

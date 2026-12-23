@@ -58,7 +58,7 @@ func (m *model) letGo() {
 
 func (m *model) onClick(e tea.Mouse) tea.Cmd {
 	m.letGo()
-	m.endVisit()
+	m.leaveThread()
 	if e.Button != tea.MouseLeft {
 		return nil
 	}

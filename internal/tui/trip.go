@@ -6,9 +6,10 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 )
 
-// trip is the way to a place that is not on the screen yet: a line of a file, or
-// a comment. There is one at a time. begin takes the place of the one before, and
-// end is the only other way in which one is over.
+// trip is the way to a place that is not on the screen yet: a line of a file, a
+// comment, or the lines of a thread of the pull request. There is one at a time.
+// begin takes the place of the one before, and end is the only other way in which
+// one is over.
 type trip struct {
 	// n tells it from the others, for an answer that comes later.
 	n     int
@@ -19,6 +20,12 @@ type trip struct {
 	// changed when edit is set.
 	id   string
 	edit bool
+
+	// visit is what is known of the lines of a thread, for the way to them.
+	visit *visit
+	// typed tells that a comment is to open for a thread, and is not open yet. All
+	// keys are for it.
+	typed bool
 
 	// from is the file that was on the screen when the files were asked for once
 	// more: who goes elsewhere meanwhile stays there. It is empty when there was
@@ -32,6 +39,8 @@ type stage int
 const (
 	// nowhere is the stage when there is no trip.
 	nowhere stage = iota
+	// tracing waits for where the lines of the thread are in the file now.
+	tracing
 	// reading waits for the scope or the tab that the comment is to be seen in.
 	reading
 	// opening waits for the ignored folders on the way to the file of the comment.
@@ -46,9 +55,12 @@ const (
 	arriving
 )
 
-// begin sets out for a place, and not for the one before any more.
+// begin sets out for a place, and not for the one before any more. A trip that
+// goes on in another way begins anew too, and the keys held for it stay.
 func (m *model) begin(t trip) {
-	m.end()
+	if !t.typed {
+		m.end()
+	}
 	if t.path == "" && t.id == "" {
 		return
 	}
@@ -57,21 +69,42 @@ func (m *model) begin(t trip) {
 	m.trip = t
 }
 
-// end is over with a trip, whether or not it came to its place.
-func (m *model) end() { m.trip = trip{} }
+// end is over with a trip that came to its place, or that the user left. The keys
+// that were held for a comment go to it when it is open, and nowhere when it is
+// not: they are text, and no commands.
+func (m *model) end() {
+	if m.trip.typed {
+		m.limit.stop()
+		if !m.writing() {
+			m.held = nil
+		}
+	}
+	m.trip = trip{}
+}
 
-// endWith is end for a trip that did not come to its place, and tells why.
-func (m *model) endWith(why text.Line) tea.Cmd {
+// cancel is end for a trip that cannot come to its place. When a comment was to
+// open, what is typed next is still meant for that.
+func (m *model) cancel() {
+	typed := m.trip.typed
 	m.end()
-	return m.say(why)
+	if typed {
+		m.dropTyped()
+	}
+}
+
+// giveUp is cancel, and tells why.
+func (m *model) giveUp(why text.Line) tea.Cmd {
+	cmd := m.say(why)
+	m.cancel()
+	return cmd
 }
 
 // looksFor reports whether the files are listed once more for the trip.
 func (t trip) looksFor() bool { return t.stage == listing || t.stage == relisting }
 
 // goNear sets out for a place in the tab that is on the screen.
-func (m *model) goNear(at spot) tea.Cmd {
-	m.begin(trip{stage: landing, spot: at})
+func (m *model) goNear(t trip) tea.Cmd {
+	m.begin(t)
 	if m.loading() {
 		return nil
 	}
@@ -96,7 +129,7 @@ func (m *model) land() tea.Cmd {
 		m.all.from.Refresh()
 		return nil
 	}
-	return m.endWith(text.Concat(text.Name(t.path), text.Const(" has no changes: Changes stays where it was")))
+	return m.giveUp(text.Concat(text.Name(t.path), text.Const(" has no changes: Changes stays where it was")))
 }
 
 // arrive goes to the line or the comment, now that a file is shown. When that is
@@ -105,6 +138,9 @@ func (m *model) arrive() tea.Cmd {
 	t, here := m.trip, m.trip.path == m.shown.Path
 	switch {
 	case t.stage != landing && t.stage != arriving:
+		return nil
+	case t.visit != nil: // arriveVisit goes on
+		m.trip.stage = arriving
 		return nil
 	case t.id == "":
 		m.end()
@@ -115,14 +151,14 @@ func (m *model) arrive() tea.Cmd {
 	case !m.current():
 		return nil
 	}
-	m.end()
+	var cmd tea.Cmd
 	switch {
 	case !here:
-		return nil
 	case !m.diff.ToComment(t.id):
-		return m.say(text.Const("the lines of this comment are not shown"))
+		cmd = m.say(text.Const("the lines of this comment are not shown"))
 	case t.edit:
-		return m.rewrite(t.id)
+		cmd = m.rewrite(t.id)
 	}
-	return nil
+	m.cancel() // which has nothing to drop when the comment is open
+	return cmd
 }

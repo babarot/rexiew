@@ -170,7 +170,7 @@ func (s *simulation) asksForField() {
 		if !m.message.shown() && time.Since(last) >= messageTime {
 			break // what was refused is long told
 		}
-		if m.typesInto() == nil && !m.writing() && !m.begins() && len(m.held) == 0 && !m.message.drops || s.quit || m.out.busy() || m.out.copying || m.opening || m.asking != noQuestion ||
+		if m.typesInto() == nil && !m.writing() && !m.trip.typed && len(m.held) == 0 && !m.message.drops || s.quit || m.out.busy() || m.out.copying || m.opening || m.asking != noQuestion ||
 			!leaves && (m.tab != tab || m.view.Scope != scope) || len(s.desk.files) != edited {
 			s.t.Fatalf("after %q nothing is there to write in, or a letter did something: held %v, quit %v, tab %v, scope %v",
 				did, m.held, s.quit, m.tab, m.view.Scope)

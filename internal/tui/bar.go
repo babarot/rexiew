@@ -287,7 +287,7 @@ func (m *model) goPlace(at spot) tea.Cmd {
 		}
 		said = m.say(why)
 	}
-	return tea.Batch(said, m.goNear(at))
+	return tea.Batch(said, m.goNear(trip{stage: landing, spot: at}))
 }
 
 // shows reports whether Changes has the lines that a file has now. Those of

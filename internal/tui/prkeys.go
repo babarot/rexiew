@@ -81,6 +81,7 @@ func (m *model) doInPull(a keymap.Action) (tea.Cmd, bool) {
 // fromPull goes from the PR tab to another. The tab below it tells the line to go
 // to in the other one.
 func (m *model) fromPull(t tab) tea.Cmd {
+	m.leaveThread()
 	m.leavePull()
 	return m.toTab(t)
 }

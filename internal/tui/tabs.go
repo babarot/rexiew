@@ -108,7 +108,9 @@ func (m *model) switchTab(t tab, to trip) tea.Cmd {
 	m.forget()
 	m.unrender()
 	m.begin(to)
-	m.held = nil
+	if to.visit == nil && !to.typed { // else they are for the place one goes to
+		m.held = nil
+	}
 	m.tab = t
 	m.desk, m.away = m.away, m.desk
 	m.spin.step = 0
@@ -139,7 +141,7 @@ func (m *model) backToChanges() tea.Cmd {
 	}
 	if _, blank := m.note(); blank {
 		if !m.loading() && m.trip.stage == landing {
-			m.end()
+			m.cancel()
 		}
 		m.showNote()
 		return nil
@@ -167,6 +169,9 @@ func (m *model) follow() tea.Cmd {
 	l, ok := m.list.Shown()
 	switch {
 	case !ok:
+		if m.trip.stage == arriving { // its file is gone
+			m.cancel()
+		}
 		m.forget()
 		m.unrender()
 		m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
