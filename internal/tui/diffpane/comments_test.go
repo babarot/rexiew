@@ -12,6 +12,7 @@ import (
 	"github.com/babarot/rexiew/internal/diff"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 )
 
 // row is the last row of the diff with s in it: the new one of two.
@@ -121,7 +122,7 @@ func TestCommentScreens(t *testing.T) {
 					p = show(t, reviewed(t), s, w, 44)
 				}
 				tt.do(p)
-				golden(t, framed(t, p))
+				panetest.Golden(t, framed(t, p))
 			})
 		}
 	}

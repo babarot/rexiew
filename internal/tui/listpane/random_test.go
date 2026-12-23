@@ -2,7 +2,6 @@ package listpane
 
 import (
 	"fmt"
-	"math/rand"
 	"strings"
 	"testing"
 
@@ -10,16 +9,13 @@ import (
 
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 )
-
-// source is where the made-up input comes from: the numbers of a seed, or the
-// bytes of the fuzzer.
-type source func(n int) int
 
 var pieces = []string{"a", "b", "B", "cart", " ", ".go", "日本", "e\u0301", "\u0301", "\u200d", "\ufe0f", "👩\u200d💻", "🇯", "\u202e",
 	"\x1b[31m", "\r", "\n", "\t", "\xff", "\xe3\x81", "\u0e33", "\u200b", "\""}
 
-func madeUpPath(pick source) string {
+func madeUpPath(pick panetest.Pick) string {
 	var b strings.Builder
 	for i := range 1 + pick(3) {
 		if i > 0 {
@@ -37,7 +33,7 @@ func madeUpPath(pick source) string {
 }
 
 // madeUp is a list, mostly of the files of the one before.
-func madeUp(pick source, before []File) []File {
+func madeUp(pick panetest.Pick, before []File) []File {
 	var out []File
 	has := map[string]bool{}
 	add := func(f File) {
@@ -68,7 +64,7 @@ func madeUp(pick source, before []File) []File {
 }
 
 // ignored makes some ignored folders up, some of which have files.
-func ignored(pick source, fs []File) []Folder {
+func ignored(pick panetest.Pick, fs []File) []Folder {
 	var out []Folder
 	has := map[string]bool{}
 	for range pick(5) {
@@ -88,8 +84,8 @@ func ignored(pick source, fs []File) []Folder {
 
 // exercise does things at random to a list, and checks after each that what it
 // draws is whole, and that its places agree with it.
-func exercise(t *testing.T, pick source, steps int) {
-	p := New(mocha(t))
+func exercise(t *testing.T, pick panetest.Pick, steps int) {
+	p := New(panetest.Mocha(t))
 	var fs []File
 	for range steps {
 		moved := false
@@ -203,7 +199,7 @@ func check(t *testing.T, p *Pane, n int, moved bool) {
 
 func TestRandom(t *testing.T) {
 	for seed := range int64(100) {
-		exercise(t, rand.New(rand.NewSource(seed)).Intn, 60)
+		exercise(t, panetest.Seeded(seed), 60)
 	}
 }
 
@@ -211,16 +207,7 @@ func FuzzList(f *testing.F) {
 	f.Add([]byte("a seed of no meaning"))
 	f.Add([]byte{3, 1, 2, 3, 250, 17, 99, 4, 4, 4, 31, 200, 7, 8, 9, 5, 0, 0, 1})
 	f.Fuzz(func(t *testing.T, b []byte) {
-		n := 0
-		pick := func(max int) int {
-			if len(b) == 0 {
-				return 0
-			}
-			v := int(b[n%len(b)])<<8 | int(b[(n*7+3)%len(b)])
-			n++
-			return (v + n/len(b)) % max
-		}
-		exercise(t, pick, min(len(b), 60))
+		exercise(t, panetest.Fuzzed(b), min(len(b), 60))
 	})
 }
 

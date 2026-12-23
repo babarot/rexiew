@@ -8,6 +8,7 @@ import (
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/diff"
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 )
 
 // long is a file of 100 lines with a change at 40 and at 80.
@@ -396,7 +397,7 @@ func TestKeepsPlace(t *testing.T) {
 
 // TestShownBeforeSized has the file come before the size.
 func TestShownBeforeSized(t *testing.T) {
-	p := New(mocha(t), settings())
+	p := New(panetest.Mocha(t), settings())
 	p.Show(file(t, "a", numbered(99, nil)+"x\n", numbered(99, nil)+"y\n"), Place{})
 	p.Start()
 	p.OpenFold()

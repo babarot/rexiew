@@ -1,10 +1,6 @@
 package keyhelp
 
 import (
-	"flag"
-	"math/rand"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,19 +10,9 @@ import (
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
-
-var update = flag.Bool("update", false, "rewrite the screens in testdata")
-
-func mocha(t testing.TB) *theme.Theme {
-	t.Helper()
-	th, err := theme.Choose(theme.Dark, "latte", "mocha", theme.Terminal{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &th
-}
 
 func every(keymap.Action) bool { return true }
 
@@ -56,7 +42,7 @@ func unfold(p *Popup) *Popup {
 // whole is a popup high enough for everything in it.
 func whole(t testing.TB, k Keys, w int) *Popup {
 	t.Helper()
-	p := unfold(New(mocha(t), k))
+	p := unfold(New(panetest.Mocha(t), k))
 	p.SetSize(w, 0)
 	p.SetSize(w, len(p.lines))
 	return p
@@ -65,18 +51,7 @@ func whole(t testing.TB, k Keys, w int) *Popup {
 // screen is what the popup shows, and checks that it is all there.
 func screen(t testing.TB, p *Popup) []string {
 	t.Helper()
-	v := p.View()
-	if len(v.Lines) != p.height {
-		t.Fatalf("%d lines in a popup %d high", len(v.Lines), p.height)
-	}
-	out := make([]string, len(v.Lines))
-	for i, l := range v.Lines {
-		if got := p.pen.Widths.StringWidth(l.String()); got != p.width || l.Width() != p.width {
-			t.Fatalf("line %d is %d wide and says %d, in a popup %d wide: %q", i, got, l.Width(), p.width, l.Plain())
-		}
-		out[i] = l.Plain()
-	}
-	return out
+	return panetest.Screen(t, p.View().Lines, p.pen, p.width, p.height)
 }
 
 func joined(t testing.TB, p *Popup) string {
@@ -94,24 +69,6 @@ func rowOf(t testing.TB, p *Popup, s string) int {
 	}
 	t.Fatalf("%q is not in sight:\n%s", s, joined(t, p))
 	return 0
-}
-
-func golden(t *testing.T, got string) {
-	t.Helper()
-	path := filepath.Join("testdata", filepath.Base(t.Name())+".txt")
-	if *update {
-		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != string(want) {
-		t.Errorf("the screen is not that of %s; look at it, and run go test -update to take it.\ngot:\n%swant:\n%s", path, got, want)
-	}
 }
 
 const changed = `
@@ -152,7 +109,7 @@ func TestScreens(t *testing.T) {
 		{"changed-list", from(keysOf(changed), keymap.InList), 50, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			p := New(mocha(t), tt.keys)
+			p := New(panetest.Mocha(t), tt.keys)
 			p.SetSize(tt.width-2, 28)
 			if tt.whole {
 				p = whole(t, tt.keys, tt.width-2)
@@ -163,7 +120,7 @@ func TestScreens(t *testing.T) {
 			for _, l := range lines {
 				b.WriteString(l.Plain() + "\n")
 			}
-			golden(t, b.String())
+			panetest.Golden(t, b.String())
 		})
 	}
 }
@@ -265,7 +222,7 @@ func TestNotes(t *testing.T) {
 }
 
 func TestFold(t *testing.T) {
-	p := New(mocha(t), keysOf(""))
+	p := New(panetest.Mocha(t), keysOf(""))
 	p.SetSize(74, 60)
 	rowOf(t, p, "▾ the diff pane ─")
 	rowOf(t, p, "▸ anywhere (")
@@ -302,7 +259,7 @@ func TestFold(t *testing.T) {
 
 // TestSetKeys keeps what is folded and scrolled when the config file changes.
 func TestSetKeys(t *testing.T) {
-	p := New(mocha(t), keysOf(""))
+	p := New(panetest.Mocha(t), keysOf(""))
 	p.SetSize(74, 10)
 	p.Scroll(4)
 	p.SetKeys(keysOf("[keys.diff]\nfind=['x']"))
@@ -318,7 +275,7 @@ func TestSetKeys(t *testing.T) {
 }
 
 func TestScroll(t *testing.T) {
-	p := New(mocha(t), keysOf(""))
+	p := New(panetest.Mocha(t), keysOf(""))
 	p.SetSize(74, 10)
 	for _, tt := range []struct {
 		what string
@@ -390,8 +347,8 @@ func TestColors(t *testing.T) {
 func TestRandom(t *testing.T) {
 	srcs := []string{"", changed, "[keys]\nup='👩\u200d💻'\ndown='日'\nsend=['\\u001b[31m\\u202e']", "[keys]\ncopy='" + strings.Repeat("x日", 90) + "'"}
 	for seed := range int64(25) {
-		pick := rand.New(rand.NewSource(seed)).Intn
-		p := New(mocha(t), keysOf(""))
+		pick := panetest.Seeded(seed)
+		p := New(panetest.Mocha(t), keysOf(""))
 		for range 40 {
 			switch pick(9) {
 			case 0:
@@ -437,7 +394,7 @@ func TestRandom(t *testing.T) {
 }
 
 func BenchmarkFoldAndView(b *testing.B) {
-	p := New(mocha(b), keysOf(changed))
+	p := New(panetest.Mocha(b), keysOf(changed))
 	p.SetSize(74, 40)
 	for b.Loop() {
 		p.Fold()

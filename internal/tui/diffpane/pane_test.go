@@ -2,11 +2,8 @@ package diffpane
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,19 +14,8 @@ import (
 	"github.com/babarot/rexiew/internal/highlight"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
-	"github.com/babarot/rexiew/internal/tui/theme"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 )
-
-var update = flag.Bool("update", false, "rewrite the screens in testdata")
-
-func mocha(t testing.TB) *theme.Theme {
-	t.Helper()
-	th, err := theme.Choose(theme.Dark, "latte", "mocha", theme.Terminal{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &th
-}
 
 func settings() config.Diff { return config.Default().Diff }
 
@@ -68,7 +54,7 @@ func colored(t testing.TB, name, old, now string) Content {
 // show is a pane of a size with a file in it.
 func show(t testing.TB, c Content, s config.Diff, w, h int) *Pane {
 	t.Helper()
-	p := New(mocha(t), s)
+	p := New(panetest.Mocha(t), s)
 	p.SetSize(w, h, w < 80)
 	p.Show(c, Place{})
 	return p
@@ -90,18 +76,7 @@ func numbered(n int, with map[int]string) string {
 // screen is what the pane shows, and checks that it is all there.
 func screen(t testing.TB, p *Pane) []string {
 	t.Helper()
-	v := p.View()
-	if len(v.Lines) != p.height {
-		t.Fatalf("%d lines in a pane %d high", len(v.Lines), p.height)
-	}
-	out := make([]string, len(v.Lines))
-	for i, l := range v.Lines {
-		if got := p.pen.Widths.StringWidth(l.String()); got != p.width || l.Width() != p.width {
-			t.Fatalf("line %d is %d wide and says %d, in a pane %d wide: %q", i, got, l.Width(), p.width, l.Plain())
-		}
-		out[i] = l.Plain()
-	}
-	return out
+	return panetest.Screen(t, p.View().Lines, p.pen, p.width, p.height)
 }
 
 // marked is the line the mark of the cursor is on, or "" when it is not in
@@ -250,7 +225,7 @@ func TestScreens(t *testing.T) {
 				if tt.do != nil {
 					tt.do(p)
 				}
-				golden(t, framed(t, p))
+				panetest.Golden(t, framed(t, p))
 			})
 		}
 	}
@@ -293,24 +268,6 @@ func framed(t *testing.T, p *Pane) string {
 	return b.String()
 }
 
-func golden(t *testing.T, got string) {
-	t.Helper()
-	path := filepath.Join("testdata", filepath.Base(t.Name())+".txt")
-	if *update {
-		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != string(want) {
-		t.Errorf("the screen is not that of %s; look at it, and run go test -update to take it.\ngot:\n%swant:\n%s", path, got, want)
-	}
-}
-
 // TestNotes shows what stands in place of the lines.
 func TestNotes(t *testing.T) {
 	long := text.Code("fatal: unable to read tree 5c1a9e2f0b8d7c6a5e4f3a2b1c0d9e8f7a6b5c4d")
@@ -340,7 +297,7 @@ func TestNotes(t *testing.T) {
 					t.Errorf("%s: there is something to press", n.name)
 				}
 			}
-			golden(t, b.String())
+			panetest.Golden(t, b.String())
 		})
 	}
 }

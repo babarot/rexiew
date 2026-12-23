@@ -2,7 +2,6 @@ package field
 
 import (
 	"fmt"
-	"math/rand"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 )
 
 const (
@@ -339,7 +339,7 @@ var pieces = []string{"a", "foo ", " ", "    ", "\n", "\t", "\r\n", "日本", "�
 
 // exercise does things at random to a field, and checks after each that it is
 // whole.
-func exercise(t *testing.T, pick func(int) int, steps int) {
+func exercise(t *testing.T, pick panetest.Pick, steps int) {
 	limit := 1 + pick(400)
 	f := New(limit)
 	if pick(3) == 0 {
@@ -439,7 +439,7 @@ func check(t *testing.T, f *Field, did string) {
 
 func TestRandom(t *testing.T) {
 	for seed := range int64(300) {
-		exercise(t, rand.New(rand.NewSource(seed)).Intn, 100)
+		exercise(t, panetest.Seeded(seed), 100)
 	}
 }
 
@@ -447,16 +447,7 @@ func FuzzField(f *testing.F) {
 	f.Add([]byte("a seed of no meaning"))
 	f.Add([]byte{0, 1, 2, 3, 250, 17, 99, 4, 4, 4, 31, 200, 7, 8, 9, 5, 0, 0, 1})
 	f.Fuzz(func(t *testing.T, b []byte) {
-		n := 0
-		pick := func(most int) int {
-			if len(b) == 0 {
-				return 0
-			}
-			v := int(b[n%len(b)])<<8 | int(b[(n*7+3)%len(b)])
-			n++
-			return (v + n/len(b)) % most
-		}
-		exercise(t, pick, min(len(b), 100))
+		exercise(t, panetest.Fuzzed(b), min(len(b), 100))
 	})
 }
 

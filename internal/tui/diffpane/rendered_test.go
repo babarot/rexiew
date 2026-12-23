@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"math/rand"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +14,7 @@ import (
 	"github.com/babarot/rexiew/internal/highlight"
 	"github.com/babarot/rexiew/internal/markdown"
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
@@ -129,7 +129,7 @@ func TestRenderedScreens(t *testing.T) {
 			t.Run(fmt.Sprintf("%s-%d", tt.name, w), func(t *testing.T) {
 				p := showBlocks(t, w-2, 48)
 				tt.do(p)
-				golden(t, framed(t, p))
+				panetest.Golden(t, framed(t, p))
 			})
 		}
 	}
@@ -475,7 +475,7 @@ func TestRenderedSplit(t *testing.T) {
 }
 
 // madeUpMarkdown is text with all kinds of blocks in it.
-func madeUpMarkdown(pick source) string {
+func madeUpMarkdown(pick panetest.Pick) string {
 	of := []string{"# Title\n\n", "## More\n", "Some words, and `code`.\nOn two lines.\n\n", "- a\n- b\n  - c\n\n", "```go\nfunc a() {}\n\n\tb()\n```\n", "```\n" + strings.Repeat("long ", 80) + "\n```\n\n",
 		"<!-- unseen -->\n", "\n\n", "| a | b |\n|---|---|\n| 1 | 日本 |\n\n", "> said\n\n", "[x]: http://example.com\n", "1. one\n2. two\n\n", strings.Repeat("word ", 90) + "\n\n", "<details><summary>S</summary>\n\nin\n\n</details>\n\n", "---\n"}
 	var b strings.Builder
@@ -489,7 +489,7 @@ func madeUpMarkdown(pick source) string {
 }
 
 // exerciseBlocks is exercise for a Markdown file, in both views.
-func exerciseBlocks(t *testing.T, pick source, steps int) {
+func exerciseBlocks(t *testing.T, pick panetest.Pick, steps int) {
 	old := madeUpMarkdown(pick)
 	ready := changes.NewPreparer(nil, slog.New(slog.DiscardHandler))
 	content := func() Content {
@@ -520,7 +520,7 @@ func exerciseBlocks(t *testing.T, pick source, steps int) {
 		r.Code = func(markdown.Code) highlight.Lines { return syntax }
 		return r
 	}
-	p := New(mocha(t), settings())
+	p := New(panetest.Mocha(t), settings())
 	p.SetSize(90, 20, false)
 	c := content()
 	c.Rendered = made(c)
@@ -614,7 +614,7 @@ func checkBlocks(t *testing.T, p *Pane) {
 
 func TestRandomBlocks(t *testing.T) {
 	for seed := range int64(40) {
-		exerciseBlocks(t, rand.New(rand.NewSource(seed)).Intn, 40)
+		exerciseBlocks(t, panetest.Seeded(seed), 40)
 	}
 }
 

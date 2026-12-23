@@ -2,7 +2,6 @@ package diffpane
 
 import (
 	"fmt"
-	"math/rand"
 	"slices"
 	"strings"
 	"testing"
@@ -15,16 +14,13 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/field"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 )
-
-// source is where the made-up input comes from: the numbers of a seed, or the
-// bytes of the fuzzer.
-type source func(n int) int
 
 var pieces = []string{"a", "foo", " ", "  ", "(", ", ", "\t", "日本", "e\u0301", "\u0301", "\u200d", "\ufe0f", "👩\u200d💻", "👨\u200d👩\u200d👧\u200d👦",
 	"🇯🇵", "🇯", "\u202e", "\x1b[31m", "\r", "\x00", "\xff", "\xe3\x81", "\u0e33", "स्ते", "\u0d4e", "#\ufe0f\u20e3", "\u00ad", "\u200b", "}", "return x"}
 
-func madeUpText(pick source, lines int) string {
+func madeUpText(pick panetest.Pick, lines int) string {
 	var b strings.Builder
 	for range pick(lines) {
 		// Many lines alike, so that some are in both versions.
@@ -43,7 +39,7 @@ func madeUpText(pick source, lines int) string {
 	return s
 }
 
-func madeUpSyntax(pick source, lines int) highlight.Lines {
+func madeUpSyntax(pick panetest.Pick, lines int) highlight.Lines {
 	out := make(highlight.Lines, pick(lines+1))
 	for i := range out {
 		at := 0
@@ -58,7 +54,7 @@ func madeUpSyntax(pick source, lines int) highlight.Lines {
 
 // madeUpComments are comments on lines anywhere, with some of a few names, so
 // that some are there again in the next content.
-func madeUpComments(pick source, c Content) []Comment {
+func madeUpComments(pick panetest.Pick, c Content) []Comment {
 	n := len(c.Diff.Rows)
 	if n == 0 {
 		return nil
@@ -83,7 +79,7 @@ func madeUpComments(pick source, c Content) []Comment {
 }
 
 // answer does what the program does for a press.
-func answer(t *testing.T, p *Pane, h draw.Hit, soon bool, pick source) {
+func answer(t *testing.T, p *Pane, h draw.Hit, soon bool, pick panetest.Pick) {
 	t.Helper()
 	cs := p.content.Comments
 	got := p.Press(h, soon)
@@ -136,7 +132,7 @@ func finish(p *Pane, keep bool) {
 }
 
 // comments does something that has to do with comments.
-func comments(t *testing.T, p *Pane, pick source) (moved bool) {
+func comments(t *testing.T, p *Pane, pick panetest.Pick) (moved bool) {
 	switch pick(16) {
 	case 0:
 		p.Stretch()
@@ -186,7 +182,7 @@ func comments(t *testing.T, p *Pane, pick source) (moved bool) {
 }
 
 // found does something that has to do with searching.
-func found(p *Pane, pick source) (moved bool) {
+func found(p *Pane, pick panetest.Pick) (moved bool) {
 	switch pick(8) {
 	case 0:
 		p.EndFind()
@@ -209,7 +205,7 @@ func found(p *Pane, pick source) (moved bool) {
 
 // exercise does things at random to a pane with random text, and checks after
 // each that what it draws is whole, and that its places agree with it.
-func exercise(t *testing.T, pick source, steps int) {
+func exercise(t *testing.T, pick panetest.Pick, steps int) {
 	content := func(old string) (Content, string) {
 		now := madeUpText(pick, 60)
 		if pick(3) > 0 && old != "" { // mostly the old one with something in it
@@ -228,7 +224,7 @@ func exercise(t *testing.T, pick source, steps int) {
 		c.Comments = madeUpComments(pick, c)
 		return c, old
 	}
-	p := New(mocha(t), settings())
+	p := New(panetest.Mocha(t), settings())
 	c, old := content(madeUpText(pick, 60))
 	p.Show(c, Place{})
 	var places []Place
@@ -397,7 +393,7 @@ func check(t *testing.T, p *Pane, moved bool) {
 
 func TestRandom(t *testing.T) {
 	for seed := range int64(60) {
-		exercise(t, rand.New(rand.NewSource(seed)).Intn, 60)
+		exercise(t, panetest.Seeded(seed), 60)
 	}
 }
 
@@ -405,16 +401,7 @@ func FuzzPane(f *testing.F) {
 	f.Add([]byte("a seed of no meaning"))
 	f.Add([]byte{0, 1, 2, 3, 250, 17, 99, 4, 4, 4, 31, 200, 7, 8, 9, 5, 0, 0, 1})
 	f.Fuzz(func(t *testing.T, b []byte) {
-		n := 0
-		pick := func(max int) int {
-			if len(b) == 0 {
-				return 0
-			}
-			v := int(b[n%len(b)])<<8 | int(b[(n*7+3)%len(b)])
-			n++
-			return (v + n/len(b)) % max
-		}
-		exercise(t, pick, min(len(b), 60))
+		exercise(t, panetest.Fuzzed(b), min(len(b), 60))
 	})
 }
 

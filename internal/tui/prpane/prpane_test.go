@@ -15,7 +15,7 @@ import (
 	"github.com/babarot/rexiew/internal/highlight"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
-	"github.com/babarot/rexiew/internal/tui/theme"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 )
 
 var noon = time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC)
@@ -45,11 +45,7 @@ func ready(t *testing.T, pr *forge.PR, before *Ready) *Ready {
 
 func pane(t *testing.T, pr *forge.PR, w, h int) *Pane {
 	t.Helper()
-	th, err := theme.Choose(theme.Dark, "latte", "mocha", theme.Terminal{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := New(&th)
+	p := New(panetest.Mocha(t))
 	p.SetPen(draw.Pen{Widths: ansi.GraphemeWidth})
 	p.SetNow(noon)
 	p.SetBodySize(w, h, false)

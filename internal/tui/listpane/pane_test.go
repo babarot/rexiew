@@ -1,10 +1,7 @@
 package listpane
 
 import (
-	"flag"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,19 +10,9 @@ import (
 
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/panetest"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
-
-var update = flag.Bool("update", false, "rewrite the screens in testdata")
-
-func mocha(t testing.TB) *theme.Theme {
-	t.Helper()
-	th, err := theme.Choose(theme.Dark, "latte", "mocha", theme.Terminal{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &th
-}
 
 // shop is a list with every kind of row, not in the order it is shown in.
 func shop() []File {
@@ -55,7 +42,7 @@ func files(paths ...string) []File {
 // tree is a list beside the diff that has the focus.
 func tree(t testing.TB, fs []File, w, h int) *Pane {
 	t.Helper()
-	p := New(mocha(t))
+	p := New(panetest.Mocha(t))
 	p.SetSize(w, h, false)
 	p.SetFocused(true)
 	p.SetFiles(fs)
@@ -64,7 +51,7 @@ func tree(t testing.TB, fs []File, w, h int) *Pane {
 
 func flat(t testing.TB, fs []File, w, h int) *Pane {
 	t.Helper()
-	p := New(mocha(t))
+	p := New(panetest.Mocha(t))
 	p.SetSize(w, h, true)
 	p.SetFiles(fs)
 	return p
@@ -73,18 +60,7 @@ func flat(t testing.TB, fs []File, w, h int) *Pane {
 // screen is what the list shows, and checks that it is all there.
 func screen(t testing.TB, p *Pane) []string {
 	t.Helper()
-	v := p.View()
-	if len(v.Lines) != p.height {
-		t.Fatalf("%d lines in a list %d high", len(v.Lines), p.height)
-	}
-	out := make([]string, len(v.Lines))
-	for i, l := range v.Lines {
-		if got := p.pen.Widths.StringWidth(l.String()); got != p.width || l.Width() != p.width {
-			t.Fatalf("line %d is %d wide and says %d, in a list %d wide: %q", i, got, l.Width(), p.width, l.Plain())
-		}
-		out[i] = l.Plain()
-	}
-	return out
+	return panetest.Screen(t, p.View().Lines, p.pen, p.width, p.height)
 }
 
 // place is where s is on the screen.
@@ -128,24 +104,6 @@ func inSight(t testing.TB, p *Pane, after, s string) {
 	t.Helper()
 	if !slices.ContainsFunc(screen(t, p), func(l string) bool { return strings.Contains(l, s) }) {
 		t.Errorf("after %s %q is not in sight:\n%s", after, s, strings.Join(screen(t, p), "\n"))
-	}
-}
-
-func golden(t *testing.T, got string) {
-	t.Helper()
-	path := filepath.Join("testdata", filepath.Base(t.Name())+".txt")
-	if *update {
-		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != string(want) {
-		t.Errorf("the screen is not that of %s; look at it, and run go test -update to take it.\ngot:\n%swant:\n%s", path, got, want)
 	}
 }
 
@@ -205,14 +163,14 @@ func TestScreens(t *testing.T) {
 				if tt.change != nil {
 					tt.change(p)
 				}
-				golden(t, framed(t, p))
+				panetest.Golden(t, framed(t, p))
 			})
 		}
 	}
 }
 
 func TestTitle(t *testing.T) {
-	p := New(mocha(t))
+	p := New(panetest.Mocha(t))
 	title := func() string { return (draw.Pen{}).Line(p.Title()...).Plain() }
 	for _, tt := range []struct {
 		do   func()
@@ -233,7 +191,7 @@ func TestTitle(t *testing.T) {
 
 // TestPlain lists files that nobody told to have changed.
 func TestPlain(t *testing.T) {
-	p := NewPlain(mocha(t))
+	p := NewPlain(panetest.Mocha(t))
 	p.SetSize(40, 10, false)
 	title := func() string { return (draw.Pen{}).Line(p.Title()...).Plain() }
 	if got := title(); got != "Files" {
@@ -397,7 +355,7 @@ func withIgnored() *Prepared {
 
 func TestIgnored(t *testing.T) {
 	t.Parallel()
-	p := NewPlain(mocha(t))
+	p := NewPlain(panetest.Mocha(t))
 	p.SetSize(40, 14, false)
 	p.SetFocused(true)
 	p.Set(withIgnored(), 0)
@@ -467,7 +425,7 @@ func TestIgnored(t *testing.T) {
 	asks("two presses", Folder{"build/", true})
 
 	// There can be nothing else.
-	p = NewPlain(mocha(t))
+	p = NewPlain(panetest.Mocha(t))
 	p.SetSize(40, 14, false)
 	p.Set(Prepare(nil, Folder{Path: "build/"}), 0)
 	p.Down(1)
