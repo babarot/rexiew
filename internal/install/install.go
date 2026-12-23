@@ -127,7 +127,7 @@ func Install(p Paths, program, config string) []Step {
 }
 
 func (s *installer) install(p Paths, program, config string) {
-	if s.writeModule(p.Module, moduleFor(program)) {
+	if s.writeModule(p.Module, program) {
 		s.addLoad(p)
 	} else {
 		s.fail("%s is not changed: with no module to load, Rex would take none of its settings", p.Init)
@@ -140,22 +140,24 @@ func moduleFor(program string) string {
 	return strings.Replace(moduleText, programMark, quote(program), 1)
 }
 
-// writeModule reports whether there is a module to load afterwards.
-func (s *installer) writeModule(path, want string) bool {
+// writeModule writes the module that starts program, and reports whether there
+// is a module to load afterwards.
+func (s *installer) writeModule(path, program string) bool {
+	want := moduleFor(program)
 	f, err := open(path)
 	switch {
 	case err != nil:
 		s.fail("%s is not written: %v", path, err)
 		return false
 	case f.text == want:
-		s.done("%s is up to date", path)
+		s.done("%s is up to date, and starts %s", path, program)
 		return true
 	case f.exists && !strings.HasPrefix(f.text, moduleHead):
 		s.fail("%s is not a file of rexiew, so it is not replaced; move it away and run this again", path)
 		return false
 	case f.exists && s.managed(f):
 		// The package that made it wrote its own path of rexiew into it.
-		s.done("%s is managed by Nix, so it stays as it is", path)
+		s.done("%s is managed by Nix, so it stays as it is, and starts the rexiew that your Nix configuration put in it", path)
 		return true
 	}
 	if err := f.write(want); err != nil {
@@ -166,7 +168,7 @@ func (s *installer) writeModule(path, want string) bool {
 		}
 		return f.exists
 	}
-	s.done("wrote %s", path)
+	s.done("wrote %s, which starts %s", path, program)
 	return true
 }
 

@@ -144,7 +144,7 @@ func TestInstallAndUninstall(t *testing.T) {
 				h.write(h.Init, tt.init)
 			}
 			said := h.install()
-			want(t, said, "wrote ~/.config/rex/rexiew.lua\n", "~/.config/rex/init.lua", added, "wrote ~/.config/rexiew/config.toml")
+			want(t, said, "wrote ~/.config/rex/rexiew.lua, which starts "+testProgram+"\n", "~/.config/rex/init.lua", added, "wrote ~/.config/rexiew/config.toml")
 			h.is(h.Init, tt.after+added)
 			h.is(h.Module, moduleFor(testProgram))
 			h.is(h.Config, testConfig)
@@ -176,7 +176,7 @@ func TestSettingsInInitLua(t *testing.T) {
 	h.write(h.Init, init)
 	h.write(h.Config, "[diff]\nwrap = false\n")
 	h.write(h.Module, moduleFor("/old/rexiew"))
-	want(t, h.install(), "wrote ~/.config/rex/rexiew.lua", "on line 3")
+	want(t, h.install(), "wrote ~/.config/rex/rexiew.lua, which starts ", "on line 3")
 	h.is(h.Init, init)
 	h.is(h.Module, moduleFor(testProgram))
 
@@ -375,7 +375,7 @@ func TestNix(t *testing.T) {
 		init := h.link(h.Init, "store/init.lua")
 		h.write(init, "x = 1\n")
 		h.seal(init)
-		want(t, h.install(), "wrote ~/.config/rex/rexiew.lua", "! ~/.config/rex/init.lua is managed by Nix, so it is not changed. To the file your Nix configuration makes it from, add:\n"+added)
+		want(t, h.install(), "wrote ~/.config/rex/rexiew.lua, which starts ", "! ~/.config/rex/init.lua is managed by Nix, so it is not changed. To the file your Nix configuration makes it from, add:\n"+added)
 	})
 	t.Run("all of it", func(t *testing.T) {
 		h := newHome(t)
@@ -385,7 +385,7 @@ func TestNix(t *testing.T) {
 		h.seal(init)
 		h.seal(module)
 		said := h.install()
-		want(t, said, "rexiew.lua is managed by Nix, so it stays as it is", "loads rexiew already")
+		want(t, said, "rexiew.lua is managed by Nix, so it stays as it is, and starts the rexiew that your Nix configuration put in it", "loads rexiew already")
 		if strings.Contains(said, "!") {
 			t.Errorf("it said %s", said)
 		}

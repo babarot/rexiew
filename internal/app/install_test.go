@@ -21,7 +21,7 @@ func TestInstall(t *testing.T) {
 		t.Errorf("install exits with %d", code)
 	}
 	check(t, "stdout", stdout.String(), "    require(\"rexiew\").setup{}\n")
-	check(t, "stdout", stdout.String(), "Rex starts /opt/bin/rexiew\n\nNow run rex config reload.")
+	check(t, "stdout", stdout.String(), "rexiew.lua, which starts /opt/bin/rexiew\n")
 	check(t, "stderr", stderr.String(), "")
 
 	// The config file it wrote has no mistakes.

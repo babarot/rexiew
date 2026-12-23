@@ -11,7 +11,6 @@ import (
 
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/install"
-	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/xdg"
 )
 
@@ -57,7 +56,6 @@ func runInstall(args []string, env xdg.Env, program func(xdg.Env) (string, error
 	if !printSteps(install.Install(paths, bin, config.NewFile), stdout, stderr) {
 		return exitError
 	}
-	fmt.Fprintf(stdout, "Rex starts %s\n", text.Name(bin))
 	fmt.Fprintln(stdout, "\nNow run rex config reload. The key is shift+cmd+r, unless init.lua sets another.")
 	return exitOK
 }
