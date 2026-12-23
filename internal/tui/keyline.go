@@ -141,7 +141,7 @@ func (m *model) hints() []hint {
 // tapWords is what a press on a hint that sends does. The first one asks for
 // another, as a finger can land there by mistake.
 func (m *model) tapWords(does, again text.Line) text.Line {
-	if m.asking == askSend {
+	if m.asking.what == askSend {
 		return again
 	}
 	return does
@@ -197,7 +197,7 @@ func (m *model) linesHints() []hint {
 		moves = hint{}
 	}
 	switch {
-	case m.asking == askDelete:
+	case m.diff.AsksDelete():
 		return []hint{m.hint(keymap.Delete, in, text.Const("delete")), escape(text.Const("keep"))}
 	case c.Comment != "" && m.narrow(): // the buttons of the box do the rest
 		return []hint{moves}
@@ -249,7 +249,7 @@ func (m *model) row() []hint {
 		hs = m.writingHints()
 	case m.bar != nil:
 		hs = m.bar.hints()
-	case m.asking == askQuit:
+	case m.asking.what == askQuit:
 		drop := text.Concat(text.Const("drop "), plural(m.set.Len(), text.Const(" comment"), text.Const(" comments")), text.Const(" and quit"))
 		hs = []hint{m.hint(keymap.QuitDiscard, keymap.InDiff, drop), m.hint(keymap.Escape, keymap.InDiff, text.Const("keep"))}
 	default:

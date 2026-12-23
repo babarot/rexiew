@@ -417,6 +417,10 @@ func (p *Pane) AskDelete(key text.Line) (id string, sure bool) {
 	return id, false
 }
 
+// AsksDelete reports whether the button that deletes waits for a second press or
+// key.
+func (p *Pane) AsksDelete() bool { return p.asking.what == deleteButton }
+
 // ask changes what a button waits for. Its words can take another row of the
 // box.
 func (p *Pane) ask(q question) {

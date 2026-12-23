@@ -83,15 +83,15 @@ func (m *model) onClick(e tea.Mouse) tea.Cmd {
 
 // press does what is for a place of the screen.
 func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
-	again := m.asking == askSend
+	again := m.asking.what == askSend
 	if again {
-		m.asking = noQuestion
+		m.asking = question{}
 	}
 	switch t := hit.Target.(type) {
 	case keymap.Action:
 		if t == keymap.Send && !again && m.set.Len() > 0 {
 			m.unask()
-			return m.ask(askSend)
+			return m.ask(question{what: askSend})
 		}
 		return m.do(t)
 	case scopePlace:
@@ -111,7 +111,7 @@ func (m *model) press(e tea.Mouse, hit draw.Hit, l layout) tea.Cmd {
 		if again {
 			return p.pick(p.at)
 		}
-		return m.ask(askSend)
+		return m.ask(question{what: askSend})
 	}
 	if m.over != nil {
 		p, ok := hit.Target.(popupPlace)
@@ -203,7 +203,7 @@ func (m *model) onRelease() tea.Cmd {
 
 // onWheel scrolls what is under the mouse, whichever pane has the focus.
 func (m *model) onWheel(e tea.Mouse) tea.Cmd {
-	if m.asking == askQuit {
+	if m.asking.what == askQuit {
 		m.unask()
 	}
 	n := wheelRows

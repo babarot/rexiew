@@ -497,6 +497,36 @@ func TestCommentList(t *testing.T) {
 	}
 }
 
+// TestAnotherKeyKeeps has another key end the wait for the second one that deletes,
+// in the list of comments as in the diff, though it does nothing else.
+func TestAnotherKeyKeeps(t *testing.T) {
+	t.Parallel()
+	for _, open := range [][]string{nil, {"C"}} {
+		in(t, 170, 40, nil, func(w *world) {
+			w.files(shop()...)
+			w.comments("sum := 0")
+			w.keys(open...)
+			for name, other := range map[string]func(){
+				"a key of nothing": func() { w.keys("x") },
+				"a paste":          func() { w.send(tea.PasteMsg{Content: "x"}) },
+			} {
+				w.keys("d")
+				w.want("again to delete", "esc keep")
+				other()
+				w.wantNot("again to delete", "esc keep")
+				w.keys("d")
+				w.want("again to delete")
+				if w.m.set.Len() != 1 {
+					t.Fatalf("%v, %s: the comment is deleted", open, name)
+				}
+				w.pass(askTime)
+			}
+			w.keys("d", "d")
+			w.wantKept()
+		})
+	}
+}
+
 // TestCommentNotShown tells of a comment whose file did not stay among the
 // changes: it is in the Files tab, and can still be deleted.
 func TestCommentNotShown(t *testing.T) {

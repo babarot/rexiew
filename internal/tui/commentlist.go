@@ -29,8 +29,6 @@ type commentsPopup struct {
 	items []comment.Item
 	sends int // how many there were
 	at    int // what is chosen: a comment, or past those a send, the latest first
-	// asked is the one that is to be deleted when that is asked for again.
-	asked string
 	// clicks are those on a comment, by its ID. The second one goes to it.
 	clicks twice[string]
 
@@ -114,7 +112,7 @@ func (p *commentsPopup) keys() keymap.Place { return keymap.InComments }
 
 func (p *commentsPopup) hints() []hint {
 	h := func(a keymap.Action, what text.Line) hint { return p.m.hint(a, p.keys(), what) }
-	if p.asked != "" {
+	if p.m.asking.what == askListed {
 		return []hint{h(keymap.Delete, text.Const("delete")), h(keymap.Escape, text.Const("keep"))}
 	}
 	var send hint
@@ -130,8 +128,9 @@ func (p *commentsPopup) hints() []hint {
 }
 
 func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
-	asked := p.asked
-	p.asked, p.free = "", false
+	asked := p.m.asking
+	p.m.unask()
+	p.free = false
 	p.clicks.stop()
 	it, _ := p.item()
 	id := it.ID
@@ -145,7 +144,7 @@ func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 	}
 	switch a {
 	case keymap.Escape:
-		if asked != "" {
+		if asked.what == askListed {
 			return p.m.say(text.Const("kept the comment"))
 		}
 		p.m.closePopup()
@@ -164,11 +163,11 @@ func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 	case keymap.Edit:
 		return p.m.goTo(id, true)
 	case keymap.Delete:
-		if asked == id {
+		again := question{askListed, id}
+		if asked == again {
 			return p.m.remove(id)
 		}
-		p.asked = id
-		return p.m.ask(askListed)
+		return p.m.ask(again)
 	default:
 		move(p, a)
 	}
@@ -182,7 +181,7 @@ func (p *commentsPopup) Page(n int) { p.Down(n * max(p.height-1, 1)) }
 func (p *commentsPopup) HalfPage(n int) { p.Down(n * max(p.height/2, 1)) }
 
 func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
-	p.asked = ""
+	p.m.unask()
 	t, ok := h.Target.(listedTarget)
 	if !ok || !p.choose(t.id) {
 		p.clicks.stop()
@@ -367,7 +366,7 @@ func (p *commentsPopup) row(i int) draw.Line {
 	if p.m.looking.unseen[it.ID] {
 		add(text.Const(" not looked at ·"), draw.Style{Ink: on.Modified, Italic: true})
 	}
-	if p.asked == it.ID {
+	if p.m.asking == (question{askListed, it.ID}) {
 		k := p.m.settings.Keys.Hint(keymap.Delete, p.keys())
 		add(text.Concat(text.Const(" "), text.Clean(k).Line(), text.Const(" again to delete ·")), draw.Style{Ink: on.Modified, Bold: true})
 	}

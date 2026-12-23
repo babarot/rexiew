@@ -217,8 +217,8 @@ func (m *model) pressKey(k heldKey) tea.Cmd {
 		}
 		return m.controlOf(w, k.name)
 	}
-	if m.asking == askSend { // that is for the mouse
-		m.asking = noQuestion
+	if m.asking.what == askSend { // that is for the mouse
+		m.asking = question{}
 	}
 	if p, ok := m.over.(*agentsPopup); ok {
 		if n, ok := number(k.name); ok {
@@ -228,7 +228,7 @@ func (m *model) pressKey(k heldKey) tea.Cmd {
 		}
 	}
 	a, ok := m.lookup(k.name)
-	if ok && m.askedBy == k.press && m.asking.answeredBy(a) {
+	if ok && m.askedBy == k.press && m.answers(a) {
 		return nil // one press does not ask and answer
 	}
 	m.hush()
@@ -260,7 +260,7 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 		return m.bar.do(a)
 	case a == keymap.QuitDiscard:
 		return m.quitDropping()
-	case m.asking == askQuit && a == keymap.Escape:
+	case m.asking.what == askQuit && a == keymap.Escape:
 		m.unask()
 		return nil
 	case a != keymap.Delete:

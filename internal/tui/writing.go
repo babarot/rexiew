@@ -16,45 +16,46 @@ import (
 // askTime is how long something waits to be asked for a second time.
 const askTime = 2500 * time.Millisecond
 
-// question is what waits to be asked for a second time.
-type question uint8
+// question is what waits to be asked for a second time. The pane of the diff
+// knows by itself what a button or a key of it waits for.
+type question struct {
+	what asked
+	id   string // of the comment, for askListed
+}
+
+type asked uint8
 
 const (
-	noQuestion question = iota
-	askDelete           // the comment in the diff
-	askListed           // the one in the list of comments
-	askDrop             // what is written
-	askQuit             // all comments, and quit
-	askSend             // a press on what sends
+	askNothing asked = iota
+	askListed        // to delete a comment in the list of comments
+	askQuit          // to drop all comments, and quit
+	askSend          // to send, by a press
 )
 
-// answeredBy reports whether a is what q waits for.
-func (q question) answeredBy(a keymap.Action) bool {
-	switch q {
-	case askDelete, askListed:
-		return a == keymap.Delete
-	case askQuit:
-		return a == keymap.QuitDiscard
+// answers reports whether a is what is waited for.
+func (m *model) answers(a keymap.Action) bool {
+	switch a {
+	case keymap.Delete:
+		return m.asking.what == askListed || m.diff.AsksDelete()
+	case keymap.QuitDiscard:
+		return m.asking.what == askQuit
 	}
 	return false
 }
 
-// ask waits for the second time.
+// ask waits for the second time. For what the pane of the diff asks q is empty.
 func (m *model) ask(q question) tea.Cmd {
 	m.asking, m.askedBy = q, m.pressNo
 	return m.askOver.after(askTime, func() tea.Cmd {
-		m.asking = noQuestion
+		m.asking = question{}
 		m.diff.EndWait()
-		if p, ok := m.over.(*commentsPopup); ok {
-			p.asked = ""
-		}
 		return nil
 	})
 }
 
 // unask ends the wait, as every other key and press does.
 func (m *model) unask() {
-	m.asking = noQuestion
+	m.asking = question{}
 	m.diff.Dismiss()
 }
 
@@ -132,7 +133,7 @@ func (m *model) deleteHere() tea.Cmd {
 		m.unask()
 		return m.say(text.Const("no comment here"))
 	case !sure:
-		return m.ask(askDelete)
+		return m.ask(question{})
 	}
 	return m.remove(id)
 }
@@ -178,7 +179,7 @@ func (m *model) saveDraft(how text.Line) tea.Cmd {
 // endDraft closes the box, with the comments as they are now.
 func (m *model) endDraft() {
 	m.draft = comment.Draft{}
-	m.asking = noQuestion
+	m.asking = question{}
 	m.revision++
 	m.strayed = true
 	m.countComments()
@@ -226,13 +227,13 @@ func (m *model) control(name string) tea.Cmd {
 	case keymap.Interrupt, keymap.Enter, keymap.Escape:
 		return m.do(a)
 	}
-	m.asking = noQuestion
+	m.asking = question{}
 	m.diff.Key(name)
 	return nil
 }
 
 func (m *model) insert(s string) tea.Cmd {
-	m.asking = noQuestion
+	m.asking = question{}
 	if m.diff.Insert(s) {
 		return nil
 	}
@@ -280,7 +281,7 @@ func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
 	now := time.Now()
 	soon := now.Sub(m.pressed) < doublePress
 	m.pressed = now
-	m.asking = noQuestion
+	m.asking = question{}
 	switch m.diff.Press(h, soon) {
 	case diffpane.OnBar:
 		l := m.layout()
@@ -288,10 +289,7 @@ func (m *model) pressDiff(h draw.Hit, y int) tea.Cmd {
 	case diffpane.OnLine:
 		m.drag.lines, m.drag.y = true, y
 	case diffpane.Waits:
-		if m.writing() {
-			return m.ask(askDrop)
-		}
-		return m.ask(askDelete)
+		return m.ask(question{})
 	case diffpane.Comments:
 		return m.comment()
 	case diffpane.Edits:
@@ -325,9 +323,9 @@ func (m *model) dragLines() tea.Cmd {
 
 // quitDropping deletes all comments and quits, when it is asked for twice.
 func (m *model) quitDropping() tea.Cmd {
-	if m.set.Len() > 0 && m.asking != askQuit {
+	if m.set.Len() > 0 && m.asking.what != askQuit {
 		m.unask()
-		m.asking, m.askedBy = askQuit, m.pressNo
+		m.asking, m.askedBy = question{what: askQuit}, m.pressNo
 		m.askOver.stop() // no time ends this one
 		return nil
 	}
