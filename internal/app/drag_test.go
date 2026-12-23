@@ -24,7 +24,7 @@ func (p *program) release(x, y int) {
 
 // find is where s is on the screen, or -1.
 func (p *program) find(s string) (x, y int) {
-	for y, l := range strings.Split(p.screen(), "\n") {
+	for y, l := range strings.Split(p.still(), "\n") {
 		if before, _, ok := strings.Cut(l, s); ok {
 			return len([]rune(before)), y
 		}
@@ -40,6 +40,21 @@ func (p *program) until(what string, is func() bool) {
 			p.t.Fatalf("%s: that never came:\n%s", what, p.screen())
 		}
 	}
+}
+
+// still is the screen once nothing has changed on it for a while. Before that it
+// can be half of one and half of the next.
+func (p *program) still() string {
+	p.t.Helper()
+	was := p.screen()
+	p.until("the screen is still", func() bool {
+		time.Sleep(200 * time.Millisecond)
+		now := p.screen()
+		same := now == was
+		was = now
+		return same
+	})
+	return was
 }
 
 // kept is what is in the file of how the screen was left.
@@ -149,16 +164,13 @@ func TestProgramDragBar(t *testing.T) {
 		s := p.screen()
 		return !strings.Contains(s, "line 1.") && !strings.Contains(s, "line 5000.")
 	})
-	middle := p.screen()
+	middle := p.still()
 	p.types("\x1b[<35;10;3M") // it moves without a button: the release was lost
 	p.drag(x, 0)
 	p.types("?")
-	p.wants("keys")
+	p.wants("esc close")
 	p.types("\x1b")
-	p.wants("q quit")
-	if p.screen() != middle {
-		t.Errorf("the scrollbar is still held:\n%s\nand it was\n%s", p.screen(), middle)
-	}
+	p.until("the scrollbar is not held", func() bool { return p.screen() == middle })
 	p.types("?")
 	p.wants("esc close")
 	x, y = p.find("▸ anywhere")
@@ -166,7 +178,7 @@ func TestProgramDragBar(t *testing.T) {
 	p.release(x, y)
 	p.wants("▾ anywhere", "█")
 	x, y = p.find("█")
-	top, _, _ := strings.Cut(p.screen(), "esc close")
+	top, _, _ := strings.Cut(p.still(), "esc close")
 	p.press(x, y)
 	p.drag(x, 29)
 	p.until("the keys scroll", func() bool { now, _, _ := strings.Cut(p.screen(), "esc close"); return now != top })

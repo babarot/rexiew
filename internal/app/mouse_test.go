@@ -61,7 +61,7 @@ func TestProgramMouse(t *testing.T) {
 
 	p.types("f")
 	p.wants("b.md  +")
-	if !strings.Contains(p.screen(), "m source") {
+	if !strings.Contains(p.still(), "m source") {
 		p.types("m")
 	}
 	p.wants("m source")
