@@ -34,3 +34,7 @@ go mod tidy -diff
 [tasks.vuln]
 description = "Check the dependencies and the standard library for known vulnerabilities"
 run = "go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./..."
+
+[tasks.licenses]
+description = "Write THIRD_PARTY_LICENSES again, after a change of the dependencies"
+run = "go test -run TestThirdPartyLicenses -update ."

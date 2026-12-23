@@ -23,6 +23,7 @@ archives:
     files:
       - README.md
       - LICENSE
+      - THIRD_PARTY_LICENSES
 
 changelog:
   use: github-native
@@ -54,3 +55,5 @@ nix:
     description: Review diffs in a Rex pane and send your comments to the coding agent beside it
     license: mit
     main_program: rexiew
+    extra_install: |-
+      install -Dm644 LICENSE THIRD_PARTY_LICENSES -t $out/share/doc/rexiew
