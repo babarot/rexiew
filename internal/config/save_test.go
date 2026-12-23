@@ -89,7 +89,7 @@ func TestSaveWhileAnEditorWrites(t *testing.T) {
 					time.AfterFunc(300*time.Millisecond, func() { write(t, path, "# mine\n[diff]\n") })
 				}
 				if last {
-					if done, err := save(t.Context(), path, toSplit, edits); done || err != nil {
+					if _, done, err := save(t.Context(), path, toSplit, edits); done || err != nil {
 						t.Errorf("done is %v, %v", done, err)
 					}
 				} else {
@@ -323,7 +323,7 @@ func TestSaveBesideAnEditor(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			write(t, path, "[diff]\n")
 			const edited = "[diff]\nwrap = false # just now\n"
-			done, err := save(t.Context(), path, toSplit, func() { change(edited) })
+			_, done, err := save(t.Context(), path, toSplit, func() { change(edited) })
 			if done || err != nil {
 				t.Errorf("done is %v, %v", done, err)
 			}
@@ -336,7 +336,7 @@ func TestSaveBesideAnEditor(t *testing.T) {
 	}
 	// Someone made the file while a new one was written.
 	path = filepath.Join(t.TempDir(), FileName)
-	if done, err := save(t.Context(), path, toSplit, func() { write(t, path, NewFile) }); done || err != nil {
+	if _, done, err := save(t.Context(), path, toSplit, func() { write(t, path, NewFile) }); done || err != nil {
 		t.Errorf("done is %v, %v", done, err)
 	}
 	wantFile(t, path, NewFile)

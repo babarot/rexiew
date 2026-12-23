@@ -59,39 +59,45 @@ var ErrNix = errors.New("it is in the Nix store")
 // On an error nothing was changed, and its text says what about the file is in
 // the way, without the path.
 func Save(ctx context.Context, path string, changes []Change) error {
+	_, err := saved(ctx, path, changes)
+	return err
+}
+
+// saved is Save, and gives what is in the file then.
+func saved(ctx context.Context, path string, changes []Change) ([]byte, error) {
 	for range tries {
-		done, err := save(ctx, path, changes, nil)
+		now, done, err := save(ctx, path, changes, nil)
 		if done || err != nil {
-			return err
+			return now, err
 		}
 	}
-	return errors.New("something else keeps changing it; nothing was saved")
+	return nil, errors.New("something else keeps changing it; nothing was saved")
 }
 
 // save is one try. It is not done when the file changed before the new one
 // could take its place. A test does something in that moment with last.
-func save(ctx context.Context, path string, changes []Change, last func()) (done bool, err error) {
+func save(ctx context.Context, path string, changes []Change, last func()) (now []byte, done bool, err error) {
 	real, err := resolve(path)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	src, exists, err := contents(real)
 	if err == nil && len(src) == 0 {
 		src, exists, err = written(ctx, real)
 	}
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	empty := len(src) == 0
 	if out, err := edit(src, changes); err != nil || bytes.Equal(out, src) {
-		return true, err
+		return src, true, err
 	}
 	if err := writable(real, exists); err != nil {
-		return false, &Unwritable{real, err}
+		return nil, false, &Unwritable{real, err}
 	}
 	unlock, err := lock(ctx, filepath.Dir(real))
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	defer unlock()
 	clean(real)
@@ -102,14 +108,14 @@ func save(ctx context.Context, path string, changes []Change, last func()) (done
 		src, exists, err = written(ctx, real)
 	}
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	out, err := edit(src, changes)
 	if err != nil || bytes.Equal(out, src) {
-		return true, err
+		return src, true, err
 	}
 	if len(out) > maxBytes {
-		return false, errors.New("it would be too large")
+		return nil, false, errors.New("it would be too large")
 	}
 	// An editor takes no lock. This leaves it the moment between the look and
 	// the rename, which no program can close for another.
@@ -123,11 +129,11 @@ func save(ctx context.Context, path string, changes []Change, last func()) (done
 	}
 	switch err := replace(real, out, unchanged); {
 	case errors.Is(err, errChanged):
-		return false, nil
+		return nil, false, nil
 	case err != nil:
-		return false, &Unwritable{real, err}
+		return nil, false, &Unwritable{real, err}
 	}
-	return true, nil
+	return out, true, nil
 }
 
 // resolve is the file that path leads to, which need not be there. A link that

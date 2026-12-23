@@ -46,6 +46,9 @@ type File struct {
 	Problems Problems
 	// Missing is set when there is no file, which is no mistake.
 	Missing bool
+	// Reading counts what a Follower tells, from 1. Of two that come out of
+	// order, the higher one is how the file is.
+	Reading int
 }
 
 // Problems are what is wrong with a file.

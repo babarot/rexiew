@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/babarot/rexiew/internal/tui/keymap"
@@ -20,8 +21,9 @@ const (
 	settle = 100 * time.Millisecond
 )
 
-// Follower reads the config file again when it changed. It is for one
-// goroutine, keeps nothing open and needs no closing.
+// Follower reads the config file again when it changed, and saves to it. It
+// keeps nothing open and needs no closing. Its methods can be called at the same
+// time, but for Next, of which one can wait.
 //
 // It reads the file at every look and compares what is in it. The file is
 // small, and so nothing about how it was changed matters: written in place,
@@ -29,8 +31,11 @@ const (
 // and sizes are the same, as those of files from the Nix store are.
 type Follower struct {
 	path string
-	last version
-	good Settings
+
+	mu       sync.Mutex // held while the file is looked at or saved
+	last     version
+	good     Settings
+	readings int
 }
 
 // version is what one look at the file found.
@@ -49,8 +54,37 @@ func (v version) same(w version) bool {
 func Follow(path string) (*Follower, File) {
 	f := &Follower{path: path}
 	v, file := f.look()
+	return f, f.take(v, file)
+}
+
+// take has v be the file as it is known, and file what is told of it.
+func (f *Follower) take(v version, file File) File {
+	if f.readings > 0 {
+		f.keep(&file)
+	}
+	f.readings++
+	file.Reading = f.readings
 	f.last, f.good = v, file.Settings
-	return f, file
+	return file
+}
+
+// Settings are those that were told last.
+func (f *Follower) Settings() Settings {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.good
+}
+
+// Save is the function Save for the file that is followed. It gives the file as
+// it is with the changes, which Next does not tell of again.
+func (f *Follower) Save(ctx context.Context, changes []Change) (File, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	src, err := saved(ctx, f.path, changes)
+	if err != nil {
+		return File{}, err
+	}
+	return f.take(version{src: src}, loaded(src, nil)), nil
 }
 
 func (f *Follower) look() (version, File) {
@@ -70,7 +104,9 @@ func (f *Follower) look() (version, File) {
 // it, all of them stay. The Problems are those of the file as it is now. The
 // error is for the end of ctx only, and is its cause.
 func (f *Follower) Next(ctx context.Context) (File, error) {
+	f.mu.Lock()
 	seen, wait := f.last, lookEvery
+	f.mu.Unlock()
 	for {
 		t := time.NewTimer(wait)
 		select {
@@ -79,24 +115,38 @@ func (f *Follower) Next(ctx context.Context) (File, error) {
 			t.Stop()
 			return File{}, context.Cause(ctx)
 		}
-		now, file := f.look()
+		file, changed := f.lookAgain(&seen)
 		switch {
-		case now.same(f.last):
-			seen, wait = now, lookEvery
-		case !now.same(seen):
-			seen, wait = now, settle
-			if len(now.src) == 0 {
-				// Many ways to write a file begin with none or an empty one,
-				// and taking that would put every setting back for a moment.
-				wait = lookEvery
-			}
+		case file != nil:
+			return *file, nil
+		case !changed:
+			wait = lookEvery
+		case len(seen.src) == 0:
+			// Many ways to write a file begin with none or an empty one, and
+			// taking that would put every setting back for a moment.
+			wait = lookEvery
 		default:
-			f.last = now
-			f.keep(&file)
-			f.good = file.Settings
-			return file, nil
+			wait = settle
 		}
 	}
+}
+
+// lookAgain looks at the file once more, and gives it when it is not as it was
+// told last and still as in seen, which is the look before.
+func (f *Follower) lookAgain(seen *version) (file *File, changed bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	now, read := f.look()
+	settled := now.same(*seen)
+	*seen = now
+	switch {
+	case now.same(f.last):
+		return nil, false
+	case !settled:
+		return nil, true
+	}
+	read = f.take(now, read)
+	return &read, true
 }
 
 // keep puts the settings from before in place of those with a mistake. One that

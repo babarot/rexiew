@@ -142,3 +142,53 @@ func TestFollowWithMistakes(t *testing.T) {
 		}
 	})
 }
+
+// TestFollowerSaves has what is saved told once, by Save, and what others do to
+// the file still told by Next.
+func TestFollowerSaves(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	synctest.Test(t, func(t *testing.T) {
+		write(t, path, "# mine\ndiff.wrap = false\nkeys.wrap = \"x y\"\n")
+		f, first := Follow(path)
+		ctx, stop := context.WithCancel(t.Context())
+		told := make(chan File, 10)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for {
+				file, err := f.Next(ctx)
+				if err != nil {
+					return
+				}
+				told <- file
+			}
+		}()
+		time.Sleep(1050 * time.Millisecond)
+		got, err := f.Save(ctx, []Change{{"diff.wrap", true}, {"diff.view", ViewSplit}})
+		if err != nil || !got.Settings.Diff.Wrap || got.Settings.Diff.View != ViewSplit || got.Problems.Errors() != 1 {
+			t.Fatalf("it gives %+v, %v", got, err)
+		}
+		if s := f.Settings(); s.Diff != got.Settings.Diff {
+			t.Errorf("the settings are %+v", s.Diff)
+		}
+		time.Sleep(5 * time.Second)
+		if len(told) > 0 {
+			t.Errorf("Next tells of it too: %+v", <-told)
+		}
+		write(t, path, "diff.wrap = false\n")
+		time.Sleep(5 * time.Second)
+		if next := <-told; next.Settings.Diff.Wrap || next.Reading <= got.Reading || got.Reading <= first.Reading {
+			t.Errorf("then it is reading %d, after %d and %d, with %+v", next.Reading, got.Reading, first.Reading, next.Settings.Diff)
+		}
+
+		write(t, path, "diff.wrap = \n")
+		if _, err := f.Save(ctx, []Change{{"diff.wrap", true}}); !errors.Is(err, ErrNotTOML) {
+			t.Errorf("a file that is no TOML gives %v", err)
+		}
+		if f.Settings().Diff.Wrap {
+			t.Error("what was not saved is told as if it were")
+		}
+		stop()
+		<-done
+	})
+}
