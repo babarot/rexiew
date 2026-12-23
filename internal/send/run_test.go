@@ -135,7 +135,7 @@ func got(t testing.TB, dir string) string {
 	}
 	var out []string
 	for l := range strings.Lines(string(b)) {
-		if says, ok := strings.CutPrefix(l, "says "); ok {
+		if says, ok := strings.CutPrefix(strings.TrimLeft(l, " "), "says "); ok {
 			out = append(out, strings.TrimSpace(says))
 		}
 	}
@@ -312,7 +312,7 @@ func TestTooLarge(t *testing.T) {
 	for _, over := range []int{0, 1} {
 		dir, ctx := t.TempDir(), t.Context()
 		p := open(dir)
-		empty := len("Worktree: /shop\n\ncart.go:8\n+\tdrop()\n")
+		empty := len("Worktree: /shop\n\ncart.go:8\n```diff\n+\tdrop()\n```\n")
 		p.add(t, strings.Repeat("a", MaxBytes-empty+over))
 		d, err := p.send(ctx)
 		if over == 0 && (err != nil || len(d.Sent.Text.String()) != MaxBytes) {

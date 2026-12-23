@@ -14,8 +14,8 @@
           "type": "boolean"
         },
         "review_prefix": {
-          "default": "",
-          "description": "Text put before the comments. It arrives as pasted text, so a /command in it is not run.",
+          "default": "These are review comments on your changes. Answer the questions, and change only what a comment asks for.",
+          "description": "What the agent is told before the comments. Empty, it is left out. It arrives as pasted text, so a /command in it is not run.",
           "type": "string"
         }
       },

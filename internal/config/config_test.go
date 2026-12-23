@@ -39,7 +39,7 @@ scope = "uncommitted"
 markdown = "source"
 
 [agent]
-review_prefix = ""
+review_prefix = "These are review comments on your changes. Answer the questions, and change only what a comment asks for."
 focus_after_send = true
 
 [open]
@@ -114,7 +114,7 @@ func TestDefaults(t *testing.T) {
 		"panes.frame=rounded",
 		"file_list.position=right", "file_list.width=0",
 		"start.scope=uncommitted", "start.markdown=source",
-		"agent.review_prefix=", "agent.focus_after_send=true",
+		"agent.review_prefix=These are review comments on your changes. Answer the questions, and change only what a comment asks for.", "agent.focus_after_send=true",
 		"open.editor=", "open.url=",
 		"forge.github=", "forge.gitlab=", "forge.azure_devops=",
 		"release.check=true",

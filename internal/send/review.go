@@ -3,8 +3,12 @@ package send
 import (
 	"context"
 	"log/slog"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/diff"
@@ -31,19 +35,33 @@ func (r Review) LogValue() slog.Value { return slog.IntValue(len(r.Items)) }
 //
 //	Worktree: /Users/you/src/shop
 //
-//	cart/cart.go:31 (removed)
-//	-	sum += it.Price
-//	Qty can be 0 here. Skip such items.
+//	1. cart/cart.go:31 (removed)
+//	   ```diff
+//	   -	sum += it.Price
+//	   ```
+//	   Qty can be 0 here. Skip such items.
 //
-//	cart/cart.go:38-46 (stale)
-//	+func (c *Cart) Remove(sku string) bool {
-//	Use slices.DeleteFunc here.
+//	2. cart/cart.go:38-46 (stale)
+//	   ```diff
+//	   +func (c *Cart) Remove(sku string) bool {
+//	   ```
+//	   Use slices.DeleteFunc here.
 //
-// An empty line only ever comes between two of these parts. What cannot be
-// seen and could tell the agent something else is taken out: control
-// characters, those that turn text around, and tags. Any length is given; it is
-// for Run to refuse what is too long to paste. It computes, and its error is
-// the cause of the end of ctx.
+// The numbers are for the agent to name a comment by. One alone has none, and
+// is not indented: all that follows its place is about it.
+//
+// Nothing in a file or a comment can end its part early. The fence is longer
+// than any in the code. Below a number all is indented, as Markdown has it for
+// the items of a list, so a line that begins with a number at the left edge is
+// always the next comment, and a fence left open in one comment does not take
+// in those after it. An empty line says nothing: a comment keeps those
+// it was written with.
+//
+// What cannot be seen and could tell the agent something else is taken out:
+// control characters, those that turn text around, and tags. A long line of
+// code is cut where the agent can read it in the file. Any length is given
+// otherwise; it is for Run to refuse what is too long to paste. It computes,
+// and its error is the cause of the end of ctx.
 func (r Review) Text(ctx context.Context) (text.Prose, error) {
 	code, err := comment.CodeNow(ctx, r.Items, r.Now...)
 	if err != nil {
@@ -55,12 +73,20 @@ func (r Review) Text(ctx context.Context) (text.Prose, error) {
 	}
 	b.WriteString("Worktree: " + text.Name(r.Worktree).String())
 	for n, i := range r.Items {
-		b.WriteString("\n\n" + place(i).String())
-		for _, l := range code[n] {
-			b.WriteString("\n" + marks[l.Kind] + clean(l.Text).String())
+		if ctx.Err() != nil {
+			return text.Prose{}, context.Cause(ctx)
 		}
-		for _, l := range said(i.Comment) {
-			b.WriteString("\n" + l)
+		number := ""
+		if len(r.Items) > 1 {
+			number = strconv.Itoa(n+1) + ". "
+		}
+		indent := strings.Repeat(" ", len(number))
+		b.WriteString("\n\n" + number + place(i).String())
+		for _, l := range slices.Concat(fenced(r.lines(i, code[n])), said(i.Comment)) {
+			b.WriteString("\n")
+			if l != "" {
+				b.WriteString(indent + l)
+			}
 		}
 	}
 	return clean(b.String()), nil
@@ -68,24 +94,174 @@ func (r Review) Text(ctx context.Context) (text.Prose, error) {
 
 var marks = map[diff.Kind]string{diff.Same: " ", diff.Deleted: "-", diff.Added: "+"}
 
-// said is what c says, without its empty lines: one would look like the end of
-// the comment. There is one below a quote alone. Without it the next line would
-// be a part of the quote by the rules of Markdown, and the words of the user
-// those of somebody else.
-func said(c comment.Comment) []string {
+// lines are the lines of code that i is on, marked as in a diff.
+func (r Review) lines(i comment.Item, code []comment.CodeLine) []string {
 	var out []string
-	quote := false
-	for l := range strings.Lines(clean(c.Text).String()) {
-		if l = strings.TrimRightFunc(l, unicode.IsSpace); strings.ContainsFunc(l, visible) {
-			was := quote
-			quote = strings.HasPrefix(strings.TrimLeft(l, " "), ">")
-			if was && !quote {
-				out = append(out, "")
+	var there map[string]bool // read only when a line is long
+	for _, l := range code {
+		s := clean(l.Text).String()
+		if short, ok := cut(s); ok && l.Kind != diff.Deleted {
+			if there == nil {
+				there = r.there(i)
 			}
-			out = append(out, l)
+			if there[l.Text] {
+				s = short
+			}
+		}
+		out = append(out, marks[l.Kind]+s)
+	}
+	return out
+}
+
+// there are the lines that the agent finds in the file at the place of i. There
+// are none when the place is not one of the file as it is now, or when the file
+// could not be read, so that nobody knows.
+func (r Review) there(i comment.Item) map[string]bool {
+	out := map[string]bool{}
+	if i.Place.Stale || i.Place.Gone || i.Place.New.None() || i.Code.View.Scope == comment.Commits {
+		return out
+	}
+	for _, now := range r.Now {
+		if now.View.Scope == comment.Commits {
+			continue
+		}
+		for _, f := range now.Files {
+			if f.Path != i.Place.Path || !f.New.There || f.New.Unread {
+				continue
+			}
+			n := 0
+			for l := range strings.Lines(f.New.Text) {
+				if n++; n > i.Place.New.End {
+					break
+				}
+				if n >= i.Place.New.Start {
+					out[strings.TrimSuffix(strings.TrimSuffix(l, "\n"), "\r")] = true
+				}
+			}
+			return out
 		}
 	}
 	return out
+}
+
+// maxLine is how many characters of a line of code are told, when the agent can
+// read the others itself. Generated files have lines of many thousands.
+const maxLine = 200
+
+// cut is the beginning of a long line with a note of how much is left out, and
+// false when that would not be shorter. A character is what a reader takes for
+// one, of however many runes.
+func cut(l string) (string, bool) {
+	if len(l) <= maxLine {
+		return l, false
+	}
+	end, n := 0, 0
+	for rest := l; rest != ""; n++ {
+		c, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
+		rest = rest[len(c):]
+		if n < maxLine {
+			end += len(c)
+		}
+	}
+	short := l[:end] + "… (cut here, " + strconv.Itoa(n-maxLine) + " more characters in the file)"
+	return short, n > maxLine && len(short) < len(l)
+}
+
+// fenced puts code in a fence that no line of it can close.
+func fenced(code []string) []string {
+	longest := 0
+	for _, l := range code {
+		n := 0
+		for _, c := range []byte(l) {
+			if n++; c != '`' {
+				n = 0
+			}
+			longest = max(longest, n)
+		}
+	}
+	fence := strings.Repeat("`", max(3, longest+1))
+	return slices.Concat([]string{fence + "diff"}, code, []string{fence})
+}
+
+// said is what c says, line by line as it was written, without the empty lines
+// around it. A line with nothing to see on it is an empty one.
+//
+// There is always an empty line below a quote. Without it the next line would
+// be a part of the quote by the rules of Markdown, and the words of the user
+// those of somebody else. In a block of code of the user a > quotes nobody, and
+// nothing is added there.
+func said(c comment.Comment) []string {
+	var lines []string
+	for l := range strings.Lines(clean(c.Text).String()) {
+		if l = strings.TrimRightFunc(l, unicode.IsSpace); !strings.ContainsFunc(l, visible) {
+			l = ""
+		}
+		if l != "" || len(lines) > 0 {
+			lines = append(lines, l)
+		}
+	}
+	for len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+
+	var out []string
+	quote := false
+	for at := 0; at < len(lines); {
+		n := max(1, codeBlock(lines[at:]))
+		was := quote
+		quote = strings.HasPrefix(strings.TrimLeft(lines[at], " "), ">")
+		if was && !quote && lines[at] != "" {
+			out = append(out, "")
+		}
+		out = append(out, lines[at:at+n]...)
+		at += n
+	}
+	return out
+}
+
+// codeBlock is how many lines the fenced code takes that lines begin with, and
+// 0 when they begin with none. One that is not sure to be closed is none, so
+// that a quote after it stays a quote: when there is no end, when another seems
+// to begin before it, or when a line is to the left of it, as after an item of
+// a list.
+func codeBlock(lines []string) int {
+	indent, fence, info := fenceOf(lines[0])
+	if fence == "" {
+		return 0
+	}
+	if fence[0] == '`' && strings.Contains(info, "`") {
+		return 0
+	}
+	for n, l := range lines[1:] {
+		if l == "" {
+			continue
+		}
+		if len(l)-len(strings.TrimLeft(l, " ")) < indent {
+			return 0
+		}
+		if _, f, more := fenceOf(l); strings.HasPrefix(f, fence) {
+			if more != "" {
+				return 0
+			}
+			return n + 2
+		}
+	}
+	return 0
+}
+
+// fenceOf takes a line apart that can begin or end fenced code. The fence is
+// empty when l is no such line.
+func fenceOf(l string) (indent int, fence, info string) {
+	rest := strings.TrimLeft(l, " ")
+	indent = len(l) - len(rest)
+	if indent > 3 || rest == "" || rest[0] != '`' && rest[0] != '~' {
+		return 0, "", ""
+	}
+	info = strings.TrimLeft(rest, rest[:1])
+	if fence = rest[:len(rest)-len(info)]; len(fence) < 3 {
+		return 0, "", ""
+	}
+	return indent, fence, info
 }
 
 // visible reports whether r leaves anything to see. The last one is the empty
@@ -127,11 +303,15 @@ func short(id string) text.Line { return line(id[:min(len(id), 7)]) }
 
 // clean takes out what an agent would read and the user cannot see. Tags are
 // characters that spell out text but show nothing. The flags of a few regions
-// have some too, and become a black flag.
+// have some too, and become a black flag. The two separators of Unicode are a
+// new line to some readers and not to others, so they become a space.
 func clean(s string) text.Prose {
 	return text.Clean(strings.Map(func(r rune) rune {
 		if r >= 0xe0000 && r <= 0xe007f {
 			return -1
+		}
+		if r == '\u2028' || r == '\u2029' {
+			return ' '
 		}
 		return r
 	}, s))

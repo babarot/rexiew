@@ -17,6 +17,8 @@ Run `rexiew` in a Git repository. `?` lists the keys that work, and `q` quits.
 
 rexiew reads `~/.config/rexiew/config.toml`, and runs without one. `rexiew config reference` tells what can be set, `rexiew config edit` opens the file and checks it afterwards, and `rexiew config show --diff` prints what differs from the defaults. The first line that `rexiew config init` writes lets an editor that knows JSON Schema complete and check the file.
 
+A review begins with a sentence that tells the agent to answer the questions and change only what a comment asks for. `agent.review_prefix` puts your own words there, or nothing when it is empty.
+
 ## Development
 
 [mise](https://mise.jdx.dev/) runs the tasks: `mise run test`, `mise run lint` and `mise run build`. [docs/architecture.md](docs/architecture.md) tells how the code is laid out.

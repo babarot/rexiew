@@ -140,9 +140,12 @@ func Default() Settings {
 		Panes:    Panes{Frame: FrameRounded},
 		FileList: FileList{Position: PositionRight},
 		Start:    Start{Scope: ScopeUncommitted, Markdown: MarkdownSource},
-		Agent:    Agent{FocusAfterSend: true},
-		Release:  Release{Check: true},
-		Keys:     keymap.Default(),
+		Agent: Agent{
+			ReviewPrefix:   "These are review comments on your changes. Answer the questions, and change only what a comment asks for.",
+			FocusAfterSend: true,
+		},
+		Release: Release{Check: true},
+		Keys:    keymap.Default(),
 	}
 }
 
@@ -243,7 +246,7 @@ func All() []Setting {
 			field: func(s *Settings) any { return &s.Start.Markdown }},
 
 		{Name: "agent.review_prefix", Kind: Text,
-			Does:  "Text put before the comments. It arrives as pasted text, so a /command in it is not run.",
+			Does:  "What the agent is told before the comments. Empty, it is left out. It arrives as pasted text, so a /command in it is not run.",
 			field: func(s *Settings) any { return &s.Agent.ReviewPrefix }},
 		{Name: "agent.focus_after_send", Kind: Bool,
 			Does:  "Go to the agent's pane after sending.",
