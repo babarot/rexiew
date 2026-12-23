@@ -48,6 +48,9 @@ type outgoing struct {
 	pasting atomic.Bool
 	// leaving is to quit once the send is over.
 	leaving bool
+	// noEnter has the send that goes on press no enter any more. It is nil until
+	// the first one.
+	noEnter context.CancelFunc
 
 	last    string // the ID of the agent last sent to
 	history send.History
@@ -208,6 +211,8 @@ func promptWords(a send.Agent) text.Line {
 func (m *model) deliver(to send.Agent) tea.Cmd {
 	m.out.running, m.out.to = true, to
 	unread := 0
+	mayEnter, noEnter := context.WithCancel(m.jobs.ctx)
+	m.out.noEnter = noEnter
 	j := send.Job{
 		Store: m.store, Comments: m.set.Copy(), To: to, Clock: time.Now,
 		Prefix: m.settings.Agent.ReviewPrefix, Worktree: m.out.root,
@@ -217,19 +222,30 @@ func (m *model) deliver(to send.Agent) tea.Cmd {
 			return nows, err
 		},
 		Paste: func(ctx context.Context, t text.Prose) error {
-			return m.paste(ctx, to, t)
+			return m.paste(ctx, func(ctx context.Context) error { return m.out.agents.Paste(ctx, to, t) })
 		},
 	}
+	if m.settings.Agent.SubmitAfterSend {
+		var submit func(context.Context) send.Submitted
+		j.Paste = func(ctx context.Context, t text.Prose) error {
+			return m.paste(ctx, func(ctx context.Context) (err error) {
+				submit, err = m.out.agents.PasteToSubmit(ctx, to, t)
+				return err
+			})
+		}
+		j.Submit = func(context.Context) send.Submitted { return submit(mayEnter) }
+	}
 	return tea.Batch(m.tellWhenSlow(), m.jobs.run(func() tea.Msg {
+		defer noEnter()
 		done, err := send.Run(m.jobs.ctx, j)
 		m.out.over <- sent{to, done, err, unread}
 		return sentMsg{}
 	}))
 }
 
-// paste gives the text to an agent. The end of the program does not begin one,
+// paste runs do, which gives the text to an agent. The end of the program does not begin one,
 // and leaves one that goes on some time.
-func (m *model) paste(ctx context.Context, to send.Agent, t text.Prose) error {
+func (m *model) paste(ctx context.Context, do func(context.Context) error) error {
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
@@ -244,7 +260,7 @@ func (m *model) paste(ctx context.Context, to send.Agent, t text.Prose) error {
 		case <-on.Done():
 		}
 	})()
-	return m.out.agents.Paste(on, to, t)
+	return do(on)
 }
 
 // onSent takes in what came of a send.
@@ -265,7 +281,7 @@ func (m *model) onSent() tea.Cmd {
 		return tea.Batch(append(cmds, m.say(m.notSent(s.to, s.err)))...)
 	}
 	m.log.Info("sent", "comments", len(s.done.Comments))
-	words := text.Concat(text.Const("sent "), m.count(len(s.done.Comments)), text.Const(" to "), s.to.Name(), asWritten(s.asWritten))
+	words := m.sentWords(s)
 	if s.done.Left != nil {
 		m.log.Warn("the comments that were sent are still in the file", logging.KeyError, s.done.Left)
 		m.told = s.done.Left.Error() // the next save tells no more than this
@@ -285,6 +301,57 @@ func (m *model) onSent() tea.Cmd {
 		cmds = append(cmds, tea.Quit)
 	}
 	return tea.Batch(cmds...)
+}
+
+// sentWords tells of a send that went well, and whether the agent began.
+func (m *model) sentWords(s sent) text.Line {
+	name, did := s.to.Name(), s.done.Submitted
+	words := text.Concat(text.Const("sent "), m.count(len(s.done.Comments)))
+	if did.State != "" {
+		words = text.Concat(words, asWritten(s.asWritten), text.Const(" · "), name)
+		switch did.State {
+		case send.Blocked:
+			return text.Concat(words, text.Const(" asks something"))
+		case send.Finished:
+			return text.Concat(words, text.Const(" has taken it"))
+		}
+		return text.Concat(words, text.Const(" is working"))
+	}
+	words = text.Concat(words, text.Const(" to "), name, asWritten(s.asWritten))
+	if did.Err == nil {
+		return words
+	}
+	m.log.Info("not submitted", logging.KeyError, did.Err)
+	return text.Concat(words, text.Const(" · "), notSubmitted(did.Err))
+}
+
+// notSubmitted is what is left to the user, and why. What to do comes first,
+// as a narrow screen may not have room for all.
+func notSubmitted(err error) text.Line {
+	const press = "press enter there: "
+	switch {
+	case errors.Is(err, ErrNotKnown):
+		return text.Const("look there whether it began: enter was pressed")
+	case errors.Is(err, ErrAgentGone):
+		return text.Const("it closed then")
+	case errors.Is(err, ErrAtPrompt):
+		return text.Const("answer its prompt first, then press enter there")
+	case errors.Is(err, ErrPress):
+		return text.Const("look there whether enter was pressed: Rex did not tell")
+	case errors.Is(err, ErrNotBegun):
+		return text.Const(press + "the review is still in its input")
+	case errors.Is(err, ErrHadText):
+		return text.Const(press + "its input had text before")
+	case errors.Is(err, ErrBusy):
+		return text.Const(press + "it was not at rest")
+	case errors.Is(err, ErrLong):
+		return text.Const(press + "the review is long")
+	case errors.Is(err, ErrNotTaken):
+		return text.Const(press + "its input does not show just the review")
+	case errors.Is(err, ErrInput):
+		return text.Const(press + "its input could not be read")
+	}
+	return text.Const("press enter there")
 }
 
 // takeSent has the comments that were sent out of the set, and notes the send.
@@ -359,6 +426,9 @@ func (m *model) quit() tea.Cmd {
 		return tea.Quit
 	}
 	m.out.leaving = true
+	if m.out.noEnter != nil {
+		m.out.noEnter() // nobody would see here what came of it
+	}
 	return m.say(text.Concat(text.Const("a send runs: rexiew quits after it · quit again to wait at most "),
 		seconds(lastSend)))
 }

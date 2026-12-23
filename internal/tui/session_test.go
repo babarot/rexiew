@@ -47,6 +47,11 @@ type session struct {
 	pastes  []pasted
 	focused []string
 	atPaste func()
+	// What comes of the enter after a paste, how long that takes, and how often
+	// it was asked for. With an end of the ctx nothing is pressed.
+	submitted  send.Submitted
+	submitting time.Duration
+	enters     int
 }
 
 func newSession(agents ...send.Agent) *session {
@@ -123,6 +128,24 @@ func (s *session) Paste(ctx context.Context, to send.Agent, t text.Prose) error 
 	defer s.mu.Unlock()
 	s.pastes = append(s.pastes, pasted{to.ID, t.String()})
 	return nil
+}
+
+func (s *session) PasteToSubmit(ctx context.Context, to send.Agent, t text.Prose) (func(context.Context) send.Submitted, error) {
+	if err := s.Paste(ctx, to, t); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context) send.Submitted {
+		s.mu.Lock()
+		wait, did := s.submitting, s.submitted
+		s.mu.Unlock()
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return send.Submitted{Err: context.Cause(ctx)}
+		}
+		s.set(func() { s.enters++ })
+		return did
+	}, nil
 }
 
 func (s *session) Focus(_ context.Context, to send.Agent) error {

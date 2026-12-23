@@ -160,6 +160,9 @@ func (p *process) is(q *process) bool {
 	return p != nil && q != nil && p.PID == q.PID && p.Name == q.Name
 }
 
+// same is is, but holds for two that are not known as well.
+func (p *process) same(q *process) bool { return p == nil && q == nil || p.is(q) }
+
 // isShell tells whether p is a shell, or login, which starts one.
 func (p *process) isShell() bool {
 	switch strings.TrimSuffix(strings.ToLower(strings.TrimPrefix(p.Name, "-")), ".exe") {

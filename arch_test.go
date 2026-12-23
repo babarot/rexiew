@@ -25,6 +25,7 @@ import (
 var layers = []layer{
 	{"internal/diff", 0, nil, []string{"znkr.io/diff"}, "What changed between two texts, as rows: lines, words, hunks and the pairs of the split view"},
 	{"internal/highlight", 0, nil, []string{"github.com/alecthomas/chroma/v3"}, "What the parts of source code are: keywords, comments and so on, whatever their colors"},
+	{"internal/inputbox", 0, nil, []string{"github.com/charmbracelet/x/ansi"}, "What is in the input of a coding agent, read off its screen: all that is known of how each agent looks"},
 	{"internal/logging", 0, nil, nil, "The slog logger, the log file and the attribute keys"},
 	{"internal/editor", 0, nil, nil, "The command that opens a file at a line in the editor of the user, whatever the file is called"},
 	{"internal/flock", 0, nil, nil, "The lock of a file, for what several rexiew must not do at the same moment"},
@@ -50,7 +51,7 @@ var layers = []layer{
 	{"internal/install", 2, []string{"internal/text", "internal/xdg"}, nil, "Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is"},
 	{"internal/release", 2, []string{"internal/flock", "internal/state", "internal/text", "internal/xdg"}, nil, "The releases of rexiew: whether a newer one is out or installed, what changed in each, and what to tell after an update, once for all panes"},
 	{"internal/send", 2, []string{"internal/comment", "internal/diff", "internal/text"}, []string{"github.com/charmbracelet/x/ansi"}, "Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent"},
-	{"internal/rex", 2, []string{"internal/logging", "internal/run", "internal/text", "internal/xdg"}, nil, "The Rex terminal, through its rex command, and ps for the programs that Rex does not tell of: the agents of the session, when they change, pasting into one, and a pane beside this one"},
+	{"internal/rex", 2, []string{"internal/inputbox", "internal/logging", "internal/run", "internal/text", "internal/xdg"}, nil, "The Rex terminal, through its rex command, and ps for the programs that Rex does not tell of: the agents of the session, when they change, pasting into one and pressing enter there, and a pane beside this one"},
 	{"internal/tui/panetest", 2, []string{"internal/tui/draw", "internal/tui/theme"}, nil, "For tests of the panes: the screens in testdata, a theme, and what made-up input is taken from"},
 	{"internal/tui/mdrow", 2, []string{"internal/highlight", "internal/markdown", "internal/text", "internal/tui/draw", "internal/tui/theme"}, nil, "The rows of rendered Markdown in the colors of the theme, for a file and for a message"},
 	{"internal/tui/keyhelp", 3, []string{"internal/config", "internal/text", "internal/tui/draw", "internal/tui/keymap", "internal/tui/theme"}, nil, "The popup with every key, in sections by where the keys work, with the mistakes of the config file about them"},

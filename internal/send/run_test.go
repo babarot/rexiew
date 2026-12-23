@@ -529,3 +529,47 @@ func TestKilled(t *testing.T) {
 		check(t, step+": in the file at last", inFile(t, dir), "")
 	}
 }
+
+// TestSubmit submits after the comments are out of the file, within the lock,
+// and only what was pasted.
+func TestSubmit(t *testing.T) {
+	dir, ctx := t.TempDir(), t.Context()
+	p, other := open(dir), open(dir)
+	p.add(t, "says one")
+	calls := 0
+	job := func() Job {
+		j := p.job()
+		j.Submit = func(context.Context) Submitted {
+			calls++
+			check(t, "in the file", inFile(t, dir), "")
+			if _, err := other.store.LockSend(); !errors.Is(err, comment.ErrSending) {
+				t.Errorf("another can send: %v", err)
+			}
+			return Submitted{State: Working}
+		}
+		return j
+	}
+	d, err := Run(ctx, job())
+	must(t, err)
+	p.took(d)
+	if calls != 1 || d.Submitted != (Submitted{State: Working}) {
+		t.Errorf("%d calls, %v", calls, d.Submitted)
+	}
+
+	if _, err := Run(ctx, job()); !errors.Is(err, ErrNothing) {
+		t.Errorf("got %v", err)
+	}
+	p.add(t, "says two")
+	p.fails = errors.New("no luck")
+	if _, err := Run(ctx, job()); !errors.Is(err, p.fails) {
+		t.Errorf("got %v", err)
+	}
+	p.fails = nil
+	ctx, stop := context.WithCancel(ctx)
+	p.atPaste = stop
+	d, err = Run(ctx, job())
+	must(t, err)
+	if calls != 1 || len(d.Comments) != 1 {
+		t.Errorf("%d calls, %d comments", calls, len(d.Comments))
+	}
+}

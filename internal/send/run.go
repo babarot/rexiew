@@ -51,6 +51,9 @@ type Job struct {
 	// agent first, and gives an error when the agent is gone or at a prompt. An
 	// error means that the comments are not sent, though a part may be there.
 	Paste func(ctx context.Context, t text.Prose) error
+	// Submit has the agent begin with the text, or finds out why it is not to.
+	// It is optional, and is called at most once, after a paste that went well.
+	Submit func(ctx context.Context) Submitted
 
 	// Prefix and Worktree are as in Review.
 	Prefix, Worktree string
@@ -68,10 +71,20 @@ type Done struct {
 	Comments []comment.Comment
 	// Sent is for the History. It is nil when nothing was sent.
 	Sent *Sent
+	// Submitted is what came of Job.Submit, when it was called.
+	Submitted Submitted
 	// Left is why the comments that were sent are still in the file. It is no
 	// failure of the send. Until they are out, another rexiew or the next one
 	// can send them again.
 	Left error
+}
+
+// Submitted is what came of having the agent begin with the text.
+type Submitted struct {
+	// State is what the agent does since, and empty when it did not begin.
+	State State
+	// Err is why it did not. The text is in its input all the same.
+	Err error
 }
 
 func (d Done) String() string { return fmt.Sprintf("%d comments sent", len(d.Comments)) }
@@ -98,7 +111,10 @@ func (j Job) LogValue() slog.Value { return j.Comments.LogValue() }
 //  5. Paste it.
 //  6. Take the comments that were sent out of the file, except those that were
 //     rewritten since step 2.
-//  7. Let go of the lock.
+//  7. Submit it, when that is asked for. This is within the lock, so that no
+//     other rexiew of the worktree pastes meanwhile, and after step 6, as it
+//     can take some seconds.
+//  8. Let go of the lock.
 //
 // A comment is in the file until the agent has it. When the program is killed
 // after the paste and before step 6 is over, the comments are back the next
@@ -111,7 +127,7 @@ func (j Job) LogValue() slog.Value { return j.Comments.LogValue() }
 // rexiew is comment.ErrNewer.
 //
 // When ctx ends before the paste is over, nothing is taken out. After it, the
-// send goes on to its end.
+// send goes on to its end, but without step 7.
 func Run(ctx context.Context, j Job) (Done, error) {
 	var d Done
 	set := j.Comments
@@ -172,9 +188,12 @@ func Run(ctx context.Context, j Job) (Done, error) {
 	}
 	set.DeleteUnchanged(d.Comments)
 	unsaved, _ = set.Unsaved()
-	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), takeOutWait)
+	toEnd, done := context.WithTimeout(context.WithoutCancel(ctx), takeOutWait)
 	defer done()
-	r, d.Left = j.Store.Save(ctx, unsaved)
+	r, d.Left = j.Store.Save(toEnd, unsaved)
 	take(r)
+	if j.Submit != nil && ctx.Err() == nil {
+		d.Submitted = j.Submit(ctx)
+	}
 	return d, nil
 }

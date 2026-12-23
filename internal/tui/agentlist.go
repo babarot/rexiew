@@ -191,6 +191,9 @@ func (p *agentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 	words := text.Const("send to which agent?")
 	if !p.m.narrow() {
 		words = text.Concat(text.Const("send "), p.m.count(p.m.set.Len()), text.Const(" to which agent?"))
+		if p.m.settings.Agent.SubmitAfterSend {
+			words = text.Concat(words, text.Const(" enter is pressed there"))
+		}
 	}
 	var lines []draw.Line
 	for _, t := range p.shownNotes() {

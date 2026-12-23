@@ -19,7 +19,8 @@ import (
 // <method>.<block> what a method of a block gives, and events.<n> a named pipe
 // with what the nth rex events writes. It puts what a split was given in split, and runs its
 // command with the environment of another shell, as a pane has it. It puts what the nth paste was given in
-// paste.<n>, and then runs the shell commands of after.<n>, if any.
+// paste.<n>, and then runs the shell commands of after.<n>, if any. A key that
+// was sent goes to keys, and then the commands of after.key run.
 const fakeRex = `#!/bin/sh
 D='%s'
 if [ "$1" = events ]; then
@@ -33,6 +34,7 @@ if [ "$1" = split ]; then
 	while [ "$1" != -- ]; do shift; done; shift
 	env -i PATH=.:/usr/bin:/bin "$@" < /dev/null; exit 0
 fi
+if [ "$1" = send-key ]; then echo "$2 $3" >> "$D/keys"; . "$D/after.key"; exit; fi
 in=$(cat)
 b=${in#*'"block_id":"'}; b=${b%%%%'"'*}
 case "$3" in
@@ -223,6 +225,44 @@ func TestSend(t *testing.T) {
 	if l := p.log(); strings.Contains(l, "which") || strings.Contains(l, "morning") {
 		t.Errorf("the text is in the log:\n%s", l)
 	}
+}
+
+// TestSubmit has the agent begin with what it was sent.
+func TestSubmit(t *testing.T) {
+	t.Parallel()
+	dir, home := repository(t), t.TempDir()
+	gittest.Write(t, home, ".config/rexiew/config.toml", "agent.submit_after_send = true\n")
+	s := newSession(t, 1)
+	s.agent("b1", dir)
+	status := func(state string) string {
+		return `{"records":[{"state":"` + state + `","app":"claude-code","effective_app":"claude-code","owner":{"pid":7,"name":"claude"},"updated_at":"2030-01-02T03:04:05Z"}]}`
+	}
+	s.write("program_status.b1", status("idle"))
+	s.write("working", status("working"))
+	s.write("modes.b1", `{"screen":"alternate","modes":[{"name":"bracketed_paste","number":2004,"set":true}]}`)
+	screen := func(in, column string) string {
+		rule := `\u001b[90m` + strings.Repeat("─", 40) + `\u001b[0m`
+		return `{"content":"` + rule + `\r\n❯ ` + in + `\r\n` + rule + `\r\n\u001b[2;` + column + `H"}`
+	}
+	s.write("format.b1", screen("", "3"))
+	// The input shows how many lines the paste has.
+	s.write("full", screen("[Pasted text #1 +LINES lines]", "COLUMN"))
+	s.write("after.1", `n=$(grep -o '\\n' "$D/paste.1" | wc -l | tr -d ' ')
+sed -e "s/LINES/$n/" -e "s/COLUMN/$((27 + ${#n}))/" "$D/full" > "$D/full.1"
+mv "$D/full.1" "$D/format.b1"
+`)
+	s.write("after.key", `cp "$D/working" "$D/program_status.b1"`)
+	p := s.start(dir, home)
+	p.wants("send + enter → claude")
+	p.comments("begin at once")
+	p.types("s")
+	p.wants("sent 1 comment · claude-code is working", "● 0 unsent")
+	s.wantPasted("b1", "begin at once")
+	if got := s.read("keys"); got != "--block=b1 enter\n" {
+		t.Errorf("the keys are %q", got)
+	}
+	p.types("q")
+	p.ends()
 }
 
 // TestSendBeside sends to the agent of --agent, of two that work here.

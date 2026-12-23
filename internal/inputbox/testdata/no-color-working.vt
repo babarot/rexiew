@@ -1,0 +1,24 @@
+
+❯ hi
+
+⏺ Fake reply.
+
+✻ Cogitated for 0s · done 1:51 AM
+
+❯ Worktree: /src/shop
+
+  cart/cart.go:31
+  +    sum += it.Price
+  Qty can be 0 here.
+  SLOW
+
+⏺
+
+✻ Tempering… (1s · ↓ 3 tokens)
+  ⎿  Tip: Use plan mode to prepare for a complex request before making changes · shift+tab
+     to cycle to plan mode
+                                                            ctrl+y to paste deleted text
+──────────────────────────────────────────────────────────────────────────────────────────
+❯ [0m[7m [0m
+──────────────────────────────────────────────────────────────────────────────────────────
+  ⏸ manual mode on · esc to interrupt[22;3H

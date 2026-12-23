@@ -23,9 +23,14 @@ import (
 // State is what an agent says it does.
 type State string
 
-// Blocked is the state of an agent that waits for an answer. Text that is
-// pasted then ends up in the answer.
-const Blocked State = "blocked"
+const (
+	// Blocked is the state of an agent that waits for an answer. Text that is
+	// pasted then ends up in the answer.
+	Blocked State = "blocked"
+	Working State = "working"
+	// Finished is at rest, after something it did.
+	Finished State = "done"
+)
 
 // Agent is a coding agent in the session of the terminal, as the terminal
 // tells of it. All of its text is from others.

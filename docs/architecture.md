@@ -9,6 +9,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 |---|---|---|---|---|
 | 0 | `internal/diff` | What changed between two texts, as rows: lines, words, hunks and the pairs of the split view | - | `znkr.io/diff` |
 | 0 | `internal/highlight` | What the parts of source code are: keywords, comments and so on, whatever their colors | - | `github.com/alecthomas/chroma/v3` |
+| 0 | `internal/inputbox` | What is in the input of a coding agent, read off its screen: all that is known of how each agent looks | - | `github.com/charmbracelet/x/ansi` |
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
 | 0 | `internal/editor` | The command that opens a file at a line in the editor of the user, whatever the file is called | - | - |
 | 0 | `internal/flock` | The lock of a file, for what several rexiew must not do at the same moment | - | - |
@@ -34,7 +35,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 2 | `internal/install` | Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is | `internal/text`, `internal/xdg` | - |
 | 2 | `internal/release` | The releases of rexiew: whether a newer one is out or installed, what changed in each, and what to tell after an update, once for all panes | `internal/flock`, `internal/state`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/send` | Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent | `internal/comment`, `internal/diff`, `internal/text` | `github.com/charmbracelet/x/ansi` |
-| 2 | `internal/rex` | The Rex terminal, through its rex command, and ps for the programs that Rex does not tell of: the agents of the session, when they change, pasting into one, and a pane beside this one | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
+| 2 | `internal/rex` | The Rex terminal, through its rex command, and ps for the programs that Rex does not tell of: the agents of the session, when they change, pasting into one and pressing enter there, and a pane beside this one | `internal/inputbox`, `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/tui/panetest` | For tests of the panes: the screens in testdata, a theme, and what made-up input is taken from | `internal/tui/draw`, `internal/tui/theme` | - |
 | 2 | `internal/tui/mdrow` | The rows of rendered Markdown in the colors of the theme, for a file and for a message | `internal/highlight`, `internal/markdown`, `internal/text`, `internal/tui/draw`, `internal/tui/theme` | - |
 | 3 | `internal/tui/keyhelp` | The popup with every key, in sections by where the keys work, with the mistakes of the config file about them | `internal/config`, `internal/text`, `internal/tui/draw`, `internal/tui/keymap`, `internal/tui/theme` | - |

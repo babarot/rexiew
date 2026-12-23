@@ -1,0 +1,30 @@
+
+[0m[38;2;215;119;87m ▐[0m[38;2;215;119;87;48;2;0;0;0m▛███▛█[0m   [0m[1mClaude Code[0m [0m[38;2;168;168;168mv2.1.357[0m
+[0m[38;2;215;119;87m▝▜[0m[38;2;215;119;87;48;2;0;0;0m█████[0m[38;2;215;119;87m█▀[0m  [0m[38;2;168;168;168mOpus 5.6 · API Usage Billing[0m
+[0m[38;2;215;119;87m ▝▝   ▝▝ [0m  [0m[38;2;168;168;168m/src/shop[0m
+
+[0m[38;2;215;119;87m▎[0m [0m[1mAuto mode is now Claude Code's default permission mode.[0m
+[0m[38;2;215;119;87m▎[0m [0m[38;2;168;168;168mAuto mode lets Claude handle permission prompts automatically. Claude checks each tool call for [0m
+[0m[38;2;215;119;87m▎[0m [0m[38;2;168;168;168mrisky actions and prompt injection before executing, runs the ones it assesses as lower-risk, and [0m
+[0m[38;2;215;119;87m▎[0m [0m[38;2;168;168;168mblocks the rest.[0m
+[0m[38;2;215;119;87m▎[0m [0m[38;2;168;168;168mhttps://code.claude.com/docs/en/permission-modes[0m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                [0m[38;2;168;168;168m◐ medium · /effort[0m
+[0m[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+❯ 
+[0m[38;2;136;136;136m────────────────────────────────────────────────────────────────────────────────────────────────────[0m
+  [0m[38;2;168;168;168m-- INSERT --[0m [0m[38;2;255;193;7m⏵⏵ auto mode on[0m[38;2;168;168;168m (shift+tab to cycle) · ← for agents[0m[28;3H

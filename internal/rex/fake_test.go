@@ -24,7 +24,9 @@ import (
 //	events.<n>             a named pipe, what the nth rex events writes; 0 is
 //	                       for each that has none of its own
 //	fail.<what>            the shell commands to run instead, what being the
-//	                       name of the answer, or paste.<n> or focus
+//	                       name of the answer, or paste.<n>, focus or send-key
+//	after.<what>           the shell commands to run after paste.<n>, send-key
+//	                       or a method of a block
 //
 // Beside it is a ps that writes the file table, which is empty at first, and
 // has the process 7 in the terminal tty7.
@@ -43,6 +45,8 @@ if [ "$1" = events ]; then
 	exec cat "$D/events.$n"
 fi
 echo "$*" >> "$D/args"
+after() { [ -e "$D/after.$1" ] && . "$D/after.$1"; return 0; }
+if [ "$1" = send-key ]; then run send-key; after send-key; exit; fi
 in=$(cat)
 b=${in#*'"block_id":"'}; b=${b%%%%'"'*}
 case "$3" in
@@ -50,12 +54,12 @@ session.view) run view; cat "$D/view" ;;
 session.focus_block) run focus; echo "$in" > "$D/focus"; echo '{"revision":2}' ;;
 block.event)
 	n=1; while [ -e "$D/paste.$n" ]; do n=$((n+1)); done; printf '%%s' "$in" > "$D/paste.$n"
-	run "paste.$n"; echo '{}' ;;
+	run "paste.$n"; after "paste.$n"; echo '{}' ;;
 block.method)
 	m=${in#*'"method":"'}; m=${m%%%%'"'*}
 	run "$m.$b"
 	[ -e "$D/$m.$b" ] || { echo "Error: stream response \"control-3\" failed: block not found: $b (status=404 code=not_found)" >&2; exit 3; }
-	cat "$D/$m.$b" ;;
+	cat "$D/$m.$b"; after "$m.$b" ;;
 *) echo "Error: what is $*" >&2; exit 2 ;;
 esac
 `
@@ -102,6 +106,8 @@ func newFake(t *testing.T) *fake {
 	}
 	c.limits.restart, c.limits.spacing = 20*time.Millisecond, 20*time.Millisecond
 	c.limits.roots = time.Hour
+	c.limits.take, c.limits.begin, c.limits.look = 400*time.Millisecond, 400*time.Millisecond, 5*time.Millisecond
+	c.limits.fresh = time.Minute // this computer may be busy
 	c.limits.minRetry, c.limits.maxRetry = 20*time.Millisecond, 100*time.Millisecond
 	f.Client = c
 	f.view(tab("w1", "t", "b1:x"))

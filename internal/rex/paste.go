@@ -63,50 +63,65 @@ func (e *PasteError) Unwrap() error { return e.Err }
 // first part is of that look, and one from then on is a *PasteError. No error
 // has any of the text in it.
 func (c *Client) Paste(ctx context.Context, a Agent, t text.Prose) error {
-	s := t.String()
-	if len(s) > MaxPaste {
-		return fmt.Errorf("%w: %d KB is over %d KB", ErrTooLarge, (len(s)+1023)>>10, MaxPaste>>10)
+	parts, err := partsOf(t)
+	if err != nil {
+		return err
 	}
-	parts := split(s, maxPart)
+	_, err = c.pasteParts(ctx, a, parts, c.ready)
+	return err
+}
+
+// pasteParts pastes the parts, each after a look, and gives the process that
+// has them.
+func (c *Client) pasteParts(ctx context.Context, a Agent, parts []string, look func(context.Context, Agent) (atFront, error)) (*process, error) {
 	var into *process
 	for i, part := range parts {
-		p, err := c.ready(ctx, a)
-		if err == nil && i > 0 && !p.is(into) {
+		f, err := look(ctx, a)
+		if err == nil && i > 0 && !f.is(into) {
 			err = ErrClosed // something else than what has the first parts
 		}
 		if err != nil && i == 0 {
-			return err
+			return nil, err
 		}
 		if err == nil {
-			into = p
+			into = f.process
 			err = c.paste(ctx, a.Block, part)
 		}
 		if err != nil {
-			return &PasteError{Arrived: i, Parts: len(parts), Err: err}
+			return nil, &PasteError{Arrived: i, Parts: len(parts), Err: err}
 		}
 	}
-	return nil
+	return into, nil
 }
 
-// ready is the process that has the terminal of a, and fails unless a is there
-// and takes a text.
-func (c *Client) ready(ctx context.Context, a Agent) (*process, error) {
+// atFront is an agent that is there and takes a text: the process that has its
+// terminal, and what it says it does.
+type atFront struct {
+	*process
+	owner *process // who told of the state; nil when Rex does not know
+	state State
+	// whole tells that it has all of the terminal, and leaves no rows behind.
+	whole bool
+}
+
+// ready is a as it is now, and fails unless it is there and takes a text.
+func (c *Client) ready(ctx context.Context, a Agent) (atFront, error) {
 	var (
-		wg    sync.WaitGroup
-		v     view
-		r     *record
-		p     processes
-		takes bool
-		errs  [4]error
+		wg   sync.WaitGroup
+		v    view
+		r    *record
+		p    processes
+		m    termModes
+		errs [4]error
 	)
 	wg.Go(func() { v, errs[0] = c.view(ctx) })
 	wg.Go(func() { r, errs[1] = c.status(ctx, a.Block) })
 	wg.Go(func() { p, errs[2] = c.processes(ctx, a.Block) })
-	wg.Go(func() { takes, errs[3] = c.takesPaste(ctx, a.Block) })
+	wg.Go(func() { m, errs[3] = c.modes(ctx, a.Block) })
 	wg.Wait()
 	for _, err := range errs {
 		if errors.Is(err, errNoBlock) {
-			return nil, ErrClosed
+			return atFront{}, ErrClosed
 		}
 	}
 	noMode := errors.Is(errs[3], errNoMethod)
@@ -114,39 +129,39 @@ func (c *Client) ready(ctx context.Context, a Agent) (*process, error) {
 		errs[3] = nil
 	}
 	if err := cmp.Or(errs[:]...); err != nil {
-		return nil, err
+		return atFront{}, err
 	}
 	// Rex keeps a pane that was closed for about a minute, to undo that, and
 	// its program goes on where no one sees it.
 	panes := v.panes(c.self)
 	i := slices.IndexFunc(panes, func(p pane) bool { return p.id == a.Block })
 	if i < 0 {
-		return nil, ErrClosed
+		return atFront{}, ErrClosed
 	}
 	if app, ok := r.app(); !ok || app != a.App {
-		return nil, ErrClosed
+		return atFront{}, ErrClosed
 	}
 	var began time.Time
 	if panes[i].local && p.shellReports(r) {
 		// Last, as the shell can take the place of its program at any time.
 		s, err := c.look(ctx, []shell{{pid: p.Foreground.PID}})
 		if err != nil {
-			return nil, err
+			return atFront{}, err
 		}
 		began = s[0].began
 	}
 	if there, _ := p.runs(r, panes[i].local, began); !there {
-		return nil, ErrClosed
+		return atFront{}, ErrClosed
 	}
 	switch {
 	case r.State.known() == Blocked:
-		return nil, ErrAtPrompt
+		return atFront{}, ErrAtPrompt
 	case noMode:
-		return nil, fmt.Errorf("%w: this Rex does not tell whether it does", ErrTakesNoPaste)
-	case !takes:
-		return nil, ErrTakesNoPaste
+		return atFront{}, fmt.Errorf("%w: this Rex does not tell whether it does", ErrTakesNoPaste)
+	case !m.takesPaste():
+		return atFront{}, ErrTakesNoPaste
 	}
-	return p.Foreground, nil
+	return atFront{p.Foreground, r.Owner, r.State, m.Screen == "alternate"}, nil
 }
 
 func (c *Client) paste(ctx context.Context, block, part string) error {
@@ -183,6 +198,15 @@ func withoutText(ctx context.Context, err error) error {
 		return fmt.Errorf("rex did not answer: %w", context.DeadlineExceeded)
 	}
 	return errors.New("rex failed")
+}
+
+// partsOf is t in parts that can be pasted.
+func partsOf(t text.Prose) ([]string, error) {
+	s := t.String()
+	if len(s) > MaxPaste {
+		return nil, fmt.Errorf("%w: %d KB is over %d KB", ErrTooLarge, (len(s)+1023)>>10, MaxPaste>>10)
+	}
+	return split(s, maxPart), nil
 }
 
 // split cuts s into parts of at most limit bytes of JSON each. A part ends

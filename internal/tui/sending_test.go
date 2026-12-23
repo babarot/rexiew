@@ -65,6 +65,127 @@ func TestSendStays(t *testing.T) {
 	})
 }
 
+func submits(o *Options) { o.Settings.Agent.SubmitAfterSend = true }
+
+// TestSubmit has the agent begin after a send, or tells why it did not. The
+// comments are sent either way.
+func TestSubmit(t *testing.T) {
+	t.Parallel()
+	for want, did := range map[string]send.Submitted{
+		"sent 1 comment · claude is working":                                                    {State: send.Working},
+		"sent 1 comment · claude asks something":                                                {State: send.Blocked},
+		"sent 1 comment · claude has taken it":                                                  {State: send.Finished},
+		"sent 1 comment to claude · it closed then":                                             {Err: ErrAgentGone},
+		"sent 1 comment to claude · answer its prompt first, then press enter there":            {Err: ErrAtPrompt},
+		"sent 1 comment to claude · press enter there: its input had text before":               {Err: fmt.Errorf("x: %w", ErrHadText)},
+		"sent 1 comment to claude · press enter there: it was not at rest":                      {Err: ErrBusy},
+		"sent 1 comment to claude · press enter there: the review is long":                      {Err: ErrLong},
+		"sent 1 comment to claude · press enter there: its input could not be read":             {Err: ErrInput},
+		"sent 1 comment to claude · press enter there: its input does not show just the review": {Err: ErrNotTaken},
+		"sent 1 comment to claude · press enter there: the review is still in its input":        {Err: ErrNotBegun},
+		"sent 1 comment to claude · look there whether it began: enter was pressed":             {Err: fmt.Errorf("%w: %w", ErrNotKnown, context.Canceled)},
+		"sent 1 comment to claude · look there whether enter was pressed: Rex did not tell":     {Err: ErrPress},
+		"sent 1 comment to claude · press enter there":                                          {Err: errors.New("no luck")},
+	} {
+		in(t, 170, 40, submits, func(w *world) {
+			w.files(shop()...)
+			w.want("rexiew // send + enter → claude · cart-total")
+			w.writes("Total()", "here")
+			w.rex.submitted = did
+			w.keys("s")
+			w.want(want)
+			w.wantSent(claude.ID, []string{"here"})
+			w.wantTexts()
+			w.wantKept()
+			if w.rex.enters != 1 || len(w.rex.focused) != 1 {
+				t.Errorf("%d times enter, focus %q", w.rex.enters, w.rex.focused)
+			}
+			w.keys("s")
+			w.want("no comments yet")
+			if w.rex.enters != 1 {
+				t.Error("enter was pressed again")
+			}
+		})
+	}
+}
+
+// TestSubmitNot has no enter: it is not asked for, or nothing was pasted.
+func TestSubmitNot(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.writes("Total()", "here")
+		w.keys("s")
+		w.want("sent 1 comment to claude")
+		if w.rex.enters != 0 {
+			t.Error("enter was pressed")
+		}
+	})
+	for _, fails := range []error{ErrAtPrompt, &PartlyError{1, 2, errors.New("x")}} {
+		in(t, 170, 40, submits, func(w *world) {
+			w.files(shop()...)
+			w.writes("Total()", "here")
+			w.rex.fails = fails
+			w.keys("s")
+			w.wantTexts("here")
+			if w.rex.enters != 0 {
+				t.Error("enter was pressed")
+			}
+		})
+	}
+}
+
+// TestSubmitPicked asks first when the agent is not known to be here, and says
+// that enter follows.
+func TestSubmitPicked(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, submits, func(w *world) {
+		w.files(shop()...)
+		w.agents(elsewhere)
+		w.writes("Total()", "here")
+		w.rex.submitted = send.Submitted{State: send.Working}
+		w.keys("s")
+		w.want("send 1 comment to which agent? enter is pressed there")
+		if w.rex.enters != 0 {
+			t.Fatal("enter was pressed before one was picked")
+		}
+		w.pass(time.Second)
+		w.keys("1")
+		w.want("claude is working")
+		w.wantSent(elsewhere.ID, []string{"here"})
+	})
+}
+
+// TestSubmitStops presses no enter once the program is to end.
+func TestSubmitStops(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, submits, func(w *world) {
+		w.files(shop()...)
+		w.writes("Total()", "here")
+		w.rex.pasting, w.rex.submitting = time.Second, time.Second
+		w.keys("s", "q")
+		w.pass(5 * time.Second)
+		if !w.quit || w.rex.enters != 0 {
+			t.Errorf("quit %v, %d times enter", w.quit, w.rex.enters)
+		}
+		w.wantKept()
+	})
+	in(t, 170, 40, submits, func(w *world) {
+		w.files(shop()...)
+		w.writes("Total()", "here")
+		w.rex.submitting = time.Hour
+		w.keys("s")
+		w.pass(time.Second)
+		if err, cut := w.m.finish(context.Background(), &bytes.Buffer{}); err != nil || cut != nil {
+			t.Errorf("finish gave %v, %v", err, cut)
+		}
+		if w.rex.enters != 0 {
+			t.Error("enter was pressed")
+		}
+		w.wantKept()
+	})
+}
+
 // TestSendReadsAnew has a file change that the screen does not know of yet.
 func TestSendReadsAnew(t *testing.T) {
 	t.Parallel()

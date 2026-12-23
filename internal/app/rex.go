@@ -54,6 +54,17 @@ func (a *rexAgents) Paste(ctx context.Context, to send.Agent, t text.Prose) erro
 	return pasteError(a.client.Paste(ctx, toRex(to), t))
 }
 
+func (a *rexAgents) PasteToSubmit(ctx context.Context, to send.Agent, t text.Prose) (func(context.Context) send.Submitted, error) {
+	submit, err := a.client.PasteToSubmit(ctx, toRex(to), t)
+	if err != nil {
+		return nil, pasteError(err)
+	}
+	return func(ctx context.Context) send.Submitted {
+		state, err := submit(ctx)
+		return send.Submitted{State: send.State(state), Err: pasteError(err)}
+	}, nil
+}
+
 func (a *rexAgents) Focus(ctx context.Context, to send.Agent) error {
 	return a.client.Focus(ctx, toRex(to))
 }
@@ -84,6 +95,14 @@ func pasteError(err error) error {
 		{rex.ErrAtPrompt, tui.ErrAtPrompt},
 		{rex.ErrTakesNoPaste, tui.ErrTakesNoPaste},
 		{rex.ErrTooLarge, send.ErrTooLarge},
+		{rex.ErrInput, tui.ErrInput},
+		{rex.ErrHadText, tui.ErrHadText},
+		{rex.ErrBusy, tui.ErrBusy},
+		{rex.ErrLong, tui.ErrLong},
+		{rex.ErrNotTaken, tui.ErrNotTaken},
+		{rex.ErrNotBegun, tui.ErrNotBegun},
+		{rex.ErrNotKnown, tui.ErrNotKnown},
+		{rex.ErrPress, tui.ErrPress},
 	} {
 		if errors.Is(err, e.rex) {
 			return fmt.Errorf("%w: %w", e.screen, err)

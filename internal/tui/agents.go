@@ -25,6 +25,10 @@ type Agents interface {
 	// Paste puts t into the input of an agent, after another look at it. Its
 	// errors wrap those below, and have none of the text.
 	Paste(ctx context.Context, to send.Agent, t text.Prose) error
+	// PasteToSubmit is Paste, and gives what to call once to have enter pressed
+	// after it. That presses it only when it does no harm, and tells what came
+	// of it, with the errors below; once its ctx ends it presses nothing.
+	PasteToSubmit(ctx context.Context, to send.Agent, t text.Prose) (submit func(context.Context) send.Submitted, err error)
 	// Focus moves the keyboard to the pane of an agent.
 	Focus(ctx context.Context, to send.Agent) error
 }
@@ -40,6 +44,21 @@ var (
 	ErrAgentGone    = errors.New("the agent is closed")
 	ErrAtPrompt     = errors.New("the agent is at a prompt")
 	ErrTakesNoPaste = errors.New("the agent takes no paste now")
+)
+
+// Why enter was not pressed after a paste, beside the first two above.
+var (
+	ErrInput    = errors.New("the input of the agent cannot be read")
+	ErrHadText  = errors.New("there was text in the input")
+	ErrBusy     = errors.New("the agent is not at rest")
+	ErrLong     = errors.New("too long to press enter after it")
+	ErrNotTaken = errors.New("the text is not seen in the input")
+	// ErrNotBegun is for an agent that has the text in its input after enter,
+	// ErrNotKnown for one that may have begun, and ErrPress for an enter that
+	// may not have been pressed.
+	ErrNotBegun = errors.New("the agent did not begin")
+	ErrNotKnown = errors.New("the agent may not have begun")
+	ErrPress    = errors.New("enter may not be pressed")
 )
 
 // PartlyError is the error of a paste that failed on its way. Arrived of Parts
@@ -111,7 +130,7 @@ func (m *model) sendTarget(room int) (draw.Line, draw.Places) {
 	labels := []draw.Label{
 		m.label(text.Const("rexiew"), ink.Heading, true, ""),
 		m.label(text.Const(" // "), ink.Faint, false, ""),
-		m.label(text.Const("send → "), ink.Faint, false, keymap.SendTo),
+		m.label(m.sendWords(), ink.Faint, false, keymap.SendTo),
 	}
 	used, _ := m.pen.Labels(labels...)
 	room -= used.Width() + 1
@@ -120,4 +139,13 @@ func (m *model) sendTarget(room int) (draw.Line, draw.Places) {
 	}
 	labels = append(labels, m.label(m.cut(words, room), ink.Text, false, keymap.SendTo), m.label(text.Const(" "), nil, false, ""))
 	return m.pen.Labels(labels...)
+}
+
+// sendWords come before who gets the comments. They tell whether the agent is
+// to begin at once.
+func (m *model) sendWords() text.Line {
+	if m.settings.Agent.SubmitAfterSend {
+		return text.Const("send + enter → ")
+	}
+	return text.Const("send → ")
 }

@@ -113,8 +113,9 @@ const (
 
 // Agent is how comments are sent.
 type Agent struct {
-	ReviewPrefix   string
-	FocusAfterSend bool
+	ReviewPrefix    string
+	FocusAfterSend  bool
+	SubmitAfterSend bool
 }
 
 // Open is the commands that open things outside rexiew. An empty one leaves
@@ -251,6 +252,9 @@ func All() []Setting {
 		{Name: "agent.focus_after_send", Kind: Bool,
 			Does:  "Go to the agent's pane after sending.",
 			field: func(s *Settings) any { return &s.Agent.FocusAfterSend }},
+		{Name: "agent.submit_after_send", Kind: Bool,
+			Does:  "Press enter in the agent's pane after sending, so that it begins at once. That is done only when the agent is at rest and had nothing in its input, and only for Claude Code; else the screen tells why not.",
+			field: func(s *Settings) any { return &s.Agent.SubmitAfterSend }},
 
 		{Name: "open.editor", Kind: Text, check: checkEditor,
 			Does:  "The command that opens a file at a line, such as code -g {file}:{line}. In quotes with other words, as in sh -c '…', they are \"$REXIEW_FILE\" and \"$REXIEW_LINE\". Empty, it is $VISUAL, $EDITOR or Git's core.editor.",

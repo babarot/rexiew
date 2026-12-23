@@ -59,6 +59,12 @@ type limits struct {
 	// After an ask that failed the wait for the same thing starts at minRetry
 	// and doubles up to maxRetry.
 	minRetry, maxRetry time.Duration
+
+	// For the enter after a paste: how long the agent may take to have the text
+	// in its input and to begin with it, and the time between two looks. The
+	// screen and the state are of no use for enter when they took longer than
+	// fresh, and enter may take as long as press.
+	take, begin, look, fresh, press time.Duration
 }
 
 var defaultLimits = limits{
@@ -69,6 +75,11 @@ var defaultLimits = limits{
 	shells:   10 * time.Second, // no event tells that the program ended
 	minRetry: 2 * time.Second,
 	maxRetry: time.Minute,
+	take:     3 * time.Second,
+	begin:    5 * time.Second,
+	look:     100 * time.Millisecond,
+	fresh:    300 * time.Millisecond,
+	press:    2 * time.Second,
 }
 
 // New makes a Client from the environment that Rex gives to the programs in
@@ -180,10 +191,15 @@ func (c *Client) cmd(args ...string) run.Cmd {
 
 // blockCall calls a method that the block itself has.
 func (c *Client) blockCall(ctx context.Context, block, method string, reply any) error {
+	return c.blockCallWith(ctx, block, method, nil, reply)
+}
+
+func (c *Client) blockCallWith(ctx context.Context, block, method string, args map[string]any, reply any) error {
 	return c.call(ctx, "block.method", struct {
-		Block  string `json:"block_id"`
-		Method string `json:"method"`
-	}{block, method}, reply)
+		Block  string         `json:"block_id"`
+		Method string         `json:"method"`
+		Args   map[string]any `json:"args,omitempty"`
+	}{block, method, args}, reply)
 }
 
 // view asks which blocks the session has and in which tabs.
@@ -223,23 +239,31 @@ func (c *Client) processes(ctx context.Context, block string) (processes, error)
 	return p, err
 }
 
-// takesPaste asks whether the program in a block has told the terminal that it
-// tells a paste from typing. Without that the terminal types the text, and
-// each newline in it is a press of enter.
-func (c *Client) takesPaste(ctx context.Context, block string) (bool, error) {
-	var reply struct {
-		Modes []struct {
-			Number int  `json:"number"`
-			ANSI   bool `json:"ansi"` // of another kind, numbered apart
-			Set    bool `json:"set"`
-		} `json:"modes"`
-	}
+// termModes are how the terminal of a block is set by the program in it.
+type termModes struct {
+	Screen string `json:"screen"` // "alternate" for a program that takes all of it
+	Modes  []struct {
+		Number int  `json:"number"`
+		ANSI   bool `json:"ansi"` // of another kind, numbered apart
+		Set    bool `json:"set"`
+	} `json:"modes"`
+}
+
+func (c *Client) modes(ctx context.Context, block string) (termModes, error) {
+	var m termModes
+	err := c.blockCall(ctx, block, "modes", &m)
+	return m, err
+}
+
+// takesPaste tells whether the program has told the terminal that it tells a
+// paste from typing. Without that the terminal types the text, and each
+// newline in it is a press of enter.
+func (t termModes) takesPaste() bool {
 	const bracketedPaste = 2004
-	err := c.blockCall(ctx, block, "modes", &reply)
-	for _, m := range reply.Modes {
+	for _, m := range t.Modes {
 		if m.Number == bracketedPaste && !m.ANSI && m.Set {
-			return true, err
+			return true
 		}
 	}
-	return false, err
+	return false
 }
