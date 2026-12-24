@@ -50,6 +50,12 @@ rex.layout.block{
 }
 ```
 
+## New versions
+
+Once a day rexiew asks GitHub which release is the latest, and tells you once when there is a new one. The request says nothing about you or your repository. `check = false` under `[release]`, or `REXIEW_NO_UPDATE_CHECK=1` in the environment, stops it. rexiew never updates itself: `?` shows how to, and `w` there shows what is new.
+
+Only a released build looks. One that you built from the source, `go install` among them, does not ask and does not tell.
+
 ## With Nix
 
 Files in the Nix store cannot be written, so `rexiew install` leaves them alone and says so. With home-manager, put them in place yourself. The package has the module, with its own path in it:

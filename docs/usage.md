@@ -21,6 +21,11 @@ What the Changes tab compares is the scope. `shift+tab` goes to the next one:
 | last turn | what changed since the agent last began to work. This needs Rex, which tells when an agent begins. A turn that began before rexiew ran is not known. |
 | commits | one commit or several. `G` lists them, `v` there chooses a range, and `enter` shows it. `shift+tab` comes by here only after that. |
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="demo/scopes-light.gif">
+  <img src="demo/scopes-dark.gif" alt="From what is not committed to all of the branch, and then to one commit from the list">
+</picture>
+
 The diff is read again by itself when files change. `r` reads it at once.
 
 In a diff:
@@ -41,11 +46,23 @@ In a diff:
 
 In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request is then one text to scroll, with the names of its sections above it and buttons at each comment.
 
+`/` searches the names of the files first. `tab` goes on to what is in them:
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="demo/search-light.gif">
+  <img src="demo/search-dark.gif" alt="A search by name and then in the code, and the line that was found is opened">
+</picture>
+
 ## Commenting
 
 `c` opens a box below the line of the cursor. For several lines press `v` and move, or drag over the line numbers, and then `c`. `enter` saves the comment, `shift+enter` starts a new line, and `esc` cancels.
 
 `n` and `N` go to the next and the previous comment, `e` on one edits it, and `d` pressed twice deletes it. `C` lists the comments of all files.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="demo/comment-light.gif">
+  <img src="demo/comment-dark.gif" alt="A comment on four lines, another one, and the way back to the first through the list">
+</picture>
 
 A comment stays at its lines while the file around them changes. When the lines themselves are changed it stays in their place and is marked as stale, for the agent as well.
 

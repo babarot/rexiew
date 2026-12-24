@@ -1,0 +1,12 @@
+
+Hide
+Type "exec ./start bash --noprofile --norc"
+Enter
+Sleep 1s
+Type "clear"
+Enter
+Sleep 500ms
+Type "rexiew"
+Enter
+Wait+Screen /cart\.go/
+Sleep 700ms

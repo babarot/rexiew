@@ -1,0 +1,34 @@
+{
+  "data": {
+    "repository": {
+      "id": "1",
+      "name": "shop",
+      "owner": {
+        "login": "shop"
+      },
+      "defaultBranchRef": {
+        "name": "main"
+      },
+      "open": {
+        "totalCount": 1,
+        "nodes": [
+          {
+            "number": 12,
+            "headRefOid": "@HEAD@",
+            "isCrossRepository": false,
+            "headRepositoryOwner": {
+              "login": "shop"
+            },
+            "headRepository": {
+              "id": "1"
+            }
+          }
+        ]
+      },
+      "over": {
+        "totalCount": 0,
+        "nodes": []
+      }
+    }
+  }
+}

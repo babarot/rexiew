@@ -1,5 +1,5 @@
-// rexiew reviews diffs in a Rex pane and sends the comments written on them
-// to the coding agent beside it.
+// rexiew shows the diff of a coding agent in Rex to review it, and sends the
+// comments back to the agent.
 package main
 
 import (

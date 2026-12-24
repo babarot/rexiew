@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stands in for the gh command while a demo is recorded: it knows one pull
+# request, whose answers are beside it, and asks nobody.
+D=$(cd "$(dirname "$0")" && pwd)
+case "$(cat)" in
+*defaultBranchRef*) cat "$D/find.json" ;;
+*'pullRequest(number'*) cat "$D/read.json" ;;
+*) echo "the stand-in knows no $*" >&2; exit 1 ;;
+esac

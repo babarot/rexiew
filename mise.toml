@@ -40,5 +40,5 @@ description = "Write THIRD_PARTY_LICENSES again, after a change of the dependenc
 run = "go test -run TestThirdPartyLicenses -update ."
 
 [tasks.demo]
-description = "Record the demo of the README with VHS into docs/demo.gif"
+description = "Record the demos of the docs with VHS into docs/demo"
 run = "demo/record.sh"

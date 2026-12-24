@@ -56,7 +56,7 @@ nix:
       name: nur-packages
       token: "{{ .Env.NUR_GITHUB_TOKEN }}"
     homepage: https://github.com/babarot/rexiew
-    description: Review diffs in a Rex pane and send your comments to the coding agent beside it
+    description: Review your coding agent's diff in Rex, and send your comments back to it
     license: mit
     main_program: rexiew
     # The path in the Lua module leads to this very package, so that a Nix

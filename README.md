@@ -1,10 +1,21 @@
 # rexiew
 
-Review diffs in a [Rex](https://www.superlogical.com/rex) pane and send your comments to the coding agent beside it.
+Review your coding agent's diff in [Rex](https://www.superlogical.com/rex), and send your comments back to it.
 
-![A diff in rexiew: a comment is written on a line and sent to the agent, and the diff shows what the agent changed about it](docs/demo.gif)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/demo/review-light.gif">
+  <img src="docs/demo/review-dark.gif" alt="A diff in rexiew: a comment is written on a line and sent to the agent, and the diff shows what the agent changed about it">
+</picture>
 
-rexiew shows what an agent changed in a Git repository, and follows the files as they change. You write comments on lines, and it pastes all of them into the input of the agent, each with its place and its code. It runs on macOS and Linux and needs `git`.
+Rex is a terminal, and rexiew runs in a pane of it, next to the agent:
+
+- The diff follows the files while the agent works. Look at all that is not committed, the whole branch, some commits, or only the last turn of the agent.
+- Comment on a line or on several. All comments go into the input of the agent at once, each with its place and its code.
+- Comments that are not sent are still there the next time, at their lines, also when the files changed meanwhile.
+- Read the pull request of the branch, and pass a comment of a reviewer on to the agent.
+- Use it with the keys or the mouse, on a wide screen or on a phone.
+
+It runs on macOS and Linux and needs `git`. Outside of Rex it works as well: `y` copies the comments, for you to paste.
 
 ## Install
 
@@ -38,6 +49,8 @@ rex config reload
 
 That sets the key `shift+cmd+r`, which opens rexiew beside the pane you are in, and closes it again. [docs/install.md](docs/install.md) tells which files are written, how to change the key or have rexiew in a layout, and how to do it with home-manager. `rexiew uninstall` takes it out of Rex.
 
+A released build asks GitHub once a day for a newer version, and tells you once when there is one. [docs/install.md](docs/install.md#new-versions) tells how to stop that.
+
 ## A review
 
 1. Press `shift+cmd+r` in the pane of the agent. The changes that are not committed show. `shift+tab` goes on to those of the branch, and then to those of the last turn of the agent.
@@ -47,6 +60,24 @@ That sets the key `shift+cmd+r`, which opens rexiew beside the pane you are in, 
 5. The diff follows what the agent does. Its last turn is a scope of its own, so you can look at only what it did about your comments.
 
 Comments that are not sent are kept when you quit, and are back the next time. [docs/usage.md](docs/usage.md) has more on each step, on reading the pull request, and on using rexiew outside of Rex.
+
+## The pull request
+
+`3` shows the pull request of the branch: its description, comments, reviews and checks. `enter` on a comment goes to its line, and `c` begins a comment for the agent that quotes it. GitHub is read with `gh`, and GitLab with `glab`.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/demo/pull-request-light.gif">
+  <img src="docs/demo/pull-request-dark.gif" alt="The pull request in rexiew: a comment of a reviewer is opened at its line, and quoted in a comment for the agent">
+</picture>
+
+## On a phone
+
+In less than 80 columns rexiew shows one thing at a time, and the pull request as one text to scroll. The names of the tabs and the buttons can be tapped.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/demo/phone-light.gif">
+  <img src="docs/demo/phone-dark.gif" width="360" alt="rexiew in a narrow terminal: a file is chosen from the list, and the pull request is scrolled and a comment quoted">
+</picture>
 
 ## Keys
 
@@ -72,6 +103,11 @@ The mouse works as well: a double click comments on a line, and a drag over the 
 
 `,` opens the settings one changes most. A value applies at once, and `s` saves it to `~/.config/rexiew/config.toml`. The others, and the keys, are set in that file. rexiew runs without it, and takes a change of it without a restart.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/demo/settings-light.gif">
+  <img src="docs/demo/settings-dark.gif" alt="The settings of rexiew: the theme and the place of the list of files change at once, and are saved">
+</picture>
+
 ```toml
 [diff]
 view = "split"
@@ -82,19 +118,11 @@ send = ["s", "ctrl+s"]
 
 [docs/settings.md](docs/settings.md) lists all settings, and `rexiew config reference` prints them.
 
-### Having the agent begin at once
-
-rexiew does not press enter for you. With `agent.submit_after_send = true` it does, right after the paste. Enter at the wrong moment does harm: it answers a question the agent has just asked, or sends what you were typing there. So rexiew presses it only for Claude Code, only when that is at rest, had nothing in its input before, and has the review and nothing else there now. If any of this cannot be seen, the review stays in the input, and rexiew tells why. A small gap between that look and the enter remains, which is why this is off by default. [More about it](docs/usage.md#pressing-enter-for-you).
-
-## New versions
-
-Once a day rexiew asks GitHub which release is the latest, and tells you once when there is a new one. The request says nothing about you or your repository. `check = false` under `[release]`, or `REXIEW_NO_UPDATE_CHECK=1` in the environment, stops it. rexiew never updates itself: `?` shows how to, and `w` there shows what is new.
-
-Only a released build looks. One that you built from the source, `go install` among them, does not ask and does not tell.
+rexiew does not press enter in the input of the agent, so that you can read the review there first. `agent.submit_after_send = true` has it do so, for Claude Code. [Read when it does](docs/usage.md#pressing-enter-for-you) before you turn it on.
 
 ## Development
 
-[mise](https://mise.jdx.dev/) runs the tasks: `mise run test`, `mise run lint` and `mise run build`. `mise run demo` records the demo above, in a made-up repository. [docs/architecture.md](docs/architecture.md) tells how the code is laid out.
+[mise](https://mise.jdx.dev/) runs the tasks: `mise run test`, `mise run lint` and `mise run build`. `mise run demo` records the demos, in a made-up repository. [docs/architecture.md](docs/architecture.md) tells how the code is laid out.
 
 ## Acknowledgements
 
@@ -104,5 +132,3 @@ Only a released build looks. One that you built from the source, `go install` am
 ## License
 
 [MIT](LICENSE)
-
-The program has other open source code built into it. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) has the licenses of that.

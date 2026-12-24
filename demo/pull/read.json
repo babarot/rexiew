@@ -1,0 +1,177 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "number": 12,
+        "title": "Charge for shipping",
+        "state": "OPEN",
+        "isDraft": false,
+        "url": "https://github.com/shop/shop/pull/12",
+        "createdAt": "@3h@",
+        "body": "Sending a cart is no longer free for everyone.\n\n- 4.90 for a small cart\n- free when the total is **more than 50.00**\n\nThe table in the README tells the same.",
+        "mergeable": "MERGEABLE",
+        "reviewDecision": "CHANGES_REQUESTED",
+        "headRefName": "shipping",
+        "baseRefName": "main",
+        "headRefOid": "@HEAD@",
+        "author": {
+          "login": "ann"
+        },
+        "reviews": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "author": {
+                "login": "mika"
+              },
+              "state": "CHANGES_REQUESTED",
+              "submittedAt": "@20m@",
+              "url": "https://github.com/shop/shop/pull/12",
+              "body": "Nearly there. See the comment on the limit."
+            }
+          ]
+        },
+        "comments": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "author": {
+                "login": "ken"
+              },
+              "createdAt": "@1h@",
+              "url": "https://github.com/shop/shop/pull/12",
+              "isMinimized": false,
+              "state": "SUBMITTED",
+              "body": "Does this go out before the sale?"
+            }
+          ]
+        },
+        "reviewThreads": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "path": "cart/shipping.go",
+              "line": 5,
+              "startLine": null,
+              "originalLine": 5,
+              "originalStartLine": null,
+              "diffSide": "RIGHT",
+              "startDiffSide": null,
+              "subjectType": "LINE",
+              "isResolved": false,
+              "isOutdated": false,
+              "first": {
+                "totalCount": 1,
+                "nodes": [
+                  {
+                    "diffHunk": "@@ -0,0 +1,9 @@\n+package cart\n+\n+// Shipping is what it costs to send the cart, in cents.\n+func (c *Cart) Shipping() int {\n+\tif c.Total() > 5000 {"
+                  }
+                ]
+              },
+              "comments": {
+                "totalCount": 2,
+                "nodes": [
+                  {
+                    "author": {
+                      "login": "mika"
+                    },
+                    "createdAt": "@40m@",
+                    "url": "https://github.com/shop/shop/pull/12",
+                    "isMinimized": false,
+                    "state": "SUBMITTED",
+                    "body": "Should a cart of exactly 50.00 be free as well?"
+                  },
+                  {
+                    "author": {
+                      "login": "ann"
+                    },
+                    "createdAt": "@38m@",
+                    "url": "https://github.com/shop/shop/pull/12",
+                    "isMinimized": false,
+                    "state": "SUBMITTED",
+                    "body": "Yes, that is how the shop page reads."
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "commits": {
+          "totalCount": 1,
+          "nodes": [
+            {
+              "commit": {
+                "oid": "@HEAD@",
+                "statusCheckRollup": {
+                  "contexts": {
+                    "pageInfo": {
+                      "hasNextPage": false,
+                      "endCursor": ""
+                    },
+                    "totalCount": 3,
+                    "nodes": [
+                      {
+                        "name": "test",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "startedAt": "@40m@",
+                        "completedAt": "@38m@",
+                        "detailsUrl": "https://github.com/shop/shop/pull/12",
+                        "title": "",
+                        "summary": "",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "event": "pull_request",
+                            "workflow": {
+                              "name": "CI"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "name": "lint",
+                        "status": "COMPLETED",
+                        "conclusion": "SUCCESS",
+                        "startedAt": "@40m@",
+                        "completedAt": "@38m@",
+                        "detailsUrl": "https://github.com/shop/shop/pull/12",
+                        "title": "",
+                        "summary": "",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "event": "pull_request",
+                            "workflow": {
+                              "name": "CI"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "name": "e2e",
+                        "status": "COMPLETED",
+                        "conclusion": "FAILURE",
+                        "startedAt": "@40m@",
+                        "completedAt": "@38m@",
+                        "detailsUrl": "https://github.com/shop/shop/pull/12",
+                        "title": "checkout: the total lacks shipping",
+                        "summary": "",
+                        "checkSuite": {
+                          "workflowRun": {
+                            "event": "pull_request",
+                            "workflow": {
+                              "name": "CI"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
