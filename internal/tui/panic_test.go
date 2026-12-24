@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,15 +61,17 @@ func runItself(t *testing.T, test string, rows uint16, env string) *itself {
 	return &itself{t: t, cmd: cmd, pty: f}
 }
 
-// until reads until s is written from now on.
-func (i *itself) until(s string) {
+// until reads until all of parts are written from now on, in any order.
+func (i *itself) until(parts ...string) {
 	i.t.Helper()
 	b := make([]byte, 4096)
-	for from := i.out.Len(); !bytes.Contains(i.out.Bytes()[from:], []byte(s)); {
+	from := i.out.Len()
+	missing := func(s string) bool { return !bytes.Contains(i.out.Bytes()[from:], []byte(s)) }
+	for slices.ContainsFunc(parts, missing) {
 		n, err := i.pty.Read(b)
 		i.out.Write(b[:n])
 		if err != nil {
-			i.t.Fatalf("no %q: %v\n%q", s, err, i.out.String())
+			i.t.Fatalf("not all of %q: %v\n%q", parts, err, i.out.String())
 		}
 	}
 }
@@ -104,7 +107,9 @@ func TestPanic(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "log")
 	i := runItself(t, "TestPanic", 20, panicEnv+"="+path)
-	i.until("rexiew") // the screen is there
+	// The screen is there, and the terminal was asked for all that is to be
+	// taken back. The colors are asked for apart from the screen.
+	i.until("rexiew", askScheme)
 	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "now"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
