@@ -42,3 +42,7 @@ run = "go test -run TestThirdPartyLicenses -update ."
 [tasks.demo]
 description = "Record the demos of the docs with VHS into docs/demo"
 run = "demo/record.sh"
+
+[tasks.images]
+description = "Draw the header of the README and the share image of the repository with headless Chrome"
+run = "scripts/images.sh"

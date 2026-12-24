@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!--
+  The name at the top of the README, 600x200 without a background, which
+  scripts/images.sh takes a screenshot of. ?theme= is the background it is for:
+  dark or light.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>rexiew header</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@800&family=Geist+Mono:wght@500&display=swap">
+<style>
+:root { --word: #f1f2f8; --add: #5fd08a; }
+:root[data-theme="light"] { --word: #1f2328; --add: #1a7f37; }
+html, body { margin: 0; width: 600px; height: 200px; overflow: hidden; background: transparent; }
+body { display: flex; align-items: center; justify-content: center; gap: 28px; color: var(--word); -webkit-font-smoothing: antialiased; }
+img { width: 172px; height: 172px; }
+h1 { margin: 0; font: 800 96px/1 "Geist", -apple-system, "Helvetica Neue", sans-serif; letter-spacing: -0.04em; }
+p { margin: 16px 0 0 6px; font: 500 24px "Geist Mono", "SF Mono", Menlo, monospace; }
+p b { font-weight: 500; color: var(--add); }
+</style>
+</head>
+<body>
+<img alt="">
+<div><h1>rexiew</h1><p>Rex <b>+</b> review</p></div>
+<script>
+const theme = new URLSearchParams(location.search).get("theme") === "light" ? "light" : "dark";
+document.documentElement.dataset.theme = theme;
+document.querySelector("img").src = `../../docs/logo/logo-${theme}.svg`;
+</script>
+</body>
+</html>
