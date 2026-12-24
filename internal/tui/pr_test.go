@@ -680,8 +680,7 @@ func TestPRMouse(t *testing.T) {
 		w.openPR(shopPR())
 		w.clickOn("3 PR ›") // goes to the next tab
 		w.want("1 Changes ›")
-		w.keys("3")
-		w.clickOn("description")
+		w.keys("3", "z")
 		w.want("PR #42")
 		w.clickOn("aoi")
 		w.want("tap again to open")
@@ -691,6 +690,23 @@ func TestPRMouse(t *testing.T) {
 		w.clickOn("aoi")
 		w.want("日本語でもよいですか。")
 		w.wantNot("PR #42")
+
+		// The text is that of the whole, with the ways to its sections above it.
+		w.clickOn("about")
+		w.want("Add Remove to the cart")
+		w.clickOn("comments 6")
+		w.want("▾ Comments (6)")
+		w.clickOn("quote")
+		if w.m.pr.open {
+			t.Errorf("quote stays in the PR:\n%s", w.text())
+		}
+		w.want("> ren: This can overflow.")
+		w.keys("esc", "3")
+		w.clickOn("browser")
+		w.clickOn("jump")
+		if w.m.pr.open || len(w.hub.opened) != 1 || w.hub.opened[0] != "https://github.com/o/shop/pull/42#review" {
+			t.Errorf("opened %q:\n%s", w.hub.opened, w.text())
+		}
 	})
 }
 

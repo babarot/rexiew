@@ -79,7 +79,7 @@ func turnedOnes() []turned {
 			files(w)
 			w.keys("z")
 		}},
-		{name: "the text of the pull request", of: []string{"pullTextPlace"}, is: "word 2", goes: page, fits: page, open: pull},
+		{name: "the text of the pull request", of: []string{"pullTextPlace"}, is: "word 2", goes: page, fits: page, height: 20, open: pull},
 		{name: "the list of the pull request", of: []string{"pullListPlace"}, is: "lint", goes: list, fits: list, narrow: 1, height: 9, open: pull},
 		{name: "the list of the pull request on a narrow screen", of: []string{"listPopup", "pullList"}, is: "lint", goes: list, fits: list, narrow: 2, open: func(w *world) {
 			pull(w)

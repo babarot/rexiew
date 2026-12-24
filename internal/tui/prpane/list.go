@@ -19,6 +19,9 @@ const (
 	passed // the checks that need no look, within checks
 	comments
 	resolved // the threads that are done with, within comments
+	// These two are only in the whole: see whole.go.
+	about     // what comes before the description
+	described // the description
 )
 
 // row is a row of the list: an item, the heading of a part, or a note on what is
@@ -359,6 +362,9 @@ func (p *Pane) toggle(f fold) {
 	l := &p.list
 	l.folded[f] = !l.folded[f]
 	p.layoutList()
+	if p.body.narrow { // the whole has the same folds
+		p.redo()
+	}
 	for i, r := range l.rows {
 		if r.head == f {
 			l.cursor = i
@@ -431,6 +437,7 @@ func (p *Pane) PressList(h draw.Hit) Did {
 				return Waits
 			}
 			if r.item == p.chosen {
+				p.choose(r.item)
 				return Again
 			}
 			p.choose(r.item)
@@ -456,50 +463,28 @@ func (p *Pane) drawRow(n, w int) (draw.Line, any) {
 		c.mark = text.Const("▎")
 	}
 	run := func(t text.Line, ink color.Color) draw.Run { return draw.Run{Text: t, Style: draw.Style{Ink: ink}} }
-	sign := func(f fold) text.Line {
-		if p.list.folded[f] {
-			return text.Const("▸ ")
-		}
-		return text.Const("▾ ")
-	}
 	var target any
 	pr := p.ready.PR
 	switch {
 	case r.head == checks:
 		target = foldTarget{checks}
-		c.lead = run(sign(checks), on.Faint)
+		c.lead = run(p.sign(checks), on.Faint)
 		c.name = run(text.Concat(text.Const("checks ("), text.Int(pr.Tally.Total()), text.Const(")")), on.Text)
 		c.name.Bold = true
 		c.tail = p.tally(pr, on)
 	case r.head == comments:
 		target = foldTarget{comments}
-		c.lead = run(sign(comments), on.Faint)
+		c.lead = run(p.sign(comments), on.Faint)
 		c.name = run(text.Concat(text.Const("comments ("), text.Int(p.saidCount()), text.Const(")")), on.Text)
 		c.name.Bold = true
 	case r.head == passed:
 		target = foldTarget{passed}
-		c.lead = run(text.Concat(text.Const("  "), sign(passed)), on.Faint)
-		var words text.Line
-		if t := pr.Tally; t.Passed > 0 {
-			words = text.Concat(text.Int(t.Passed), text.Const(" passed"))
-		}
-		if t := pr.Tally; t.Skipped > 0 {
-			if words != (text.Line{}) {
-				words = text.Concat(words, text.Const(", "))
-			}
-			words = text.Concat(words, text.Int(t.Skipped), text.Const(" skipped"))
-		}
-		c.name = run(words, on.Faint)
+		c.lead = run(text.Concat(text.Const("  "), p.sign(passed)), on.Faint)
+		c.name = run(p.doneWords(passed), on.Faint)
 	case r.head == resolved:
 		target = foldTarget{resolved}
-		done := 0
-		for _, t := range pr.Threads {
-			if t.Resolved {
-				done++
-			}
-		}
-		c.lead = run(text.Concat(text.Const("  "), sign(resolved)), on.Faint)
-		c.name = run(text.Concat(text.Int(done), text.Const(" resolved")), on.Faint)
+		c.lead = run(text.Concat(text.Const("  "), p.sign(resolved)), on.Faint)
+		c.name = run(p.doneWords(resolved), on.Faint)
 	case r.item < 0:
 		c.lead = run(text.Const("  "), nil)
 		c.name = run(r.note, on.Faint)
@@ -517,6 +502,39 @@ func (p *Pane) drawRow(n, w int) (draw.Line, any) {
 		}
 	}
 	return p.assemble(c, w, on), target
+}
+
+// sign tells whether a part is folded.
+func (p *Pane) sign(f fold) text.Line {
+	if p.list.folded[f] {
+		return text.Const("▸ ")
+	}
+	return text.Const("▾ ")
+}
+
+// doneWords counts what is in passed or in resolved.
+func (p *Pane) doneWords(f fold) text.Line {
+	pr := p.ready.PR
+	if f == resolved {
+		done := 0
+		for _, t := range pr.Threads {
+			if t.Resolved {
+				done++
+			}
+		}
+		return text.Concat(text.Int(done), text.Const(" resolved"))
+	}
+	var words text.Line
+	if n := pr.Tally.Passed; n > 0 {
+		words = text.Concat(text.Int(n), text.Const(" passed"))
+	}
+	if n := pr.Tally.Skipped; n > 0 {
+		if words != (text.Line{}) {
+			words = text.Concat(words, text.Const(", "))
+		}
+		words = text.Concat(words, text.Int(n), text.Const(" skipped"))
+	}
+	return words
 }
 
 func (p *Pane) saidCount() int {

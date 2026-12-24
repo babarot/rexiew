@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/babarot/rexiew/internal/changes"
 	"github.com/babarot/rexiew/internal/config"
@@ -44,7 +45,7 @@ func (w *world) thumb(b scrollbar) (y, rows int) {
 	lines := strings.Split(w.text(), "\n")
 	y = -1
 	for i := b.top; i < b.top+b.rows; i++ {
-		if []rune(lines[i])[b.x] != '█' {
+		if ansi.Cut(lines[i], b.x, b.x+1) != "█" {
 			continue
 		}
 		if y < 0 {

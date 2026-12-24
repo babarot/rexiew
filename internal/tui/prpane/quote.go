@@ -16,7 +16,9 @@ const maxQuote = 32 << 10
 // other lines are indented: at the first column are only those names and the
 // notes of rexiew, so that nobody takes the words of someone for those of another
 // or of the user. It has only what the user can have read: neither what is folded
-// nor what is not drawn.
+// nor what is not drawn. Of a message that is only cut because it is long it has
+// all: that there is more is plain to see, and it is read in the comment, which is
+// open to be written in.
 func (p *Pane) Quote() string {
 	i, ok := p.Chosen()
 	if !ok || i.Kind != Thread {

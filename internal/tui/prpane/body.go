@@ -32,6 +32,12 @@ type body struct {
 	open map[string]bool
 	left map[string]anchor
 
+	// These are for the whole. long are the long messages that are shown to their
+	// end, and goal is the section that was gone to, until the text is scrolled.
+	spans []span
+	long  map[string]bool
+	goal  fold
+
 	picked pick.Choice
 }
 
@@ -44,6 +50,13 @@ type line struct {
 	copied
 	links  draw.Places
 	target any // nil for one that is only text
+
+	// In the whole: the item it is of, or -1, its section, how it looks when the
+	// item is chosen, if that is another way, and its buttons.
+	item int
+	sec  fold
+	lit  draw.Line
+	acts draw.Places
 }
 
 type anchor struct {
@@ -59,13 +72,24 @@ func (p *Pane) SetBodySize(width, height int, narrow bool) {
 	b := &p.body
 	width, height = max(width, 0), max(height, 0)
 	if width == b.width && narrow == b.narrow {
+		if height == b.height {
+			return
+		}
 		b.height = height
 		if b.lines != nil {
 			b.scrollTo(b.top)
+			if b.narrow && p.ready != nil {
+				p.followSight()
+			}
 		}
 		return
 	}
 	p.keepPlace()
+	b.lines = nil // or they would tell the place in the other form
+	if narrow != b.narrow {
+		delete(b.left, wholePlace) // it begins at the item that is chosen
+		b.goal = noFold
+	}
 	b.width, b.height, b.narrow = width, height, narrow
 	p.redo()
 }
@@ -73,8 +97,16 @@ func (p *Pane) SetBodySize(width, height int, narrow bool) {
 // keepPlace notes where one is in the text on the screen.
 func (p *Pane) keepPlace() {
 	if p.ready != nil && p.body.top < len(p.body.lines) {
-		p.body.left[p.ready.items[p.chosen].ID] = p.body.lines[p.body.top].anchor
+		p.body.left[p.placeKey()] = p.body.lines[p.body.top].anchor
 	}
+}
+
+// placeKey is the key in body.left of the text on the screen.
+func (p *Pane) placeKey() string {
+	if p.body.narrow {
+		return wholePlace
+	}
+	return p.ready.items[p.chosen].ID
 }
 
 // redo has the text made anew when it is needed next.
@@ -89,13 +121,23 @@ func (p *Pane) laid() *body {
 	if b.lines != nil || p.ready == nil {
 		return b
 	}
+	if b.narrow {
+		b.lines, b.spans = p.whole()
+		top := 0
+		if at, ok := b.left[wholePlace]; ok {
+			top = b.find(at)
+		}
+		if s := b.spanOf(p.chosen); top == 0 && s != nil && b.left[wholePlace].part != b.lines[0].part {
+			top = s.from
+		}
+		b.scrollTo(top)
+		p.followSight()
+		return b
+	}
 	i := p.ready.items[p.chosen]
 	b.folds = false
 	w := &writer{p: p, open: b.open[i.ID], on: p.theme.Plain}
 	w.indent, w.width = 2, max(min(b.width-1-3, widest), 1)
-	if b.narrow {
-		w.indent, w.width = 1, max(b.width-1-2, 1)
-	}
 	switch i.Kind {
 	case Description:
 		w.description(p.ready.PR)
@@ -111,15 +153,20 @@ func (p *Pane) laid() *body {
 		w.comment(i.Review.Author, i.Review.Created, said(i.Review.Says), i.Review.Body, false)
 	}
 	b.lines, b.folds = w.lines, w.folds
-	at, top := b.left[i.ID], 0
+	b.scrollTo(b.find(b.left[i.ID]))
+	p.checkPick()
+	return b
+}
+
+// find is the row that is at, or else the one that is nearest above it in the same
+// part, or the first.
+func (b *body) find(at anchor) (top int) {
 	for n, l := range b.lines {
 		if l.part == at.part && l.n <= at.n {
 			top = n
 		}
 	}
-	b.scrollTo(top)
-	p.checkPick()
-	return b
+	return top
 }
 
 func said(d forge.Decision) text.Line {
@@ -146,6 +193,7 @@ func (p *Pane) Body() Body { return Body{p} }
 func (b Body) Down(n int) {
 	t := b.p.laid()
 	t.scrollTo(t.top + n)
+	b.p.scrolled()
 }
 
 // Page scrolls n times the height, less a row to go on reading from.
@@ -161,12 +209,19 @@ func (p *Pane) Folds() (has, open bool) {
 	if !ok {
 		return false, false
 	}
+	if p.body.narrow {
+		s := p.laid().spanOf(p.chosen)
+		return s != nil && s.folds, s != nil && !s.shut
+	}
 	return p.laid().folds, p.body.open[i.ID]
 }
 
 // Open shows all that is folded in the text, or folds it again, and reports
 // whether that changed anything.
 func (p *Pane) Open(open bool) bool {
+	if p.body.narrow {
+		return p.ready != nil && p.openWhole(open)
+	}
 	has, now := p.Folds()
 	if !has || open == now {
 		return false
@@ -184,14 +239,28 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 	case barTarget:
 		b := p.laid()
 		b.scrollTo(b.bar().Press(h))
+		p.scrolled()
 		return Scrolled
+	case madeTarget:
+		return p.pressWhole(t)
+	case actTarget:
+		return p.pressAct(t)
+	case sectionTarget:
+		p.toSection(t.f)
+		return Showed
 	case openTarget:
 		_, open := p.Folds()
 		p.Open(!open)
 		return Toggled
 	case rowTarget:
 		b := p.laid()
-		if b.narrow || t.n >= len(b.lines) {
+		if t.n >= len(b.lines) {
+			break
+		}
+		if b.narrow {
+			if item := b.lines[t.n].item; item >= 0 {
+				p.chosen = item
+			}
 			break
 		}
 		if at, ok := b.spot(p.pen, t.n, t.x+h.X); ok {
@@ -201,17 +270,24 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 	return Nothing
 }
 
-// BodyView draws the text of the chosen item.
+// BodyView draws the text of the chosen item, or on a narrow screen of all.
 func (p *Pane) BodyView() draw.View {
 	b := p.laid()
 	v := p.pen.Rows(b.bar(), b.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
 		target := b.lines[n].target
-		if target == nil {
+		switch {
+		case target == nil:
 			target = rowTarget{n: n}
+		case b.narrow:
+			target = madeTarget{n, target}
+		}
+		if l := &b.lines[n]; b.narrow && l.item == p.chosen && l.lit.Width() > 0 {
+			return l.lit, target
 		}
 		return b.drawn(p.pen, n), target
 	})
 	for n := b.top; n < min(b.top+b.height, len(b.lines)); n++ {
+		v.Places = append(v.Places, b.lines[n].acts.Move(0, n-b.top)...)
 		for _, l := range b.lines[n].links {
 			if l.W = min(l.W, b.width-1-l.X); l.W > 0 {
 				l.Y = n - b.top
@@ -234,6 +310,16 @@ type writer struct {
 	part  string
 	lines []line
 	folds bool
+
+	// These are for the whole: that it is it, the item that is written, or -1,
+	// what the parts of it are told from those of others by, and that it is in
+	// a box, whose edge add draws.
+	all   bool
+	item  int
+	in    string
+	sec   fold
+	box   bool
+	spans []span
 }
 
 // put adds a row, all of which is text, or none when it is there for something
@@ -250,11 +336,27 @@ func (w *writer) put(l draw.Line, target any) {
 // in l.
 func (w *writer) add(l draw.Line, c copied, links draw.Places, target any) {
 	c.row.X, c.row.Left, c.at = c.row.X+w.indent, c.row.Left+w.indent, c.at+w.indent
-	n := 0
-	if k := len(w.lines); k > 0 && w.lines[k-1].part == w.part {
+	made := line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: w.next(), copied: c, links: links.Move(w.indent, 0), target: target, item: w.item, sec: w.sec}
+	if w.box {
+		l = w.p.pen.Fit(l, w.width, w.on.Ground)
+		made.Line, made.lit = w.both(func(edge draw.Style) draw.Line {
+			side := func(t text.Line) draw.Line { return w.p.pen.Line(draw.Run{Text: t, Style: edge}) }
+			return draw.Join(side(text.Const("│ ")), l, side(text.Const(" │")))
+		})
+	}
+	w.lines = append(w.lines, made)
+}
+
+// next is the anchor of the row that is added next.
+func (w *writer) next() anchor {
+	part, n := w.part, 0
+	if w.all {
+		part = w.in + "\x00" + part
+	}
+	if k := len(w.lines); k > 0 && w.lines[k-1].part == part {
 		n = w.lines[k-1].n + 1
 	}
-	w.lines = append(w.lines, line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: anchor{w.part, n}, copied: c, links: links.Move(w.indent, 0), target: target})
+	return anchor{part, n}
 }
 
 func (w *writer) run(t text.Line, ink color.Color) draw.Run {
@@ -312,6 +414,20 @@ func (w *writer) flow(parts ...[]draw.Run) {
 }
 
 func (w *writer) description(pr *forge.PR) {
+	w.head(pr)
+	w.rule()
+	w.descr(pr.Body)
+}
+
+func (w *writer) descr(b forge.Body) {
+	w.part = "body"
+	if b.Text == (text.Prose{}) || !w.message(b) {
+		w.say(text.Const("No description"), draw.Style{Ink: w.on.Faint})
+	}
+}
+
+// head is what the pull request is, and what is wrong with it.
+func (w *writer) head(pr *forge.PR) {
 	in := w.on
 	w.part = "head"
 	w.say(pr.Title, draw.Style{Ink: in.Text, Bold: true})
@@ -354,11 +470,6 @@ func (w *writer) description(pr *forge.PR) {
 	}
 	if t := leftOut(pr.More); t != (text.Line{}) {
 		w.say(text.Concat(text.Const("left out: up to "), t), draw.Style{Ink: in.Faint})
-	}
-	w.rule()
-	w.part = "body"
-	if pr.Body.Text == (text.Prose{}) || !w.message(pr.Body) {
-		w.say(text.Const("No description"), draw.Style{Ink: in.Faint})
 	}
 }
 
@@ -462,18 +573,26 @@ func (w *writer) thread(t *forge.Thread) {
 	for _, c := range t.Code {
 		w.code(c)
 	}
-	for n, c := range t.Comments {
-		if n > 0 {
-			w.rule()
-		} else {
+	w.said(t, func(first bool) {
+		if first {
 			w.blank()
+		} else {
+			w.rule()
 		}
+	})
+}
+
+// said is what was said in a thread. apart is called before each comment, to set
+// it off from what is above.
+func (w *writer) said(t *forge.Thread, apart func(first bool)) {
+	for n, c := range t.Comments {
+		apart(n == 0)
 		w.part = idOf("said ", c.URL, c.Author.String()+c.Created.String())
 		w.comment(c.Author, c.Created, text.Line{}, c.Body, c.Hidden)
 		if n == 0 && t.More > 0 {
 			w.part += " more"
-			w.rule()
-			w.say(moreAnswers(t.More), draw.Style{Ink: in.Faint, Italic: true})
+			apart(false)
+			w.say(moreAnswers(t.More), draw.Style{Ink: w.on.Faint, Italic: true})
 		}
 	}
 }
@@ -539,8 +658,15 @@ func (w *writer) comment(author text.Line, at time.Time, did text.Line, b forge.
 		runs = append(runs, w.run(text.Concat(text.Const(" · "), draw.Age(at, w.p.now)), in.Faint))
 	}
 	w.flow(runs)
+	w.words(did, b, hidden)
+}
+
+// words is what a comment says. did is what it does besides, which is enough when
+// it says nothing.
+func (w *writer) words(did text.Line, b forge.Body, hidden bool) {
+	in := w.on
 	if hidden {
-		w.folds = true
+		w.canFold()
 		words := text.Const("▸ hidden on the forge")
 		if w.open {
 			words = text.Const("▾ hidden on the forge")
@@ -561,10 +687,24 @@ func (w *writer) comment(author text.Line, at time.Time, did text.Line, b forge.
 	}
 }
 
+// canFold notes that what is written now has something to fold.
+func (w *writer) canFold() {
+	w.folds = true
+	if w.all {
+		s := &w.spans[len(w.spans)-1]
+		s.folds, s.shut, s.opened = true, s.shut || !w.open, s.opened || w.open
+	}
+}
+
 // message is a text that someone else wrote, with a bar at its left. It reports
 // whether there was anything to see.
 func (w *writer) message(b forge.Body) bool {
+	first := len(w.lines)
+	defer func() { w.shorten(first) }()
 	bar := w.p.pen.Line(w.run(text.Const("│ "), w.p.theme.Border))
+	if w.box { // set in is enough there, and lighter
+		bar = draw.Blank(2, w.on.Ground)
+	}
 	inside := max(w.width-bar.Width(), 1)
 	wide := bar.Width()
 	put := func(l draw.Line, r pick.Row, links draw.Places, target any) {
@@ -587,7 +727,9 @@ func (w *writer) message(b forge.Body) bool {
 	} else {
 		cut = cut || t.doc.Cut
 		folds := t.doc.Folds()
-		w.folds = w.folds || folds
+		if folds {
+			w.canFold()
+		}
 		rows := mdrow.Layout(t.doc, inside, w.open, w.p.pen)
 		for n := range t.doc.Blocks {
 			block := &t.doc.Blocks[n]

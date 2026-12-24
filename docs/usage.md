@@ -39,7 +39,7 @@ In a diff:
 | `e` | open the file at this line in your editor |
 | `z` `p` | hide the list of files; move it to another side |
 
-In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files.
+In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request is then one text to scroll, with the names of its sections above it and buttons at each comment.
 
 ## Commenting
 

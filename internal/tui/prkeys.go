@@ -147,6 +147,12 @@ func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
 		switch p.PressBody(h) {
 		case prpane.Scrolled:
 			m.hold(func(h draw.Hit) { p.PressBody(h) }, h, e.Y)
+		case prpane.Jumps:
+			return m.visitThread(false)
+		case prpane.Quotes:
+			return m.visitThread(true)
+		case prpane.Browses:
+			return m.browseChosen()
 		case prpane.Nothing:
 			m.drag = &chooseDrag{at: e, choose: p.Drag}
 			return m.pressLink(prpane.Linked(h), asked)
@@ -276,16 +282,19 @@ func (m *model) pullLabels(room int, long bool) []draw.Label {
 	return parts
 }
 
-// pullRow is the second row of the header of a narrow screen: what is chosen in
-// the PR tab, with the ways to the next one and to the list.
+// pullRow is the second row of the header of a narrow screen: the ways to the
+// sections of the pull request.
 func (m *model) pullRow(p *picture) {
 	ink := m.theme.Plain
 	if m.pr.ready == nil {
 		p.row(m.pen.Fit(draw.Join(draw.Blank(1, ink.Ground), m.pen.Line(m.pr.pane.ListTitle()...)), m.width, ink.Ground), nil)
 		return
 	}
-	line, places := m.between(m.pr.pane.Name(), m.width)
-	p.row(m.pen.Fit(line, m.width, ink.Ground), places)
+	line, places := m.pr.pane.Sections(m.width)
+	for i := range places {
+		places[i].Target = pullTextPlace{places[i].Target}
+	}
+	p.row(line, places)
 }
 
 // pullParts are the panes of the PR tab.

@@ -1,14 +1,14 @@
  ● open #42           3 PR ›                  3/3 
- ‹  description  ›                                
- Add Remove to the cart                           
- ● open  feat → main  by ken · 3h                 
- 1 of 5 checks failed                             
- conflicts with main                              
- 2 commits not pushed                             
- ───────────────────────────────────────────────  
- │ Adds Remove, which the page of the cart        
- │ needs.                                         
- │                                                
+  about     checks ✗1     comments 6              
+ Add Remove to the cart                          ↑
+ ● open  feat → main  by ken · 3h                █
+ 1 of 5 checks failed                            █
+ conflicts with main                             █
+ 2 commits not pushed                            █
+                                                 █
+ ▾ Description                                   █
+ │ Adds Remove, which the page of the cart       █
+ │ needs.                                        █
 ╭ PR #42 ────────────────────────────────────────╮
 │▎description                                    │
 │ ▾ checks (5)                            ✗1 ◌1  │
@@ -23,18 +23,18 @@
 │   README.md ken                            1h  │
 │   ▸ 1 resolved                                 │
 ╰────────────────────────────────────────────────╯
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
-                                                  
+╭ mika ────────────────── changes requested 30m ╮█
+│   Close, but see the comment on the sum.      │█
+╰─ browser ─────────────────────────────────────╯│
+                                                 │
+╭ cart/cart.go:31 ───────────────────────── 40m ╮│
+│       for _, it := range c.items {            ││
+│ +         sum += it.Price * it.Qty            ││
+│                                               ││
+│ ren · 40m                                     ││
+│   This can overflow.                          ││
+│                                               ││
+│   Use a wider type?                           ││
+├───────────────────────────────────────────────┤│
+│ mika · 35m                                    │↓
  esc close                                        
