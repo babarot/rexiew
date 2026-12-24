@@ -31,7 +31,7 @@ func (s *listSize) width(w, set int) int {
 		n = set
 	}
 	if n == 0 {
-		n = min(w*autoPercent/100, autoMost)
+		n = min(max(w*autoPercent/100, autoLeast), autoMost)
 	}
 	return min(max(n, w*minPercent/100), w*maxPercent/100)
 }

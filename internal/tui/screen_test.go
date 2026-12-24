@@ -200,7 +200,7 @@ func TestSizes(t *testing.T) {
 					o.Problems = mistakes(1)
 				}, func(w *world) {
 					w.files(shop()...)
-					for _, width := range []int{1, 2, 4, 20, 50, 79, 80, 170} {
+					for _, width := range []int{1, 2, 4, 20, 50, 71, 72, 80, 170} {
 						for _, height := range []int{0, 1, 2, 3, 4, 6, 9, 24} {
 							w.send(tea.WindowSizeMsg{Width: width, Height: height})
 							w.keys("|", "tab", "j", "?")

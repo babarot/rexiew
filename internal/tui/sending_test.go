@@ -608,10 +608,14 @@ func TestHeaderWidths(t *testing.T) {
 			if key != "" {
 				w.keys(key)
 			}
-			for width := 170; width >= 80; width-- {
+			for width := 170; width >= narrowWidth; width-- {
 				w.send(tea.WindowSizeMsg{Width: width, Height: 40})
 				head, _, _ := strings.Cut(w.text(), "\n")
-				if !strings.HasSuffix(strings.TrimRight(head, " "), "send → claude · cart-total") {
+				who := "send → claude · cart-total"
+				if width < 80 { // the words before the name may be short
+					who = "→ claude · cart-total"
+				}
+				if !strings.HasSuffix(strings.TrimRight(head, " "), who) {
 					t.Fatalf("at %d it does not tell who gets the comments:\n%s", width, head)
 				}
 				is := form{strings.Contains(head, "‹ "), strings.Contains(head, "rexiew // ")}
@@ -792,4 +796,28 @@ func TestSendWithoutChanges(t *testing.T) {
 		w.keys("s")
 		w.wantSent(claude.ID, []string{"cart/cart.go:25", "here"})
 	})
+}
+
+// TestSplitPane is a pane beside another on a laptop. It has the wide form, and
+// all of the name of who gets the comments.
+func TestSplitPane(t *testing.T) {
+	t.Parallel()
+	for submit, want := range map[bool]string{false: " → claude · cart-total", true: "›  enter → claude · cart-total"} {
+		in(t, 74, 38, func(o *Options) { o.Settings.Agent.SubmitAfterSend = submit }, func(w *world) {
+			scoped(w)
+			w.agents(claude)
+			if !w.m.hasList() {
+				t.Error("the list has no pane")
+			}
+			if n := w.m.layout().list.w; n != autoLeast {
+				t.Errorf("the list has %d columns, want %d", n, autoLeast)
+			}
+			w.want(want)
+			if submit {
+				return
+			}
+			w.clickOn("›")
+			w.want("‹ branch vs main ›", " → claude · cart-total")
+		})
+	}
 }

@@ -91,7 +91,7 @@ func TestDragBars(t *testing.T) {
 		{"the list below", 170, 30, bottom, func(w *world) { w.files(manyFiles(300)...) }, 0},
 		{"the text of a pull request", 170, 20, nil, pull, 0},
 		// Wide enough for the keys to take one row for every item.
-		{"the text on a narrow screen", 70, 20, nil, pull, 0},
+		{"the text on a narrow screen", 50, 20, nil, pull, 0},
 		{"the list of a pull request", 170, 14, nil, pull, 1},
 		{"the keys", 170, 20, nil, func(w *world) { long(w); w.keys("?") }, 0},
 		{"the keys on a narrow screen", 50, 14, nil, func(w *world) { long(w); w.keys("?") }, 0},
@@ -364,7 +364,7 @@ func TestLostRelease(t *testing.T) {
 		"a press elsewhere":                func(w *world) { w.press(30, 9) },
 		"another button":                   func(w *world) { w.send(tea.MouseClickMsg{X: 9, Y: 9, Button: tea.MouseRight}) },
 		"another size":                     func(w *world) { w.send(tea.WindowSizeMsg{Width: 160, Height: 40}) },
-		"a size without a list":            func(w *world) { w.send(tea.WindowSizeMsg{Width: 60, Height: 40}) },
+		"a size without a list":            func(w *world) { w.send(tea.WindowSizeMsg{Width: 50, Height: 40}) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			in(t, 170, 40, nil, func(w *world) {

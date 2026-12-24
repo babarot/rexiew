@@ -935,7 +935,7 @@ func TestPRSizes(t *testing.T) {
 				t.Parallel()
 				in(t, 1, 1, func(o *Options) { o.Settings.Panes.Frame, o.Settings.FileList.Position = frame, position }, func(w *world) {
 					w.openPR(shopPR())
-					for _, width := range []int{1, 2, 4, 20, 50, 79, 80, 170} {
+					for _, width := range []int{1, 2, 4, 20, 50, 71, 72, 80, 170} {
 						for _, height := range []int{0, 1, 2, 3, 4, 6, 9, 24} {
 							w.send(tea.WindowSizeMsg{Width: width, Height: height})
 							w.keys("f", "tab", "j", "l", "z", "j", "z", "tab", "p", "k", "enter", "3")

@@ -74,7 +74,7 @@
           "type": "string"
         },
         "width": {
-          "description": "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 40 at most.",
+          "description": "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 24 at least and 40 at most.",
           "minimum": 16,
           "type": "integer"
         }
