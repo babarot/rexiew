@@ -190,7 +190,12 @@ func (m *model) narrowHeader(p *picture) {
 	name := m.label(word, m.theme.Selected.Text, true, "")
 	name.Ground = m.theme.Selected.Ground
 	tab, _ := m.pen.Labels(name, m.label(text.Const(" ›"), ink.Faint, false, ""))
+	count, _ := m.pen.Labels(m.label(at3, ink.Faint, false, ""))
 	at := max((m.width-tab.Width())/2, 0)
+	// Where the middle is too near for the longest scope, the name goes on by as
+	// much as there is, in every scope, so that it stays where it is.
+	apart := m.pen.Width(scopeName(comment.Uncommitted)) + 2 // a blank on either side
+	at = max(at, min(apart, m.width-tab.Width()-count.Width()))
 	word = text.Concat(text.Const(" "), scopeName(m.view.Scope))
 	labels := []draw.Label{m.label(word, ink.Faint, false, keymap.ScopeNext)}
 	if which, pick := m.comparedShort(); which != (text.Line{}) {
@@ -202,7 +207,6 @@ func (m *model) narrowHeader(p *picture) {
 		labels = m.pullLabels(at-1, false)
 	}
 	scope, scopes := m.pen.Labels(labels...)
-	count, _ := m.pen.Labels(m.label(at3, ink.Faint, false, ""))
 	left := draw.Join(m.pen.Fit(scope, at, ink.Ground), tab)
 	// With three tabs one way round is enough, and leaves all of the row from the
 	// name on to a finger.

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -987,4 +988,30 @@ func TestPRFoldsByKeys(t *testing.T) {
 		w.want("▸ 1 resolved", "folded again")
 		w.wantNot("Name the cases.")
 	})
+}
+
+// TestNarrowHeader has a blank between the scope and the name of the tab as long
+// as there is room for it, and the name in one place in every scope.
+func TestNarrowHeader(t *testing.T) {
+	for width := 20; width <= 50; width++ {
+		in(t, width, 30, nil, func(w *world) {
+			w.files(shop()...)
+			row := func() (string, int) {
+				l := w.m.screen().lines[0].Plain()
+				before, _, ok := strings.Cut(l, "1 Changes")
+				if !ok {
+					t.Fatalf("%d: %q", width, l)
+				}
+				return l, utf8.RuneCountInString(before)
+			}
+			first, at := row()
+			if width >= 28 && !strings.Contains(first, " uncommitted ") {
+				t.Errorf("%d: %q", width, first)
+			}
+			w.keys("shift+tab")
+			if l, now := row(); now != at {
+				t.Errorf("%d: the name goes from %q to %q", width, first, l)
+			}
+		})
+	}
 }
