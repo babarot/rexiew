@@ -18,6 +18,7 @@ type gitLabUser struct {
 }
 
 type gitLabMR struct {
+	ID            int        `json:"id"` // among all of the server
 	IID           int        `json:"iid"`
 	Title         string     `json:"title"`
 	State         string     `json:"state"`
@@ -76,8 +77,12 @@ func escape(s string) string { return strings.ReplaceAll(url.QueryEscape(s), "+"
 
 // get reads one address of the API of GitLab, which is below projects/.
 func (c *Client) get(ctx context.Context, site string, into any, format string, args ...any) error {
-	out, err := c.program(ctx, glab, site, "glab api", "", "api", "--method=GET", "--hostname="+site,
-		"projects/"+fmt.Sprintf(format, args...))
+	return c.glab(ctx, site, into, "projects/"+fmt.Sprintf(format, args...))
+}
+
+// glab asks GitLab for something, and never to change anything.
+func (c *Client) glab(ctx context.Context, site string, into any, args ...string) error {
+	out, err := c.program(ctx, glab, site, "glab api", "", append([]string{"api", "--method=GET", "--hostname=" + site}, args...)...)
 	if err != nil {
 		fix := "glab auth login"
 		if site != "gitlab.com" {
@@ -139,6 +144,19 @@ func (c *Client) gitLab(ctx context.Context, p Place) (*PR, error) {
 		pr.More.Comments = max(v.Notes-len(pr.Comments), 0)
 	}
 	pr.sort()
+
+	for _, read := range []func() error{
+		func() error { return c.gitLabInfo(ctx, site, pr, v) },
+		func() error { return c.gitLabCloses(ctx, site, project, pr, v) },
+	} {
+		err := read()
+		if ctx.Err() != nil {
+			return nil, cmp.Or(err, context.Cause(ctx))
+		}
+		if err != nil {
+			c.leaveOut(pr, PartInfo, err)
+		}
+	}
 
 	if v.Pipeline != nil {
 		err := c.gitLabChecks(ctx, site, pr, v)

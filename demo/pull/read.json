@@ -1,6 +1,7 @@
 {
   "data": {
     "repository": {
+      "nameWithOwner": "shop/shop",
       "pullRequest": {
         "number": 12,
         "title": "Charge for shipping",
@@ -8,21 +9,85 @@
         "isDraft": false,
         "url": "https://github.com/shop/shop/pull/12",
         "createdAt": "@3h@",
+        "updatedAt": "@20m@",
         "body": "Sending a cart is no longer free for everyone.\n\n- 4.90 for a small cart\n- free when the total is **more than 50.00**\n\nThe table in the README tells the same.",
         "mergeable": "MERGEABLE",
         "reviewDecision": "CHANGES_REQUESTED",
         "headRefName": "shipping",
         "baseRefName": "main",
         "headRefOid": "@HEAD@",
+        "additions": 27,
+        "deletions": 0,
+        "changedFiles": 3,
         "author": {
           "login": "ann"
+        },
+        "assignees": {
+          "nodes": [
+            {
+              "login": "ann",
+              "url": "https://github.com/ann"
+            }
+          ]
+        },
+        "labels": {
+          "nodes": [
+            {
+              "name": "feature",
+              "color": "a2eeef"
+            },
+            {
+              "name": "cart",
+              "color": "5319e7"
+            }
+          ]
+        },
+        "milestone": {
+          "title": "v1.2",
+          "dueOn": null,
+          "url": "https://github.com/shop/shop/milestone/3"
+        },
+        "closingIssuesReferences": {
+          "nodes": [
+            {
+              "number": 8,
+              "title": "Shipping is never charged",
+              "url": "https://github.com/shop/shop/issues/8",
+              "repository": {
+                "nameWithOwner": "shop/shop"
+              }
+            }
+          ]
+        },
+        "reviewRequests": {
+          "nodes": [
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "ken",
+                "url": "https://github.com/ken"
+              }
+            }
+          ]
+        },
+        "latestOpinionatedReviews": {
+          "nodes": [
+            {
+              "author": {
+                "login": "mika",
+                "url": "https://github.com/mika"
+              },
+              "state": "CHANGES_REQUESTED"
+            }
+          ]
         },
         "reviews": {
           "totalCount": 1,
           "nodes": [
             {
               "author": {
-                "login": "mika"
+                "login": "mika",
+                "url": "https://github.com/mika"
               },
               "state": "CHANGES_REQUESTED",
               "submittedAt": "@20m@",
@@ -97,7 +162,7 @@
           ]
         },
         "commits": {
-          "totalCount": 1,
+          "totalCount": 2,
           "nodes": [
             {
               "commit": {

@@ -20,7 +20,8 @@ import (
 // folder:
 //
 //	find, more, read,
-//	checks                gh, by the query
+//	teams, checks         gh, by the query
+//	graphql               glab, for GraphQL
 //	<path of the API>     glab, without the part after ? and with _ for /
 //
 // A file with .sh after the name is run instead. Each run writes its arguments
@@ -33,10 +34,11 @@ n=1; while [ -e "$D/stdin.$n" ]; do n=$((n+1)); done; printf '%%s' "$in" > "$D/s
 env > "$D/env"
 case "${0##*/} $1 $2" in
 "gh api graphql")
-	case "$in" in *defaultBranchRef*) k=find ;; *"more: pull"*) k=more ;; *'pullRequest(number'*) k=read ;; *) k=checks ;; esac ;;
+	case "$in" in *defaultBranchRef*) k=find ;; *"more: pull"*) k=more ;; *combinedSlug*) k=teams ;; *'pullRequest(number'*) k=read ;; *) k=checks ;; esac ;;
 "glab api "*)
 	for k in "$@"; do :; done; case "$k" in *state=*) k="${k%%%%\?*}.${k##*state=}" ;; esac
-	k=$(printf '%%s' "${k%%%%\?*}" | tr / _) ;;
+	k=$(printf '%%s' "${k%%%%\?*}" | tr / _)
+	case "$*" in *" graphql "*) k=graphql ;; esac ;;
 esac
 if [ -e "$D/$k.sh" ]; then . "$D/$k.sh"; exit; fi
 [ -e "$D/$k" ] || { echo "no answer for $k" >&2; exit 1; }
@@ -189,9 +191,11 @@ func readAnswer(more obj) string {
 		"createdAt": "2030-01-02T03:04:05Z", "body": "Adds **carts**.\r\n", "mergeable": "MERGEABLE",
 		"reviewDecision": nil, "headRefName": "feat", "baseRefName": "main", "headRefOid": strings.Repeat("a", 40),
 		"author": obj{"login": "ann"}, "reviews": list(), "comments": list(), "reviewThreads": list(), "commits": checksOf(0, false),
+		"assignees": list(), "labels": list(), "milestone": nil, "closingIssuesReferences": list(), "reviewRequests": list(),
+		"latestOpinionatedReviews": list(),
 	}
 	maps.Copy(pr, more)
-	return toJSON(obj{"data": obj{"repository": obj{"pullRequest": pr}}})
+	return toJSON(obj{"data": obj{"repository": obj{"nameWithOwner": "shop/cart", "pullRequest": pr}}})
 }
 
 func rollup(total int, next bool, checks ...any) obj {

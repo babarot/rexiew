@@ -40,21 +40,40 @@ fragment found on PullRequestConnection {
 
 	readQuery = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
+    nameWithOwner
     pullRequest(number: $number) {
-      number title state isDraft url createdAt body mergeable reviewDecision
-      headRefName baseRefName headRefOid
+      number title state isDraft url createdAt updatedAt body mergeable reviewDecision
+      headRefName baseRefName headRefOid additions deletions changedFiles
       author { login }
-      reviews(last: 100) { totalCount nodes { author { login } state submittedAt url body } }
+      assignees(first: 50) { nodes { login url } }
+      labels(first: 50) { nodes { name color } }
+      milestone { title dueOn url }
+      closingIssuesReferences(first: 50) { nodes { number title url repository { nameWithOwner } } }
+      reviewRequests(first: 50) { nodes { requestedReviewer {
+        __typename ... on Actor { login url }
+      } } }
+      latestOpinionatedReviews(first: 50) { nodes { author { login url } state } }
+      reviews(last: 100) { totalCount nodes { author { login url } state submittedAt url body } }
       comments(last: 100) { totalCount nodes { author { login } createdAt url isMinimized body } }
       reviewThreads(last: 100) { totalCount nodes {
         path line startLine originalLine originalStartLine diffSide startDiffSide subjectType isResolved isOutdated
         first: comments(first: 1) { nodes { diffHunk } }
         comments(first: 50) { totalCount nodes { author { login } createdAt url isMinimized state body } }
       } }
-      commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 100) { ...checks } } } } }
+      commits(last: 1) { totalCount nodes { commit { oid statusCheckRollup { contexts(first: 100) { ...checks } } } } }
     }
   }
 }` + checksFragment
+
+	// GitHub answers nothing at all to a token that may not read organizations
+	// when a query has a field of a team, so those are asked for alone.
+	teamsQuery = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewRequests(first: 50) { nodes { requestedReviewer { ... on Team { combinedSlug url } } } }
+    }
+  }
+}`
 
 	checksQuery = `query($owner: String!, $name: String!, $commit: GitObjectID!, $after: String!) {
   repository(owner: $owner, name: $name) {
@@ -112,6 +131,7 @@ func (n *nodes[T]) all() []T {
 
 type gitHubUser struct {
 	Login string `json:"login"`
+	URL   string `json:"url"`
 }
 
 // name of a user, who may have deleted the account.
@@ -120,6 +140,13 @@ func (u *gitHubUser) name() string {
 		return "ghost"
 	}
 	return u.Login
+}
+
+func (u *gitHubUser) person() Person {
+	if u == nil {
+		return Person{Name: line(u.name())}
+	}
+	return Person{Name: line(u.Login), URL: link(u.URL)}
 }
 
 type gitHubFound struct {
@@ -246,6 +273,22 @@ type gitHubPR struct {
 	Commits        *nodes[struct {
 		Commit gitHubCommit `json:"commit"`
 	}] `json:"commits"`
+
+	UpdatedAt    string                `json:"updatedAt"`
+	Additions    int                   `json:"additions"`
+	Deletions    int                   `json:"deletions"`
+	ChangedFiles int                   `json:"changedFiles"`
+	Assignees    *nodes[gitHubUser]    `json:"assignees"`
+	Labels       *nodes[gitHubLabel]   `json:"labels"`
+	Closes       *nodes[gitHubIssue]   `json:"closingIssuesReferences"`
+	Requests     *nodes[gitHubRequest] `json:"reviewRequests"`
+	// Opinions are the last review of each that approved or asked for changes.
+	Opinions  *nodes[gitHubReview] `json:"latestOpinionatedReviews"`
+	Milestone *struct {
+		Title string `json:"title"`
+		DueOn string `json:"dueOn"`
+		URL   string `json:"url"`
+	} `json:"milestone"`
 }
 
 // graphQLErrors are what went wrong in a part of a query that has an answer
@@ -264,11 +307,14 @@ func (e graphQLErrors) in(field string) bool {
 	return false
 }
 
-func (e graphQLErrors) err() error {
+func (e graphQLErrors) err() error { return e.of("gh") }
+
+// of is what went wrong in an answer that program got.
+func (e graphQLErrors) of(program string) error {
 	if len(e) == 0 {
-		return errors.New("gh api graphql: the answer lacks what was asked for")
+		return errors.New(program + " api graphql: the answer lacks what was asked for")
 	}
-	return fmt.Errorf("gh api graphql: %s", line(body(e[0].Message).Text.String()))
+	return fmt.Errorf("%s api graphql: %s", program, line(body(e[0].Message).Text.String()))
 }
 
 // ask asks GitHub about r. into gets the fields of the repository in the
@@ -321,7 +367,8 @@ func (c *Client) gitHub(ctx context.Context, p Place) (*PR, error) {
 		}
 	}
 	var answer struct {
-		PR *gitHubPR `json:"pullRequest"`
+		Name string    `json:"nameWithOwner"`
+		PR   *gitHubPR `json:"pullRequest"`
 	}
 	errs, err := c.ask(ctx, p.base, readQuery, map[string]any{"number": number}, &answer)
 	if err != nil {
@@ -365,6 +412,9 @@ func (c *Client) gitHub(ctx context.Context, p Place) (*PR, error) {
 		}
 	}
 	pr.sort()
+	if err := c.gitHubInfo(ctx, p, pr, v, answer.Name, errs); err != nil {
+		return nil, err
+	}
 	return pr, c.gitHubChecks(ctx, p, pr, v, errs)
 }
 

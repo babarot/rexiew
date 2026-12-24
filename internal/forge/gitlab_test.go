@@ -13,7 +13,7 @@ const mr = "projects_shop%2Fweb%2Fcart_merge_requests"
 
 func mergeRequest(more obj) obj {
 	v := obj{
-		"iid": 3, "title": "Add carts", "state": "opened", "draft": false, "web_url": "https://gitlab.com/shop/web/cart/-/merge_requests/3",
+		"id": 9003, "iid": 3, "title": "Add carts", "state": "opened", "draft": false, "web_url": "https://gitlab.com/shop/web/cart/-/merge_requests/3",
 		"created_at": stamp(1), "description": "Carts.", "source_branch": "feat", "target_branch": "main", "source_project_id": 10,
 		"target_project_id": 10, "sha": "", "has_conflicts": false, "detailed_merge_status": "mergeable", "author": obj{"username": "ann"},
 		"head_pipeline": nil, "user_notes_count": 0,
@@ -28,6 +28,8 @@ func gitLab(t *testing.T, more obj) *fake {
 	f.answer(mr+".opened", toJSON([]any{mergeRequest(more)}))
 	f.answer(mr+"_3", toJSON(mergeRequest(more)))
 	f.answer(mr+"_3_notes", "[]")
+	f.answer(mr+"_3_closes_issues", "[]")
+	f.answer("graphql", infoAnswer(nil))
 	return f
 }
 

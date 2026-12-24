@@ -281,7 +281,7 @@ func TestHostOfGitLab(t *testing.T) {
 // other addresses, and checks every run against what may be run at all.
 func TestOnlyReads(t *testing.T) {
 	t.Parallel()
-	for _, q := range []string{findQuery, moreQuery, readQuery, checksQuery} {
+	for _, q := range []string{findQuery, moreQuery, readQuery, teamsQuery, checksQuery, gitLabInfoQuery} {
 		if !strings.HasPrefix(q, "query(") || strings.Contains(q, "mutation") {
 			t.Errorf("not a query: %s", q)
 		}

@@ -2,6 +2,7 @@ package forge
 
 import (
 	"fmt"
+	"image/color"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -24,6 +25,7 @@ type PR struct {
 	Created    time.Time
 	Body       Body
 	Merge      Merge
+	Info       Info
 
 	Decision Decision
 	Reviews  []Review // newest first, as the threads and comments are
@@ -82,6 +84,7 @@ const (
 	PartThreads  Part = "threads"
 	PartComments Part = "comments"
 	PartReviews  Part = "reviews"
+	PartInfo     Part = "info"
 )
 
 // State is how a pull request is.
@@ -113,6 +116,61 @@ const (
 	ChangesRequested Decision = "changes requested"
 	ReviewRequired   Decision = "review required"
 )
+
+// Info is what the forge keeps about a pull request beside what people wrote.
+type Info struct {
+	Updated   time.Time // when anything of it changed last
+	Reviewers []Reviewer
+	Assignees []Person
+	Labels    []Label
+	Milestone Milestone
+	// Closes are the issues that are closed when it is merged.
+	Closes []Issue
+	Size   Size
+}
+
+// Person is an account, or a team.
+type Person struct {
+	Name text.Line
+	URL  Link
+}
+
+// Reviewer is one who reviewed, or was asked to.
+type Reviewer struct {
+	Person
+	// Says is what counts of the reviews: Approved or ChangesRequested, and
+	// NoDecision for comments alone.
+	Says Decision
+	// Waiting is that a review was asked for and is not there yet. One who
+	// is asked again has what the last review said in Says.
+	Waiting bool
+}
+
+// Label is a label with its color, which is that of the forge. Without one its
+// alpha is 0.
+type Label struct {
+	Name  text.Line
+	Color color.RGBA
+}
+
+// Milestone is zero for none.
+type Milestone struct {
+	Title text.Line
+	Due   time.Time // zero for no date
+	URL   Link
+}
+
+// Issue is an issue by the name that leads to it from the pull request, such as
+// #38 or owner/repo#38.
+type Issue struct {
+	Name  text.Line
+	Title text.Line
+	URL   Link
+}
+
+// Size is how much a pull request changes. All are zero when the forge does not
+// tell.
+type Size struct{ Files, Added, Deleted, Commits int }
 
 // Review is what one reviewer said of the whole.
 type Review struct {
