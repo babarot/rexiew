@@ -127,8 +127,8 @@ func (m *model) earlierRow() draw.Line {
 			break
 		}
 	}
-	ink := m.theme.Plain
-	l, _ := m.pen.Labels(m.label(text.Const(" ● "), ink.Modified, false, ""), m.label(words, ink.Modified, false, ""))
+	ink := m.strip()
+	l, _ := m.pen.Labels(m.stripLabel(text.Const(" ● "), ink.Modified, false, ""), m.stripLabel(words, ink.Modified, false, ""))
 	return m.pen.Fit(l, m.width, ink.Ground)
 }
 

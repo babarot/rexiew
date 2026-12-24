@@ -45,8 +45,7 @@ type (
 		id  string
 		did Did
 	}
-	longTarget    struct{ key string }
-	sectionTarget struct{ f fold }
+	longTarget struct{ key string }
 )
 
 // whole makes the lines of all items.
@@ -58,7 +57,6 @@ func (p *Pane) whole() ([]line, []span) {
 
 	plain()
 	w.begin(0)
-	w.sec = about
 	w.head(r.PR)
 	w.item = -1
 	w.gap("described")
@@ -68,7 +66,7 @@ func (p *Pane) whole() ([]line, []span) {
 	}
 	w.end()
 
-	first := false // the row after a heading
+	in, first := about, false // the section, and whether it is the row after a heading
 	for _, row := range p.list.rows {
 		plain()
 		w.item, w.in = -1, ""
@@ -77,7 +75,7 @@ func (p *Pane) whole() ([]line, []span) {
 			continue
 		case row.head == checks || row.head == comments:
 			name, n, tail := text.Const("Checks ("), r.PR.Tally.Total(), p.tally(r.PR, p.theme.Bar)
-			w.sec = row.head
+			in = row.head
 			if row.head == comments {
 				name, n, tail = text.Const("Comments ("), p.saidCount(), nil
 				w.gap("comments")
@@ -99,7 +97,7 @@ func (p *Pane) whole() ([]line, []span) {
 			w.boxed(r.items[row.item], room)
 			w.end()
 		case row.head != noFold:
-			if w.sec == comments && !first {
+			if in == comments && !first {
 				w.gap("resolved")
 			}
 			w.part = "done"
@@ -140,7 +138,7 @@ func (w *writer) gap(above string) {
 // wide adds a row that is as wide as the pane, with how it looks when its item is
 // the chosen one.
 func (w *writer) wide(l, lit draw.Line, acts draw.Places, target any) {
-	w.lines = append(w.lines, line{Line: l, lit: lit, anchor: w.next(), copied: copied{none: true}, item: w.item, sec: w.sec, acts: acts, target: target})
+	w.lines = append(w.lines, line{Line: l, lit: lit, anchor: w.next(), copied: copied{none: true}, item: w.item, acts: acts, target: target})
 }
 
 // band is the heading of a section, and reports whether that is unfolded.
@@ -273,7 +271,8 @@ func (w *writer) boxTop(i Item, room int) {
 	})
 }
 
-// boxBottom is the bottom edge, with what can be done with the item.
+// boxBottom is the bottom edge, with what can be done with the item at its right,
+// where the thumb is.
 func (w *writer) boxBottom(i Item, room int) {
 	pen, in := w.p.pen, w.on
 	var labels []draw.Label
@@ -300,22 +299,22 @@ func (w *writer) boxBottom(i Item, room int) {
 	if i.URL() != (forge.Link{}) {
 		add(text.Const("browser"), Browses)
 	}
-	const before, after = 3, 2 // "╰─ ", and " ╯"
+	const around = 5 // "╰ " before them, and " ─╯" after
 	buttons, places := pen.Labels(labels...)
-	for len(labels) > 0 && before+buttons.Width()+after > room {
+	for len(labels) > 0 && around+buttons.Width() > room {
 		labels = labels[:max(len(labels)-2, 0)]
 		buttons, places = pen.Labels(labels...)
 	}
 	l, lit := w.both(func(edge draw.Style) draw.Line {
 		line := func(t text.Line) draw.Line { return pen.Line(draw.Run{Text: t, Style: edge}) }
-		start := line(text.Const("╰"))
+		end := line(text.Const("╯"))
 		if buttons.Width() > 0 {
-			start = draw.Join(line(text.Const("╰─ ")), buttons, line(text.Const(" ")))
+			end = draw.Join(line(text.Const(" ")), buttons, line(text.Const(" ─╯")))
 		}
-		fill := text.Const("─").Repeat(max(room-start.Width()-1, 0))
-		return pen.Fit(draw.Join(start, line(fill), line(text.Const("╯"))), room, in.Ground)
+		fill := text.Const("─").Repeat(max(room-1-end.Width(), 0))
+		return pen.Fit(draw.Join(line(text.Const("╰")), line(fill), end), room, in.Ground)
 	})
-	w.wide(l, lit, places.Move(before, 0), nil)
+	w.wide(l, lit, places.Move(room-3-buttons.Width(), 0), nil)
 }
 
 // shorten cuts a message, which is all rows but the first from, when it is long
@@ -335,6 +334,9 @@ func (w *writer) shorten(from int) {
 		w.lines = w.lines[:from+kept]
 	}
 	w.put(w.p.pen.Fit(w.p.pen.Line(w.run(words, w.on.Heading)), w.width, w.on.Ground), longTarget{key})
+	if s.opened && w.p.body.long[key] {
+		w.lines[len(w.lines)-1].words = min(w.p.pen.Width(words), w.width)
+	}
 }
 
 // spanOf is where an item is in the whole, or nil when it is folded away.
@@ -373,7 +375,6 @@ func (p *Pane) followSight() {
 // scrolled is after the hand moved the text.
 func (p *Pane) scrolled() {
 	if p.body.narrow && p.ready != nil {
-		p.body.goal = noFold
 		p.followSight()
 	}
 }
@@ -384,94 +385,7 @@ func (p *Pane) toItem(item int) {
 	p.chosen = item
 	if s := b.spanOf(item); s != nil {
 		b.scrollTo(s.from)
-		b.goal = b.lines[s.from].sec
 	}
-}
-
-// toSection scrolls the whole to a section, and chooses its first item.
-func (p *Pane) toSection(f fold) {
-	if p.list.folded[f] {
-		p.toggle(f)
-	}
-	b := p.laid()
-	for n, l := range b.lines {
-		if l.sec != f {
-			continue
-		}
-		if l.item < 0 && l.target == nil {
-			continue // the blank row above the heading
-		}
-		b.scrollTo(n)
-		b.goal = f
-		for _, s := range b.spans {
-			if b.lines[s.from].sec == f {
-				p.chosen = s.item
-				return
-			}
-		}
-		p.followSight()
-		return
-	}
-}
-
-// section is the one that is in sight. At the end of the text the last ones are
-// never in the first row, so it is the one that was gone to there.
-func (p *Pane) section() fold {
-	b := p.laid()
-	switch {
-	case b.goal != noFold:
-		return b.goal
-	case b.top < len(b.lines):
-		return b.lines[b.top].sec
-	}
-	return about
-}
-
-// Sections is a row with the names of the sections of the whole, w cells wide. A
-// press on one, given to PressBody, goes there.
-func (p *Pane) Sections(w int) (draw.Line, draw.Places) {
-	if p.ready == nil {
-		return p.pen.Fit(draw.Line{}, w, p.theme.Plain.Ground), nil
-	}
-	at := p.section()
-	row := func(apart text.Line) (draw.Line, draw.Places) {
-		var out draw.Line
-		var places draw.Places
-		for n, f := range []fold{about, checks, comments} {
-			on, ink := p.theme.Plain, p.theme.Plain.Faint
-			if f == at {
-				on, ink = p.theme.Selected, p.theme.Selected.Text
-			}
-			run := func(t text.Line, ink color.Color, bold bool) draw.Run {
-				return draw.Run{Text: t, Style: draw.Style{Ink: ink, Ground: on.Ground, Bold: bold}}
-			}
-			name := map[fold]text.Line{about: text.Const("about"), checks: text.Const("checks"), comments: text.Const("comments")}[f]
-			runs := []draw.Run{run(apart, ink, false), run(name, ink, f == at)}
-			t := p.ready.PR.Tally
-			switch {
-			case f == checks && t.Failed > 0:
-				runs = append(runs, run(text.Concat(text.Const(" ✗"), text.Int(t.Failed)), on.Deleted, true))
-			case f == checks && t.Pending > 0:
-				runs = append(runs, run(text.Concat(text.Const(" ◌"), text.Int(t.Pending)), on.Modified, true))
-			case f == comments:
-				runs = append(runs, run(text.Concat(text.Const(" "), text.Int(p.saidCount())), ink, false))
-			}
-			l := p.pen.Line(append(runs, run(apart, ink, false))...)
-			if n > 0 {
-				out = draw.Join(out, draw.Blank(1, p.theme.Plain.Ground))
-			}
-			if x := out.Width(); x < w {
-				places = append(places, draw.Place{X: x, W: min(l.Width(), w-x), H: 1, Target: sectionTarget{f}, Small: true})
-			}
-			out = draw.Join(out, l)
-		}
-		return out, places
-	}
-	l, places := row(text.Const("  "))
-	if l.Width() > w {
-		l, places = row(text.Const(" "))
-	}
-	return p.pen.Fit(l, w, p.theme.Plain.Ground), places
 }
 
 // pressWhole does what a press on a row of the whole asks for. What it folds or
@@ -532,6 +446,30 @@ func (p *Pane) pressAct(t actTarget) Did {
 		}
 	}
 	return Nothing
+}
+
+// openLong shows the long messages of the chosen item to their end, and reports
+// whether any was cut. Row n of the text stays where it is on the screen.
+func (p *Pane) openLong(n int) bool {
+	b := p.laid()
+	s := b.spanOf(p.chosen)
+	if s == nil {
+		return false
+	}
+	cut := false
+	for _, key := range s.long {
+		cut = cut || !b.long[key]
+		b.long[key] = true
+	}
+	if !cut {
+		return false
+	}
+	at, y, item := b.lines[n].anchor, n-b.top, p.chosen
+	p.redo()
+	p.laid()
+	b.scrollTo(b.find(at) - y)
+	p.chosen = item
+	return true
 }
 
 // openWhole is Open for the chosen item in the whole.

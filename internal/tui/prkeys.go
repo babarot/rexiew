@@ -263,16 +263,16 @@ func (m *model) pullLabels(room int, long bool) []draw.Label {
 	if st.PR == nil {
 		return nil
 	}
-	word, ink := prpane.StateWord(st.PR.State, m.theme.Plain)
+	word, ink := prpane.StateWord(st.PR.State, m.strip())
 	parts := []draw.Label{
-		m.label(text.Concat(text.Const(" ● "), word), ink, true, ""),
-		m.label(text.Concat(text.Const(" #"), text.Int(st.PR.Number)), m.theme.Plain.Heading, false, ""),
+		m.stripLabel(text.Concat(text.Const(" ● "), word), ink, true, ""),
+		m.stripLabel(text.Concat(text.Const(" #"), text.Int(st.PR.Number)), m.strip().Heading, false, ""),
 	}
 	for _, p := range parts {
 		room -= m.pen.Width(p.Text)
 	}
 	if long && room >= leastSubject {
-		parts = append(parts, m.label(m.cut(text.Concat(text.Const(" "), st.PR.Title), room), m.theme.Plain.Text, false, ""))
+		parts = append(parts, m.stripLabel(m.cut(text.Concat(text.Const(" "), st.PR.Title), room), m.strip().Text, false, ""))
 	}
 	if st.PR.URL != (forge.Link{}) {
 		for i := range parts {
@@ -280,21 +280,6 @@ func (m *model) pullLabels(room int, long bool) []draw.Label {
 		}
 	}
 	return parts
-}
-
-// pullRow is the second row of the header of a narrow screen: the ways to the
-// sections of the pull request.
-func (m *model) pullRow(p *picture) {
-	ink := m.theme.Plain
-	if m.pr.ready == nil {
-		p.row(m.pen.Fit(draw.Join(draw.Blank(1, ink.Ground), m.pen.Line(m.pr.pane.ListTitle()...)), m.width, ink.Ground), nil)
-		return
-	}
-	line, places := m.pr.pane.Sections(m.width)
-	for i := range places {
-		places[i].Target = pullTextPlace{places[i].Target}
-	}
-	p.row(line, places)
 }
 
 // pullParts are the panes of the PR tab.

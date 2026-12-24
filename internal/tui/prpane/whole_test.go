@@ -125,8 +125,11 @@ func TestWholeStays(t *testing.T) {
 		t.Errorf("the row went from %d to %d", y, at)
 	}
 	// A heading, with all above it as it is.
-	p.toSection(checks)
-	p.Body().Down(-2)
+	p.Body().Down(-1000)
+	for !strings.Contains(shown(p.BodyView()), "Checks (2)") {
+		p.Body().Down(1)
+	}
+	p.Body().Down(3)
 	_, y = tap(t, p, "Checks (2)")
 	if at := rowOf(t, p, "▸ Checks (2)"); at != y {
 		t.Errorf("the heading went from %d to %d", y, at)
@@ -232,36 +235,37 @@ func TestWholeUnfoldKeys(t *testing.T) {
 	want(t, shown(p.BodyView()), "word 19", "show less")
 }
 
-// TestSections goes to each section, also to one that never gets to the top.
-func TestSections(t *testing.T) {
-	short := many()
-	short.Threads = short.Threads[:1]
-	for _, pr := range []*forge.PR{many(), short} {
-		p := narrow(t, pr, 50, 14)
-		at := func() string {
-			l, _ := p.Sections(50)
-			for _, r := range l.Runs() {
-				if r.Bold && r.Ground == p.theme.Selected.Ground {
-					return r.Text.String()
-				}
-			}
-			return ""
-		}
-		for _, name := range []string{"comments", "about", "checks"} {
-			l, places := p.Sections(50)
-			p.PressBody(places.At(strings.Index(l.Plain(), name), 0))
-			if at() != name {
-				t.Errorf("%s stands out, want %s", at(), name)
-			}
-		}
-		p.Body().Down(-100)
-		if at() != "about" {
-			t.Errorf("%s stands out at the top", at())
-		}
-		p.toggle(comments)
-		p.toSection(comments)
-		want(t, shown(p.BodyView()), "▾ Comments")
+// TestTapOpens reads a long comment to its end by a tap anywhere on it once it is
+// the chosen one. Only the words for it cut it again.
+func TestTapOpens(t *testing.T) {
+	p := narrow(t, many(), 50, 12)
+	p.toItem(p.ready.find("a.go:1-8"))
+	p.chosen = 0
+	if did, _ := tap(t, p, "word 1"); did != Nothing {
+		t.Errorf("the first tap did %v", did)
 	}
+	chosen(t, p, "a.go:1-8")
+	want(t, shown(p.BodyView()), "more lines")
+	did, y := tap(t, p, "word 1")
+	if at := rowOf(t, p, "word 1"); did != Toggled || at != y {
+		t.Errorf("the second tap did %v, and the row went from %d to %d", did, y, at)
+	}
+	if did, _ := tap(t, p, "word 1"); did != Nothing {
+		t.Errorf("a tap on one that is not cut did %v", did)
+	}
+	for range 100 {
+		if strings.Contains(shown(p.BodyView()), "show less") {
+			break
+		}
+		p.Body().Down(1)
+	}
+	if did := p.PressBody(p.BodyView().Places.At(40, rowOf(t, p, "show less"))); did != Nothing {
+		t.Errorf("a tap beside the words did %v", did)
+	}
+	if did, _ := tap(t, p, "show less"); did != Toggled {
+		t.Errorf("a tap on the words did %v", did)
+	}
+	want(t, shown(p.BodyView()), "more lines")
 }
 
 // TestWholeKeepsThePlace reads it again with something new above what is read, and
@@ -316,8 +320,7 @@ func TestWholeStrangers(t *testing.T) {
 		}
 		p.Body().Down(-1000)
 		v := p.BodyView()
-		names, _ := p.Sections(width)
-		for _, l := range append(v.Lines, names) {
+		for _, l := range v.Lines {
 			if l.Width() != width {
 				t.Fatalf("a row is %d cells wide in %d: %q", l.Width(), width, l.Plain())
 			}

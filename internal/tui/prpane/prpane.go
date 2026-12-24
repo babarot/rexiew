@@ -51,7 +51,7 @@ func (p *Pane) reset() {
 	p.list.cursor, p.list.sight, p.list.waiting = 0, draw.Sight{}, ""
 	p.list.folded = map[fold]bool{passed: true, resolved: true}
 	p.body.open, p.body.left = map[string]bool{}, map[string]anchor{}
-	p.body.long, p.body.goal = map[string]bool{}, noFold
+	p.body.long = map[string]bool{}
 }
 
 // SetTheme changes the colors.

@@ -90,7 +90,8 @@ func TestDragBars(t *testing.T) {
 		{"the list", 170, 40, nil, func(w *world) { w.files(manyFiles(300)...) }, 0},
 		{"the list below", 170, 30, bottom, func(w *world) { w.files(manyFiles(300)...) }, 0},
 		{"the text of a pull request", 170, 20, nil, pull, 0},
-		{"the text on a narrow screen", 50, 20, nil, pull, 0},
+		// Wide enough for the keys to take one row for every item.
+		{"the text on a narrow screen", 70, 20, nil, pull, 0},
 		{"the list of a pull request", 170, 14, nil, pull, 1},
 		{"the keys", 170, 20, nil, func(w *world) { long(w); w.keys("?") }, 0},
 		{"the keys on a narrow screen", 50, 14, nil, func(w *world) { long(w); w.keys("?") }, 0},

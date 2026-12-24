@@ -1,17 +1,17 @@
  ● open #42           3 PR ›                  3/3 
-  about     checks ✗1     comments 6              
-   │ to sum                                      ↑
+   │ cart/cart.go:31:3: ineffectual assignment   ↑
+   │ to sum                                      │
  ◌ e2e                                     2m00s │
  ▸ 2 passed, 1 skipped                           │
                                                  │
  ▾ Comments (6)                                  │
 ╭ mika ────────────────── changes requested 30m ╮│
 │   Close, but see the comment on the sum.      ││
-╰─ browser ─────────────────────────────────────╯│
+╰───────────────────────────────────── browser ─╯│
                                                  │
 ╭ cart/cart.go:31 ───────────────────────── 40m ╮│
-│       for _, it := range c.items {            ││
-│ +         sum += it.Price * it.Qty            ││
+│       for _, it := range c.items {            │█
+│ +         sum += it.Price * it.Qty            │█
 │                                               │█
 │ ren · 40m                                     │█
 │   This can overflow.                          │█
@@ -20,21 +20,21 @@
 ├───────────────────────────────────────────────┤█
 │ mika · 35m                                    │█
 │   I agree.                                    │█
-╰─ jump · quote · browser ──────────────────────╯█
+╰────────────────────── jump · quote · browser ─╯█
                                                  █
 ╭ aoi ───────────────────────────────────── 50m ╮█
 │   日本語でもよいですか。                      │█
-╰─ browser ─────────────────────────────────────╯█
+╰───────────────────────────────────── browser ─╯█
                                                  █
 ╭ go.mod:1 ──────────────────────── outdated 1h ╮█
 │ ren · 1h                                      │█
 │   Why this name?                              │█
-╰─ open file · browser ─────────────────────────╯█
+╰───────────────────────── open file · browser ─╯█
                                                  █
 ╭ README.md ──────────────────────────────── 1h ╮█
 │ ken · 1h                                      │█
 │   Is this file still true?                    │█
-╰─ open file · browser ─────────────────────────╯│
+╰───────────────────────── open file · browser ─╯│
                                                  ↓
  enter jump · c quote · o browser · z list        
  , settings · ? keys · q quit                     

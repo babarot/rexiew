@@ -46,7 +46,10 @@ type layout struct {
 func (m *model) layout() layout {
 	l := layout{narrow: m.narrow(), header: 1, keys: 1}
 	if l.narrow {
-		l.header, l.keys = 2, len(m.keyRows())
+		l.keys = len(m.keyRows())
+		if !m.pr.open {
+			l.header = 2
+		}
 	}
 	if m.earlierTurn() {
 		l.header++

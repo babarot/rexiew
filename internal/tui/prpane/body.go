@@ -33,10 +33,9 @@ type body struct {
 	left map[string]anchor
 
 	// These are for the whole. long are the long messages that are shown to their
-	// end, and goal is the section that was gone to, until the text is scrolled.
+	// end.
 	spans []span
 	long  map[string]bool
-	goal  fold
 
 	picked pick.Choice
 }
@@ -51,12 +50,13 @@ type line struct {
 	links  draw.Places
 	target any // nil for one that is only text
 
-	// In the whole: the item it is of, or -1, its section, how it looks when the
-	// item is chosen, if that is another way, and its buttons.
-	item int
-	sec  fold
-	lit  draw.Line
-	acts draw.Places
+	// In the whole: the item it is of, or -1, how it looks when the item is
+	// chosen, if that is another way, and its buttons. When words is not 0, only
+	// so many cells of its text are pressed for target.
+	item  int
+	lit   draw.Line
+	acts  draw.Places
+	words int
 }
 
 type anchor struct {
@@ -88,7 +88,6 @@ func (p *Pane) SetBodySize(width, height int, narrow bool) {
 	b.lines = nil // or they would tell the place in the other form
 	if narrow != b.narrow {
 		delete(b.left, wholePlace) // it begins at the item that is chosen
-		b.goal = noFold
 	}
 	b.width, b.height, b.narrow = width, height, narrow
 	p.redo()
@@ -245,9 +244,6 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 		return p.pressWhole(t)
 	case actTarget:
 		return p.pressAct(t)
-	case sectionTarget:
-		p.toSection(t.f)
-		return Showed
 	case openTarget:
 		_, open := p.Folds()
 		p.Open(!open)
@@ -258,8 +254,12 @@ func (p *Pane) PressBody(h draw.Hit) Did {
 			break
 		}
 		if b.narrow {
-			if item := b.lines[t.n].item; item >= 0 {
+			switch item := b.lines[t.n].item; {
+			case item < 0:
+			case item != p.chosen:
 				p.chosen = item
+			case t.link == "" && p.openLong(t.n):
+				return Toggled
 			}
 			break
 		}
@@ -276,7 +276,7 @@ func (p *Pane) BodyView() draw.View {
 	v := p.pen.Rows(b.bar(), b.width, p.theme, barTarget{}, func(n, _ int) (draw.Line, any) {
 		target := b.lines[n].target
 		switch {
-		case target == nil:
+		case target == nil || b.lines[n].words > 0:
 			target = rowTarget{n: n}
 		case b.narrow:
 			target = madeTarget{n, target}
@@ -287,7 +287,11 @@ func (p *Pane) BodyView() draw.View {
 		return b.drawn(p.pen, n), target
 	})
 	for n := b.top; n < min(b.top+b.height, len(b.lines)); n++ {
-		v.Places = append(v.Places, b.lines[n].acts.Move(0, n-b.top)...)
+		l := &b.lines[n]
+		v.Places = append(v.Places, l.acts.Move(0, n-b.top)...)
+		if l.words > 0 {
+			v.Places = append(v.Places, draw.Place{X: l.at, Y: n - b.top, W: l.words, H: 1, Target: madeTarget{n, l.target}, Small: true})
+		}
 		for _, l := range b.lines[n].links {
 			if l.W = min(l.W, b.width-1-l.X); l.W > 0 {
 				l.Y = n - b.top
@@ -317,7 +321,6 @@ type writer struct {
 	all   bool
 	item  int
 	in    string
-	sec   fold
 	box   bool
 	spans []span
 }
@@ -336,7 +339,7 @@ func (w *writer) put(l draw.Line, target any) {
 // in l.
 func (w *writer) add(l draw.Line, c copied, links draw.Places, target any) {
 	c.row.X, c.row.Left, c.at = c.row.X+w.indent, c.row.Left+w.indent, c.at+w.indent
-	made := line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: w.next(), copied: c, links: links.Move(w.indent, 0), target: target, item: w.item, sec: w.sec}
+	made := line{Line: draw.Join(draw.Blank(w.indent, w.on.Ground), l), anchor: w.next(), copied: c, links: links.Move(w.indent, 0), target: target, item: w.item}
 	if w.box {
 		l = w.p.pen.Fit(l, w.width, w.on.Ground)
 		made.Line, made.lit = w.both(func(edge draw.Style) draw.Line {

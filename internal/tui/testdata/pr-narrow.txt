@@ -1,5 +1,4 @@
  ● open #42           3 PR ›                  3/3 
-  about     checks ✗1     comments 6              
  Add Remove to the cart                          ↑
  ● open  feat → main  by ken · 3h                █
  1 of 5 checks failed                            █
@@ -25,7 +24,7 @@
  ▾ Comments (6)                                  █
 ╭ mika ────────────────── changes requested 30m ╮█
 │   Close, but see the comment on the sum.      │█
-╰─ browser ─────────────────────────────────────╯█
+╰───────────────────────────────────── browser ─╯█
                                                  █
 ╭ cart/cart.go:31 ───────────────────────── 40m ╮█
 │       for _, it := range c.items {            │█
@@ -38,19 +37,20 @@
 ├───────────────────────────────────────────────┤█
 │ mika · 35m                                    │█
 │   I agree.                                    │█
-╰─ jump · quote · browser ──────────────────────╯█
+╰────────────────────── jump · quote · browser ─╯█
                                                  █
 ╭ aoi ───────────────────────────────────── 50m ╮█
 │   日本語でもよいですか。                      │█
-╰─ browser ─────────────────────────────────────╯█
+╰───────────────────────────────────── browser ─╯█
                                                  █
 ╭ go.mod:1 ──────────────────────── outdated 1h ╮█
 │ ren · 1h                                      │█
 │   Why this name?                              │█
-╰─ open file · browser ─────────────────────────╯█
-                                                 │
-╭ README.md ──────────────────────────────── 1h ╮│
+╰───────────────────────── open file · browser ─╯█
+                                                 █
+╭ README.md ──────────────────────────────── 1h ╮█
 │ ken · 1h                                      ││
-│   Is this file still true?                    │↓
+│   Is this file still true?                    ││
+╰───────────────────────── open file · browser ─╯↓
  l unfold · o browser · z list · , settings       
  ? keys · q quit                                  

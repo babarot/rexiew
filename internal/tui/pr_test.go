@@ -691,11 +691,10 @@ func TestPRMouse(t *testing.T) {
 		w.want("日本語でもよいですか。")
 		w.wantNot("PR #42")
 
-		// The text is that of the whole, with the ways to its sections above it.
-		w.clickOn("about")
-		w.want("Add Remove to the cart")
-		w.clickOn("comments 6")
-		w.want("▾ Comments (6)")
+		// The text is that of the whole.
+		w.m.pr.pane.Body().Down(-1000)
+		w.want("Add Remove to the cart", "▾ Comments (6)")
+		w.m.pr.pane.Body().Down(4)
 		w.clickOn("quote")
 		if w.m.pr.open {
 			t.Errorf("quote stays in the PR:\n%s", w.text())
@@ -708,6 +707,31 @@ func TestPRMouse(t *testing.T) {
 			t.Errorf("opened %q:\n%s", w.hub.opened, w.text())
 		}
 	})
+}
+
+// TestStrips has the rows above and below the panes of a narrow screen on a ground
+// of their own, in every tab, and not those of a wide one.
+func TestStrips(t *testing.T) {
+	for _, width := range []int{50, 124} {
+		in(t, width, 40, nil, func(w *world) {
+			w.openPR(shopPR())
+			for _, key := range []string{"1", "2", "3"} {
+				w.keys(key)
+				l, lines := w.m.layout(), w.m.screen().lines
+				ground := w.m.theme.Plain.Ground
+				if width == 50 {
+					ground = w.m.theme.Bar.Ground
+				}
+				for _, row := range append(lines[:l.header:l.header], lines[len(lines)-l.keys:]...) {
+					for _, r := range row.Runs() {
+						if r.Ground != ground && r.Ground != w.m.theme.Selected.Ground {
+							t.Errorf("%q in tab %s has the ground %v, want %v", r.Text, key, r.Ground, ground)
+						}
+					}
+				}
+			}
+		})
+	}
 }
 
 func TestPRWheel(t *testing.T) {
