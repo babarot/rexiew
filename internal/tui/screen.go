@@ -94,7 +94,7 @@ type part struct {
 	lines  []draw.Line
 	places draw.Places
 	cursor *draw.Point
-	of     func(any) any // makes the target of a place in it one of the screen
+	of     func(any) panePlace // makes the target of a place in it one of the screen
 }
 
 // parts are the large pane and the list of the tab on the screen.
@@ -103,8 +103,8 @@ func (m *model) parts() (main, side part) {
 		return m.pullParts()
 	}
 	v, rows := m.diff.View(), m.list.View()
-	return part{m.diff.Title(), v.Lines, v.Places, v.Cursor, func(t any) any { return diffPlace{t} }},
-		part{m.list.Title(), rows.Lines, rows.Places, nil, func(t any) any { return listPlace{t} }}
+	return part{m.diff.Title(), v.Lines, v.Places, v.Cursor, func(t any) panePlace { return diffPlace{t} }},
+		part{m.list.Title(), rows.Lines, rows.Places, nil, func(t any) panePlace { return listPlace{t} }}
 }
 
 // panes draws the panes and what is between them.
@@ -119,7 +119,7 @@ func (m *model) panes(p *picture, l layout) {
 	}
 	diff := m.pane(l.diff, l.narrow, main.title, main.lines, !m.listFocused())
 	p.places = append(p.places, draw.Place{X: l.diff.x, Y: l.diff.y, W: l.diff.w, H: l.diff.h, Target: main.of(nil)})
-	p.add(main.places, at.x, at.y, main.of)
+	p.add(main.places, at.x, at.y, func(t any) any { return main.of(t) })
 	if main.cursor != nil {
 		p.cursor = &draw.Point{X: at.x + main.cursor.X, Y: at.y + main.cursor.Y}
 	}
@@ -131,7 +131,7 @@ func (m *model) panes(p *picture, l layout) {
 	list := m.pane(l.list, false, side.title, side.lines, m.listFocused())
 	at = m.inside(l.list, false)
 	p.places = append(p.places, draw.Place{X: l.list.x, Y: l.list.y, W: l.list.w, H: l.list.h, Target: side.of(nil)})
-	p.add(side.places, at.x, at.y, side.of)
+	p.add(side.places, at.x, at.y, func(t any) any { return side.of(t) })
 	p.places = append(p.places, draw.Place{X: l.gap.x, Y: l.gap.y, W: l.gap.w, H: l.gap.h, Target: gapPlace{}})
 
 	gap := m.gap(l)

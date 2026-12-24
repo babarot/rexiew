@@ -196,9 +196,12 @@ func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return cmd, false
 }
 
-func (p *commentsPopup) scroll(n int) {
-	p.clicks.stop()
-	p.Down(n / wheelRows)
+func (p *commentsPopup) wheel(any) wheeled {
+	return listWheel(func(by int) tea.Cmd {
+		p.clicks.stop()
+		p.Down(by)
+		return nil
+	})
 }
 
 // place is a fifth down the screen.

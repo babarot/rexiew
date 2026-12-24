@@ -48,7 +48,7 @@
 │   click           a row: cursor; a pane: focus                           │
 │   click a fold    open its lines                                         │
 │   click a link    where it goes; again: open it                          │
-│   wheel           scroll; with shift: sideways                           │
+│   wheel           a text: scroll; a list: choose; with shift: sideways   │
 │   scrollbar       ↑ ↓: a line; the track: jump, drag                     │
 │   click outside   a popup: close                                         │
 ╰──────────────────────────────────────────────────────────────────────────╯

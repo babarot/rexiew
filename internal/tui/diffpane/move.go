@@ -352,6 +352,9 @@ func (p *Pane) startsChange(i int) bool {
 // leaves the cursor where it is.
 func (p *Pane) Scroll(n int) { p.scrollTo(p.top + n) }
 
+// AllInSight reports whether there is nothing to scroll.
+func (p *Pane) AllInSight() bool { return p.total() <= p.height }
+
 // OpenFold opens the fold the cursor is on, with the cursor on the first line
 // of it, and reports whether it was on one.
 func (p *Pane) OpenFold() bool {

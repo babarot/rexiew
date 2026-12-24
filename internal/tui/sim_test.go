@@ -37,10 +37,13 @@ var more = flag.Uint64("more", 1, "run the simulations with so many times the se
 // show the changes as they are.
 func TestSimulation(t *testing.T) {
 	t.Parallel()
-	var quoted, news, noted, saved, rebound atomic.Int64
-	t.Run("seeds", func(t *testing.T) { simulate(t, &quoted, &news, &noted, &saved, &rebound) })
-	t.Logf("%d comments quote the pull request, %d words of a release, %d times the release notes, the settings were saved %d times, and the keys changed %d times",
-		quoted.Load(), news.Load(), noted.Load(), saved.Load(), rebound.Load())
+	var quoted, news, noted, saved, rebound, wheels atomic.Int64
+	t.Run("seeds", func(t *testing.T) { simulate(t, &quoted, &news, &noted, &saved, &rebound, &wheels) })
+	t.Logf("%d comments quote the pull request, %d words of a release, %d times the release notes, the settings were saved %d times, the keys changed %d times, and the wheel chose %d times",
+		quoted.Load(), news.Load(), noted.Load(), saved.Load(), rebound.Load(), wheels.Load())
+	if wheels.Load() < 60 {
+		t.Error("this tests little of the wheel")
+	}
 	if news.Load() < 60 || noted.Load() < 60 {
 		t.Error("this tests little of the releases")
 	}
@@ -52,7 +55,7 @@ func TestSimulation(t *testing.T) {
 	}
 }
 
-func simulate(t *testing.T, quoted, news, noted, saved, rebound *atomic.Int64) {
+func simulate(t *testing.T, quoted, news, noted, saved, rebound, wheels *atomic.Int64) {
 	for seed := range 60 * *more {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
@@ -82,6 +85,7 @@ func simulate(t *testing.T, quoted, news, noted, saved, rebound *atomic.Int64) {
 				noted.Add(int64(s.noted))
 				saved.Add(int64(s.conf.saves))
 				rebound.Add(int64(s.rebound))
+				wheels.Add(int64(s.wheels))
 			})
 		})
 	}
@@ -224,6 +228,7 @@ type simulation struct {
 	words   map[string]bool
 	noted   int
 	rebound int // how often the keys changed
+	wheels  int // how often the wheel was turned in a list
 }
 
 // simNotes are the files of a simulation that is about Markdown.
@@ -332,11 +337,17 @@ func (s *simulation) step() {
 		s.down = false
 	case n < 72:
 		b := []tea.MouseButton{tea.MouseWheelDown, tea.MouseWheelUp, tea.MouseWheelLeft, tea.MouseWheelRight}[s.rnd.IntN(4)]
+		if s.rnd.IntN(2) == 0 { // a list is small, and seldom met by chance
+			x, y = s.overList(x, y)
+		}
 		e := tea.MouseWheelMsg{X: x, Y: y, Button: b}
 		if s.rnd.IntN(3) == 0 {
 			e.Mod = tea.ModShift
 		}
-		what, msg = fmt.Sprintf("wheel %v at %d,%d", tea.Mouse(e), x, y), e
+		what = fmt.Sprintf("wheel %v at %d,%d", tea.Mouse(e), x, y)
+		for range 1 + s.rnd.IntN(3) {
+			s.turnsWheel(e)
+		}
 	case n < 77:
 		w := []int{1, 5, 30, 50, 79, 80, 100, 140, 200}[s.rnd.IntN(9)]
 		h := []int{1, 2, 3, 6, 10, 20, 40}[s.rnd.IntN(7)]
@@ -480,6 +491,62 @@ func (s *simulation) releasesRight() {
 	}
 	if m.news.reading {
 		s.t.Error("the release notes are still read")
+	}
+}
+
+// overList is somewhere in a list or a popup, and x and y when there is none.
+func (s *simulation) overList(x, y int) (int, int) {
+	places := slices.DeleteFunc(slices.Clone(s.m.screen().places), func(p draw.Place) bool {
+		switch p.Target.(type) {
+		case listPlace, pullListPlace, popupPlace:
+			return p.W <= 0 || p.H <= 0
+		}
+		return true
+	})
+	if len(places) == 0 {
+		return x, y
+	}
+	p := places[s.rnd.IntN(len(places))]
+	return p.X + s.rnd.IntN(p.W), p.Y + s.rnd.IntN(p.H)
+}
+
+// turnsWheel turns the wheel. In a list the chosen row has to be in sight after
+// that, and what is being written has to stay, with the file it is on.
+func (s *simulation) turnsWheel(e tea.MouseWheelMsg) {
+	s.t.Helper()
+	m := s.m
+	// chosen reports whether a row of the list or the popup under the mouse is
+	// drawn as the chosen one.
+	chosen := func() bool {
+		var lines []draw.Line
+		switch at := m.screen().places.At(e.X, e.Y); at.Target.(type) {
+		case popupPlace:
+			_, lines, _ = m.over.view()
+		case listPlace:
+			lines = m.list.View().Lines
+		case pullListPlace:
+			lines = m.pr.pane.ListView().Lines
+		}
+		return slices.ContainsFunc(lines, func(l draw.Line) bool {
+			return slices.ContainsFunc(l.Runs(), func(r draw.Run) bool { return r.Ground == m.theme.Selected.Ground })
+		})
+	}
+	w := m.wheeledAt(m.screen().places.At(e.X, e.Y))
+	_, list := w.(listWheel)
+	upright := e.Button == tea.MouseWheelUp || e.Button == tea.MouseWheelDown
+	draft, wrote := m.diff.Writing()
+	file, shown := m.chosen.Path, chosen()
+	s.take(e)
+	if now, writes := m.diff.Writing(); wrote && (!writes || now.Text != draft.Text || m.chosen.Path != file) {
+		s.t.Fatalf("%q on %s was being written, and after the wheel it is %q on %s", draft.Text, file, now.Text, m.chosen.Path)
+	}
+	if !list || !upright {
+		return
+	}
+	s.wheels++
+	_, pane := m.screen().places.At(e.X, e.Y).Target.(listPlace)
+	if there := m.list.Rows() > 0 && m.layout().list.h > 2 && m.layout().list.w > 4; !chosen() && (shown || m.over == nil && pane && there) {
+		s.t.Fatalf("after the wheel at %d,%d the chosen row is out of sight:\n%s", e.X, e.Y, s.text())
 	}
 }
 

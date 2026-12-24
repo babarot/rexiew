@@ -437,14 +437,14 @@ func (p *searchPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// wheel scrolls the file when the mouse is over it, and else goes through what
-// was found, as the file below is what one looks at.
-func (p *searchPopup) wheel(h draw.Hit, n int) tea.Cmd {
-	if t, ok := h.Target.(popupPlace); ok && t.target == (previewPlace{}) {
-		p.preview.pane.Scroll(n)
-		return nil
+// wheel is for the file when the mouse is over it, and else for what was found, as
+// the file below is what one looks at.
+func (p *searchPopup) wheel(target any) wheeled {
+	if target == (previewPlace{}) {
+		return scrolling(p.preview.pane.Scroll)
 	}
-	return p.move(n / wheelRows)
+	return listWheel(func(by int) tea.Cmd {
+		p.clicks.stop()
+		return p.move(by)
+	})
 }
-
-func (p *searchPopup) scroll(n int) { p.preview.pane.Scroll(n) }

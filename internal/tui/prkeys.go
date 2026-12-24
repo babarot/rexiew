@@ -291,8 +291,8 @@ func (m *model) pullRow(p *picture) {
 // pullParts are the panes of the PR tab.
 func (m *model) pullParts() (body, list part) {
 	p := m.pr.pane
-	body.of = func(t any) any { return pullTextPlace{t} }
-	list.of = func(t any) any { return pullListPlace{t} }
+	body.of = func(t any) panePlace { return pullTextPlace{t} }
+	list.of = func(t any) panePlace { return pullListPlace{t} }
 	if m.pr.ready == nil {
 		v := m.pr.blank.View()
 		body.lines, body.title = v.Lines, m.pr.blank.Title()
@@ -364,7 +364,7 @@ func (l pullList) press(h draw.Hit) (tea.Cmd, bool) {
 	return l.after(did), did == prpane.Scrolled
 }
 
-func (l pullList) scroll(n int) { l.m.pr.pane.ScrollList(n) }
+func (l pullList) wheel(any) wheeled { return l.m.wheelPull() }
 
 func (l pullList) rows() int { return l.m.pr.pane.Rows() }
 

@@ -99,7 +99,8 @@
 │   drag            line numbers: select lines   │
 │   click a link    where it goes; again: open   │
 │                   it                           │
-│   wheel           scroll; with shift:          │
+│   wheel           a text: scroll; a list:      │
+│                   choose; with shift:          │
 │                   sideways                     │
 │   scrollbar       ↑ ↓: a line; the track:      │
 │                   jump, drag                   │

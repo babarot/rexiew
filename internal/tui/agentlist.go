@@ -123,12 +123,13 @@ func (p *agentsPopup) Page(n int) { p.Down(n * max(p.height-1, 1)) }
 
 func (p *agentsPopup) HalfPage(n int) { p.Down(n * max(p.height/2, 1)) }
 
-// scroll leaves the agent that is chosen while the list is new: a wheel that
-// still runs was for what is below.
-func (p *agentsPopup) scroll(n int) {
-	if p.known && !p.early() {
-		p.pickList.scroll(n)
+// wheel leaves the agent that is chosen while the list is new: a wheel that still
+// runs was for what is below.
+func (p *agentsPopup) wheel(target any) wheeled {
+	if !p.known || p.early() {
+		return listWheel(func(int) tea.Cmd { return nil })
 	}
+	return p.pickList.wheel(target)
 }
 
 func (p *agentsPopup) press(h draw.Hit) (tea.Cmd, bool) {

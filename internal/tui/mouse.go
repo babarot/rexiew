@@ -27,9 +27,6 @@ type (
 	newsPlace    struct{} // the way to the release notes in the row of keys
 )
 
-// wheelRows is how far a step of the wheel scrolls.
-const wheelRows = 3
-
 const (
 	// doublePress is how soon the second press of a double click comes.
 	doublePress = 500 * time.Millisecond
@@ -333,59 +330,4 @@ func (m *model) onRelease() tea.Cmd {
 		m.diff.Release()
 	}
 	return cmd
-}
-
-// onWheel scrolls what is under the mouse, whichever pane has the focus.
-func (m *model) onWheel(e tea.Mouse) tea.Cmd {
-	if m.holdsGap() { // its release was lost, and nothing else may come to tell
-		return tea.Batch(m.lostRelease(), m.onWheel(e))
-	}
-	if m.asking.what == askQuit {
-		m.unask()
-	}
-	n, across := wheelRows, 0
-	switch e.Button {
-	case tea.MouseWheelUp:
-		n = -n
-	case tea.MouseWheelDown:
-	case tea.MouseWheelLeft:
-		n, across = 0, -1
-	case tea.MouseWheelRight:
-		n, across = 0, 1
-	default:
-		return nil
-	}
-	if e.Mod.Contains(tea.ModShift) && n != 0 {
-		across = n / wheelRows
-	}
-	at := m.screen().places.At(e.X, e.Y)
-	if _, ok := at.Target.(diffPlace); ok && across != 0 && m.over == nil && m.diff.Sideways(across) {
-		return m.scrolled()
-	}
-	if n == 0 {
-		return nil
-	}
-	if p, ok := m.over.(*searchPopup); ok {
-		return p.wheel(at, n)
-	}
-	if m.over != nil {
-		if a := m.asking.what; a == askSend || a == askListed {
-			m.unask() // it was about the row that was chosen
-		}
-		m.over.scroll(n)
-		return nil
-	}
-	switch at.Target.(type) {
-	case diffPlace:
-		m.diff.Scroll(n)
-		return m.scrolled()
-	case listPlace:
-		m.list.Scroll(n)
-	case pullTextPlace:
-		m.pr.pane.Body().Down(n)
-		return m.scrolled()
-	case pullListPlace:
-		m.pr.pane.ScrollList(n)
-	}
-	return nil
 }

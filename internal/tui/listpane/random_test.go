@@ -114,6 +114,11 @@ func exercise(t *testing.T, pick panetest.Pick, steps int) {
 			}
 			p.SetComments(n)
 		case 8:
+			if pick(2) == 0 {
+				p.Wheel(1 - 2*pick(2))
+				moved = true
+				break
+			}
 			p.Scroll(pick(40) - 20)
 		case 9, 10, 11:
 			if hits := p.View().Places; len(hits) > 0 {

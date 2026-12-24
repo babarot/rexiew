@@ -384,7 +384,7 @@ func (p *notesPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return p.m.pressLink(link, asked), scrolled
 }
 
-func (p *notesPopup) scroll(n int) { p.pane.Scroll(n) }
+func (p *notesPopup) wheel(any) wheeled { return scrolling(p.pane.Scroll) }
 
 func (p *notesPopup) place(rows int) area { return p.list.place(rows) }
 

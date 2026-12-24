@@ -77,7 +77,7 @@ func (l filesList) press(h draw.Hit) (tea.Cmd, bool) {
 	return l.m.afterList(did, false), did == listpane.Scrolled
 }
 
-func (l filesList) scroll(n int) { l.m.list.Scroll(n) }
+func (l filesList) wheel(any) wheeled { return l.m.wheelFiles() }
 
 func (l filesList) rows() int { return l.m.list.Rows() }
 

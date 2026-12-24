@@ -118,11 +118,15 @@ func (p *settingsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return nil, false
 }
 
-func (p *settingsPopup) scroll(n int) {
-	if p.refused == nil {
-		p.pickList.scroll(n)
-		return
+func (p *settingsPopup) wheel(target any) wheeled {
+	if p.refused != nil {
+		return scrolling(p.scroll)
 	}
+	return p.pickList.wheel(target)
+}
+
+// scroll is for what is to be put in by hand.
+func (p *settingsPopup) scroll(n int) {
 	p.top = max(min(p.top+n, len(p.byHand(p.width))-p.handRows()), 0)
 }
 
@@ -298,7 +302,7 @@ func (p *settingsPopup) rowsInSight(y int) ([]draw.Line, draw.Places) {
 	var steps draw.Places
 	lines, places := p.m.viewPicks(&p.pickList, p.width, y, func(n int) draw.Line {
 		l, at := p.row(all[n], n)
-		steps = append(steps, at.Move(0, y+n-p.pickList.sight.Top)...)
+		steps = append(steps, at.Move(0, y+n-p.sight.Top)...)
 		return l
 	}, p.m.faintRow)
 	return lines, append(places, steps...) // the values are over their rows

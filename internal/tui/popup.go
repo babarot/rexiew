@@ -21,7 +21,8 @@ type popup interface {
 	do(a keymap.Action) tea.Cmd
 	// press reports whether it was on the scrollbar.
 	press(h draw.Hit) (cmd tea.Cmd, bar bool)
-	scroll(rows int)
+	// wheel is what the wheel turns with the mouse at one of its places.
+	wheel(target any) wheeled
 	// place is where it is, with its frame, on a screen that has rows above
 	// the keys, and arrange gives it its size inside of the frame.
 	place(rows int) area
@@ -143,7 +144,7 @@ type sideList interface {
 	move(a keymap.Action)
 	enter() tea.Cmd
 	press(h draw.Hit) (cmd tea.Cmd, bar bool)
-	scroll(rows int)
+	wheel(target any) wheeled
 	rows() int
 	arrange(w, h int)
 	view() (title []draw.Run, lines []draw.Line, places draw.Places)
@@ -274,7 +275,7 @@ func (p *keysPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return nil, did == keyhelp.Scrolled
 }
 
-func (p *keysPopup) scroll(n int) { p.help.Scroll(n) }
+func (p *keysPopup) wheel(any) wheeled { return scrolling(p.help.Scroll) }
 
 func (p *keysPopup) place(rows int) area {
 	if p.m.narrow() {

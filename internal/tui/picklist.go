@@ -71,11 +71,12 @@ func (l *pickList) rows() int {
 
 func (l *pickList) fit() { l.sight.Keep(l.n, l.rows(), l.at) }
 
-// scroll is the wheel, which goes through the rows one by one. So it does the
-// same in a list that is all in sight.
-func (l *pickList) scroll(n int) {
-	l.clicks.stop()
-	l.Down(n / wheelRows)
+func (l *pickList) wheel(any) wheeled {
+	return listWheel(func(by int) tea.Cmd {
+		l.clicks.stop()
+		l.Down(by)
+		return nil
+	})
 }
 
 func (l *pickList) size(rows int) {

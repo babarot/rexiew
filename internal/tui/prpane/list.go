@@ -268,6 +268,24 @@ func (l List) Down(n int) {
 	l.p.moved()
 }
 
+// Wheel is Down for the wheel, which does not take the focus. Without that only
+// the chosen item stands out, so the list goes on to the next item.
+func (p *Pane) Wheel(n int) {
+	if p.list.focused || p.list.flat {
+		p.List().Down(n)
+		return
+	}
+	by := 1
+	if n < 0 {
+		by, n = -1, -n
+	}
+	for range n {
+		p.Step(by, false)
+	}
+	p.list.sight.Choose() // it can have been scrolled away, with no item to go to
+	p.followCursor()
+}
+
 // Page moves the cursor n times the height of the list down.
 func (l List) Page(n int) { l.Down(n * max(l.p.list.height, 1)) }
 

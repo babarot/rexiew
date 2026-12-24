@@ -418,3 +418,34 @@ func TestNewListStaysPut(t *testing.T) {
 		t.Errorf("the cursor went from row %d to %d", y, now)
 	}
 }
+
+// TestWheel has the wheel choose, with the focus every row and without it the files
+// alone, also after the list was scrolled away.
+func TestWheel(t *testing.T) {
+	p := tree(t, files("a/1", "a/2", "b/3", "c"), 30, 3)
+	p.Wheel(1)
+	want(t, p, "the wheel", "a/2", "a/2")
+	p.Wheel(1)
+	want(t, p, "the wheel", "b/", "a/2")
+	p.SetFocused(false)
+	p.Wheel(1)
+	want(t, p, "the wheel without the focus", "b/3", "b/3")
+	p.Wheel(-1)
+	want(t, p, "back", "a/2", "a/2")
+	p.Wheel(-1)
+	p.Scroll(9)
+	p.Wheel(-1)
+	want(t, p, "the wheel at the first file", "a/1", "a/1")
+	inSight(t, p, "the wheel", "1")
+	p.Fold()
+	p.Wheel(1)
+	want(t, p, "the wheel from a folder that is folded", "b/3", "b/3")
+
+	p = flat(t, files("a", "b", "c"), 30, 5)
+	p.Wheel(1)
+	want(t, p, "the wheel in the popup", "b", "a")
+
+	p = tree(t, nil, 30, 5)
+	p.SetFocused(false)
+	p.Wheel(1) // there is nothing
+}

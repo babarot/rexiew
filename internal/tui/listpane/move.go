@@ -58,6 +58,29 @@ func (p *Pane) Down(n int) {
 	p.moved()
 }
 
+// Wheel is Down for the wheel, which does not take the focus. Without that only
+// the file that is shown stands out, and on a folder nothing would seem to happen.
+// So it goes from there to the next file.
+func (p *Pane) Wheel(n int) {
+	if p.focused || p.flat || len(p.files) == 0 {
+		p.Down(n)
+		return
+	}
+	by := 1
+	if n < 0 {
+		by, n = -1, -n
+	}
+	for i := p.marked() + by; n > 0 && i >= 0 && i < len(p.rows); i += by {
+		if p.rows[i] >= 0 {
+			p.cursor = i
+			p.moved()
+			n--
+		}
+	}
+	p.sight.Choose() // it can have been scrolled away, with no file to go to
+	p.follow()
+}
+
 // Page moves the cursor n times the height of the list down, or up when n is
 // below 0.
 func (p *Pane) Page(n int) { p.Down(n * max(p.inSight(), 1)) }
@@ -176,7 +199,7 @@ func (p *Pane) enter() Did {
 }
 
 // Scroll moves the rows n down, or up when n is below 0, and nothing else.
-// The next key brings the cursor back in sight.
+// What is chosen next brings the cursor back in sight.
 func (p *Pane) Scroll(n int) {
 	p.scrollTo(p.sight.Top + n)
 }
