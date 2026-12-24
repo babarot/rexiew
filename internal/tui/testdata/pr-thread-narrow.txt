@@ -1,6 +1,5 @@
  ● open #42           3 PR ›                  3/3 
-   │ cart/cart.go:31:3: ineffectual assignment   ↑
-   │ to sum                                      │
+   │ to sum                                      ↑
  ◌ e2e                                     2m00s │
  ▸ 2 passed, 1 skipped                           │
                                                  │
@@ -11,8 +10,8 @@
                                                  │
 ╭ cart/cart.go:31 ───────────────────────── 40m ╮│
 │       for _, it := range c.items {            ││
-│ +         sum += it.Price * it.Qty            │█
-│                                               │█
+│ +         sum += it.Price * it.Qty            ││
+│                                               ││
 │ ren · 40m                                     │█
 │   This can overflow.                          │█
 │                                               │█
@@ -36,5 +35,6 @@
 │   Is this file still true?                    │█
 ╰───────────────────────── open file · browser ─╯│
                                                  ↓
+──────────────────────────────────────────────────
  enter jump · c quote · o browser · z list        
  , settings · ? keys · q quit                     

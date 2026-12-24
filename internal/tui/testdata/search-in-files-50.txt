@@ -1,7 +1,6 @@
  uncommitted        2 Files ›                 2/3 
  ‹  LICENSE  ›                                    
-   24  term 24                                   ↑
-   25  term 25                                   │
+   25  term 25                                   ↑
    26  term 26                                   │
    27  term 27                                   │
    28  term 28                                   │
@@ -14,7 +13,7 @@
    35  term 35                                   │
    36  term 36                                   │
    37  term 37                                   │
-   38  term 38                                   █
+   38  term 38                                   │
    39  term 39                                   █
    40  term 40                                   █
    41  term 41                                   █
@@ -36,5 +35,6 @@
    57  term 57                                   █
    58  term 58                                   │
    59  term 59                                   ↓
+──────────────────────────────────────────────────
  opened in Files: it has no changes               
                                                   

@@ -2,11 +2,11 @@
  files                                            
                                                   
                                                   
-                                                  
                ⠋ Loading changes…                 
                                                   
                                                   
                                                   
                                                   
                                                   
+──────────────────────────────────────────────────
  2 all files · , settings · ? keys · q quit       

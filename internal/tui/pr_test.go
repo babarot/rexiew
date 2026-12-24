@@ -3,7 +3,6 @@ package tui
 import (
 	"errors"
 	"fmt"
-	"image/color"
 	"slices"
 	"strings"
 	"testing"
@@ -17,7 +16,6 @@ import (
 	"github.com/babarot/rexiew/internal/forge"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/text"
-	"github.com/babarot/rexiew/internal/tui/draw"
 )
 
 func TestPRScreens(t *testing.T) {
@@ -875,30 +873,30 @@ func TestPRCopies(t *testing.T) {
 	})
 }
 
-// TestStrip has the rows of keys of a narrow screen on a ground of their own, in
-// every tab, and the header and a wide screen on the plain one.
-func TestStrip(t *testing.T) {
-	for _, width := range []int{50, 124} {
-		in(t, width, 40, nil, func(w *world) {
+// TestKeysApart has a rule above the rows of keys on a narrow screen, in every tab
+// and also below a message, and none on a wide or a low one. They are on the same
+// ground as the rest.
+func TestKeysApart(t *testing.T) {
+	for _, at := range []struct {
+		width, height int
+		ruled         bool
+	}{{50, 40, true}, {50, leastRuled, true}, {50, leastRuled - 1, false}, {124, 40, false}} {
+		in(t, at.width, at.height, nil, func(w *world) {
 			w.openPR(shopPR())
-			has := func(rows []draw.Line, key string, ground color.Color) {
-				for _, row := range rows {
+			for _, key := range []string{"1", "2", "3", "shift+tab"} { // the last one only has a message
+				w.keys(key)
+				l, lines := w.m.layout(), w.m.screen().lines
+				keys := lines[len(lines)-l.keys:]
+				if ruled := keys[0].Plain() == strings.Repeat("─", at.width); ruled != at.ruled {
+					t.Errorf("%dx%d after %s: ruled is %v:\n%s", at.width, at.height, key, ruled, w.text())
+				}
+				for _, row := range keys {
 					for _, r := range row.Runs() {
-						if r.Ground != ground && r.Ground != w.m.theme.Selected.Ground {
-							t.Errorf("%q in tab %s has the ground %v, want %v", r.Text, key, r.Ground, ground)
+						if r.Ground != w.m.theme.Plain.Ground {
+							t.Errorf("%q after %s has a ground of its own", r.Text, key)
 						}
 					}
 				}
-			}
-			for _, key := range []string{"1", "2", "3"} {
-				w.keys(key)
-				l, lines := w.m.layout(), w.m.screen().lines
-				ground := w.m.theme.Plain.Ground
-				has(lines[:l.header], key, ground)
-				if width == 50 {
-					ground = w.m.theme.Bar.Ground
-				}
-				has(lines[len(lines)-l.keys:], key, ground)
 			}
 		})
 	}

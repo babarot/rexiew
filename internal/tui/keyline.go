@@ -9,24 +9,10 @@ import (
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
-	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
-// strip is what the rows of keys are drawn on. On a narrow screen, where the
-// panes have no frame, their ground tells where the pane ends.
-func (m *model) strip() theme.Surface {
-	if m.narrow() {
-		return m.theme.Bar
-	}
-	return m.theme.Plain
-}
-
-// stripLabel is label for those rows.
-func (m *model) stripLabel(t text.Line, ink color.Color, bold bool, a keymap.Action) draw.Label {
-	l := m.label(t, ink, bold, a)
-	l.Ground = m.strip().Ground
-	return l
-}
+// leastRuled is how high a narrow screen is for a rule above the keys.
+const leastRuled = 12
 
 // hint tells what a key does, and does it when it is pressed. A mark is not
 // about a key: it tells how things are, in a color of its own.
@@ -46,20 +32,20 @@ func (m *model) marks() []hint {
 		if n == 1 {
 			errs = text.Const(" error")
 		}
-		out = append(out, hint{dot, text.Concat(text.Const("config: "), text.Int(n), errs), configPlace{}, m.strip().Deleted})
+		out = append(out, hint{dot, text.Concat(text.Const("config: "), text.Int(n), errs), configPlace{}, m.theme.Plain.Deleted})
 	}
 	if m.pr.open && m.pullBehind() || !m.pr.open && m.behind() {
-		out = append(out, hint{dot, text.Const("not up to date"), keymap.Refresh, m.strip().Deleted})
+		out = append(out, hint{dot, text.Const("not up to date"), keymap.Refresh, m.theme.Plain.Deleted})
 	}
 	if m.newTurn() && !m.pr.open {
-		out = append(out, hint{dot, text.Const("new turn"), keymap.Refresh, m.strip().Modified})
+		out = append(out, hint{dot, text.Const("new turn"), keymap.Refresh, m.theme.Plain.Modified})
 	}
 	if n := len(m.settings.unsaved()); n > 0 {
-		out = append(out, hint{dot, text.Concat(settingsOf(n), text.Const(" not saved")), configPlace{}, m.strip().Modified})
+		out = append(out, hint{dot, text.Concat(settingsOf(n), text.Const(" not saved")), configPlace{}, m.theme.Plain.Modified})
 	}
 	if m.loaded && !m.narrow() { // a narrow screen tells it for its file
 		out = append(out, hint{dot, plural(m.set.Len(), text.Const(" unsent comment"), text.Const(" unsent comments")),
-			nil, m.strip().Comment})
+			nil, m.theme.Plain.Comment})
 	}
 	return out
 }
@@ -283,7 +269,7 @@ func (m *model) row() []hint {
 
 // labels are a hint as it is drawn.
 func (m *model) labels(h hint) []draw.Label {
-	ink := m.strip()
+	ink := m.theme.Plain
 	run := func(t text.Line, c color.Color, bold bool) draw.Label {
 		return draw.Label{Run: draw.Run{Text: t, Style: draw.Style{Ink: c, Ground: ink.Ground, Bold: bold}}, Target: h.target}
 	}
@@ -296,13 +282,13 @@ func (m *model) labels(h hint) []draw.Label {
 
 // messageRun is the message as it is drawn.
 func (m *model) messageRun(t text.Line) draw.Run {
-	return draw.Run{Text: t, Style: draw.Style{Ink: m.strip().Comment, Ground: m.strip().Ground, Bold: true}}
+	return draw.Run{Text: t, Style: draw.Style{Ink: m.theme.Plain.Comment, Ground: m.theme.Plain.Ground, Bold: true}}
 }
 
 // keyLine is the last row: the marks and the hints, or a message in place of
 // them all.
 func (m *model) keyLine() (draw.Line, draw.Places) {
-	ground := m.strip().Ground
+	ground := m.theme.Plain.Ground
 	first := draw.Blank(1, ground)
 	if m.message.shown() {
 		l := m.pen.Fit(draw.Join(first, m.pen.Line(m.messageRun(m.message.text))), m.width, ground)
@@ -311,7 +297,7 @@ func (m *model) keyLine() (draw.Line, draw.Places) {
 	var labels []draw.Label
 	for _, h := range m.row() {
 		if len(labels) > 0 {
-			labels = append(labels, m.stripLabel(text.Const("  "), nil, false, ""))
+			labels = append(labels, m.label(text.Const("  "), nil, false, ""))
 		}
 		labels = append(labels, m.labels(h)...)
 	}
@@ -331,9 +317,11 @@ type keyRow struct {
 }
 
 // keyRows is keyLine for a narrow screen: as many rows as it takes, broken
-// between the hints. A message has as many, so that the diff does not move.
+// between the hints. A message has as many, so that the diff does not move. The
+// panes have no frame there, so a rule above tells where they end. A screen of a
+// few rows has none, for the diff to have the row.
 func (m *model) keyRows() []keyRow {
-	ground := m.strip().Ground
+	ground := m.theme.Plain.Ground
 	first := draw.Blank(1, ground)
 	room := m.width - 1
 	rows := m.breakHints(m.row(), room)
@@ -345,6 +333,11 @@ func (m *model) keyRows() []keyRow {
 		for n := len(m.breakHints(under, room)); len(rows) < n; {
 			rows = append(rows, nil)
 		}
+	}
+	var rule []keyRow
+	if m.height >= leastRuled {
+		line := text.Const("─").Repeat(max(m.width, 0))
+		rule = []keyRow{{line: m.pen.Line(draw.Run{Text: line, Style: draw.Style{Ink: m.theme.Border, Ground: ground}})}}
 	}
 	out := make([]keyRow, len(rows))
 	if m.message.shown() {
@@ -360,13 +353,13 @@ func (m *model) keyRows() []keyRow {
 			out[i] = keyRow{m.pen.Fit(draw.Join(first, m.pen.Line(m.messageRun(t))), m.width, ground),
 				draw.Places{{W: m.width, H: 1, Target: messagePlace{}}}}
 		}
-		return out
+		return append(rule, out...)
 	}
 	for i, r := range rows {
 		l, places := m.pen.Labels(r...)
 		out[i] = keyRow{m.pen.Fit(draw.Join(first, l), m.width, ground), places.Move(1, 0)}
 	}
-	return out
+	return append(rule, out...)
 }
 
 // breakHints are the hints in rows of so many cells.
@@ -379,7 +372,7 @@ func (m *model) breakHints(hs []hint, room int) [][]draw.Label {
 		}
 		labels := m.labels(h)
 		l, _ := m.pen.Labels(labels...)
-		apart := m.stripLabel(text.Const(" · "), m.strip().Faint, false, "")
+		apart := m.label(text.Const(" · "), m.theme.Plain.Faint, false, "")
 		gap := m.pen.Width(apart.Text)
 		if used == 0 || used+gap+l.Width() > room {
 			rows, used = append(rows, nil), 0

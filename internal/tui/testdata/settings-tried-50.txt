@@ -10,7 +10,6 @@
    26     if len(c.items) == 0 {                  
    27       return 0, ErrEmpty                    
    28     }                                       
-   29     sum := 0                                
 ╭ settings ──────────────────────────────────────╮
 │ config.toml has 2 errors; these are not used:  │
 │ • theme.dark: must be a dark theme, one of     │
@@ -37,4 +36,5 @@
 │                                                │
 │  save   revert                          close  │
 ╰────────────────────────────────────────────────╯
+──────────────────────────────────────────────────
  esc close                                        

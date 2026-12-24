@@ -35,6 +35,6 @@
                                                   
                                                   
                                                   
-                                                  
+──────────────────────────────────────────────────
  enter jump · e edit · d delete · s send 3        
  y copy · esc close                               

@@ -32,9 +32,9 @@
 │ note 2                                        │█
 ╰─ edit · delete ───────────────────────────────╯█
    43 +       c.items = append(c.items[:i],      █
-        c.items[i+1:]...)                        █
+        c.items[i+1:]...)                        │
    44 +       return true                        │
-   45 +     }                                    │
-   46 +   }                                      ↓
+   45 +     }                                    ↓
+──────────────────────────────────────────────────
  c edit comment · s send · z files · , settings   
  ? keys · q quit                                  

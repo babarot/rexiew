@@ -21,7 +21,6 @@
    36 + // Remove takes the item with the SKU ou… 
    37 + // the cart had the item.                 
    38 + func (c *Cart) Remove(sku string) bool {  
-   39 +   for i, it := range c.items {            
 ╭ save settings ─────────────────────────────────╮
 │ config.toml cannot be written: it is in the    │
 │ Nix store.                                     │
@@ -37,4 +36,5 @@
 │                                                │
 │  copy                                    back  │
 ╰────────────────────────────────────────────────╯
+──────────────────────────────────────────────────
  y copy · esc back                                

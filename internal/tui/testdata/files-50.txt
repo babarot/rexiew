@@ -15,13 +15,13 @@
 ▎ 100  line 100 is another                       │
   101  line 101                                  │
   102  line 102                                  │
-  103  line 103                                  │
+  103  line 103                                  █
   104  line 104                                  █
   105  line 105                                  █
   106  line 106                                  █
   107  line 107                                  █
   108  line 108                                  █
-  109  line 109                                  █
+  109  line 109                                  │
   110  line 110                                  │
   111  line 111                                  │
   112  line 112                                  │
@@ -34,7 +34,7 @@
   119  line 119                                  │
   120  line 120                                  │
   121  line 121                                  │
-  122  line 122                                  │
-  123  line 123                                  ↓
+  122  line 122                                  ↓
+──────────────────────────────────────────────────
  c comment · z files · , settings · ? keys        
  q quit                                           

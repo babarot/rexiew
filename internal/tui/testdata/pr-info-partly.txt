@@ -9,7 +9,7 @@
  ▾ Info                   3 labels, not all read █
  reviewers  not read                             █
  assignees  ken                                  █
- labels      feature   cart   needs docs         █
+ labels      feature   cart   needs docs         │
  milestone  v1.2 due Jan 9                       │
  closes     #38 Items cannot be removed          │
  changes    5 files  +84 -12                     │
@@ -24,8 +24,8 @@
  │ • takes the SKU                               │
  │ • tells whether it was there                  │
  │                                               │
- │ ▸ How it was tested                           │
-                                                 ↓
+ │ ▸ How it was tested                           ↓
+──────────────────────────────────────────────────
  l unfold · o browser · z list · , settings       
  ? keys · q quit                                  
  1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 

@@ -41,10 +41,10 @@
 │    32    }                                   █ │
 │    33    return sum, nil                     █ │
 │    34  }                                     █ │
-│    35                                        █ │
+│    35                                        │ │
 │    36  // Remove takes the item with the SKU…│ │
 │    37  // the cart had the item.             │ │
-│    38  func (c *Cart) Remove(sku string) boo…│ │
-│    39    for i, it := range c.items {        ↓ │
+│    38  func (c *Cart) Remove(sku string) boo…↓ │
 ╰────────────────────────────────────────────────╯
+──────────────────────────────────────────────────
  enter open · tab files · esc close               

@@ -702,7 +702,7 @@ func before(t *testing.T, o *Options) *world {
 func TestComeBack(t *testing.T) {
 	t.Parallel()
 	for _, width := range widths {
-		in(t, width, 40, func(o *Options) {
+		in(t, width, 44, func(o *Options) {
 			w := before(t, o)
 			f := shop()[1]
 			w.other(f, len(textOf(f).Rows)-3, "from last time")
@@ -772,7 +772,7 @@ func spoil(t *testing.T, o *Options, s string) {
 func TestQuitDropping(t *testing.T) {
 	t.Parallel()
 	for _, width := range widths {
-		in(t, width, 40, nil, func(w *world) {
+		in(t, width, 44, nil, func(w *world) {
 			w.files(shop()...)
 			w.comments("sum := 0", "SKU ==")
 			for _, no := range []func(){func() { w.keys("esc") }, func() { w.keys("j") }, func() { w.clickOn("return false") }} {

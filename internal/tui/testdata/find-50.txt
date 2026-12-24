@@ -45,6 +45,6 @@
                                                   
                                                   
                                                   
-                                                  
  find  item                                   1/8 
+──────────────────────────────────────────────────
  enter next · ↑ previous · esc close              

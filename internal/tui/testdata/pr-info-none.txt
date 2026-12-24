@@ -10,7 +10,7 @@
  assignees  none                                 █
  labels     none                                 █
  changes    5 files  +84 -12                     █
-            6 commits                            █
+            6 commits                            │
             updated 30m ago                      │
                                                  │
  ▾ Description                                   │
@@ -24,8 +24,8 @@
                                                  │
  ▾ Checks (5)                              ✗1 ◌1 │
  ✗ lint in ci                                41s │
-   │ cart/cart.go:31:3: ineffectual assignment   │
-   │ to sum                                      ↓
+   │ cart/cart.go:31:3: ineffectual assignment   ↓
+──────────────────────────────────────────────────
  l unfold · o browser · z list · , settings       
  ? keys · q quit                                  
  1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 

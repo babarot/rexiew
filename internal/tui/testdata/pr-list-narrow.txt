@@ -23,7 +23,7 @@
 │   README.md ken                            1h  │
 │   ▸ 1 resolved                                 │
 ╰────────────────────────────────────────────────╯
- ▾ Comments (6)                                  █
+ ▾ Comments (6)                                  │
 ╭ mika ────────────────── changes requested 30m ╮│
 │   Close, but see the comment on the sum.      ││
 ╰───────────────────────────────────── browser ─╯│
@@ -35,6 +35,6 @@
 │ ren · 40m                                     ││
 │   This can overflow.                          ││
 │                                               ││
-│   Use a wider type?                           ││
-├───────────────────────────────────────────────┤↓
+│   Use a wider type?                           │↓
+──────────────────────────────────────────────────
  esc close                                        

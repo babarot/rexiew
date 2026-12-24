@@ -9,7 +9,7 @@
  reviewers  ✗ mika changes                       █
             ✓ sora approved                      █
             ◌ aoi commented                      █
-            ● shop/web waiting                   █
+            ● shop/web waiting                   │
  assignees  ken                                  │
  labels      feature   cart   needs docs         │
  milestone  v1.2 due Jan 9                       │
@@ -24,8 +24,8 @@
  │                                               │
  │ • takes the SKU                               │
  │ • tells whether it was there                  │
- │                                               │
- │ ▸ How it was tested                           ↓
+ │                                               ↓
+──────────────────────────────────────────────────
  l unfold · o browser · z list · , settings       
  ? keys · q quit                                  
  1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 
