@@ -583,11 +583,70 @@ func TestHeaderTarget(t *testing.T) {
 		w.want("send → not known")
 		w.send(tea.WindowSizeMsg{Width: 90, Height: 40})
 		w.agents(send.Agent{ID: "1", App: "claude", Tab: strings.Repeat("長い", 40), Root: "/shop", RootKnown: true, Folder: "/shop", FolderKnown: true})
-		w.want("rexiew")
+		w.want("‹ uncommitted ›", "send → claude · 長い")
+		w.send(tea.WindowSizeMsg{Width: 170, Height: 40}) // nothing goes for a name that has no end
+		w.want("uncommitted  branch  last turn  commits", "rexiew // send → claude · 長い")
 	})
 	in(t, 124, 40, func(o *Options) { o.Agents, o.NoAgents = nil, errors.New("not in Rex") }, func(w *world) {
 		w.files(shop()...)
 		w.wantNot("send →")
+	})
+}
+
+// TestHeaderWidths has who gets the comments in sight at every width, and the same
+// form in all scopes and tabs.
+func TestHeaderWidths(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, nil, func(w *world) {
+		scoped(w)
+		w.agents(claude)
+		w.openPR(shopPR())
+		w.keys("1")
+		type form struct{ folded, brand bool }
+		forms := map[int]form{}
+		for _, key := range []string{"", "shift+tab", "shift+tab", "2", "3"} {
+			if key != "" {
+				w.keys(key)
+			}
+			for width := 170; width >= 80; width-- {
+				w.send(tea.WindowSizeMsg{Width: width, Height: 40})
+				head, _, _ := strings.Cut(w.text(), "\n")
+				if !strings.HasSuffix(strings.TrimRight(head, " "), "send → claude · cart-total") {
+					t.Fatalf("at %d it does not tell who gets the comments:\n%s", width, head)
+				}
+				is := form{strings.Contains(head, "‹ "), strings.Contains(head, "rexiew // ")}
+				if w.m.pr.open {
+					is.folded = forms[width].folded // it has no scopes
+				}
+				if was, ok := forms[width]; ok && was != is {
+					t.Fatalf("at %d the form is another one:\n%s", width, head)
+				}
+				forms[width] = is
+			}
+		}
+		for width, want := range map[int]form{114: {false, true}, 113: {false, false}, 104: {false, false}, 103: {true, false}} {
+			if forms[width] != want {
+				t.Errorf("at %d the form is %v, want %v", width, forms[width], want)
+			}
+		}
+	})
+}
+
+// TestFoldedScopes goes both ways through the scopes with the mouse.
+func TestFoldedScopes(t *testing.T) {
+	t.Parallel()
+	in(t, 90, 40, nil, func(w *world) {
+		scoped(w)
+		w.agents(claude)
+		w.want("‹ uncommitted ›")
+		w.clickOn("›")
+		w.want("‹ branch vs main ›")
+		w.clickOn("›")
+		w.want("‹ last turn ›")
+		w.clickOn("‹")
+		w.want("‹ branch vs main ›")
+		w.clickOn("main ›")
+		w.want("enter use")
 	})
 }
 

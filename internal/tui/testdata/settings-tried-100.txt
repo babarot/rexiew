@@ -1,4 +1,4 @@
- 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits rexiew // send → claude · car… 
+ 1 Changes  2 Files  3 PR  │ ‹ uncommitted ›                             send → claude · cart-total 
 ╭ cart/cart.go  +14 -2 ────────────────────╭ settings ────────────────────────────────────────────╮╮
 │    …   …  ⋯ 20 unmodified lines  @@ -21,1│ config.toml has 2 errors; these are not used:        ││
 │   21  21   // line 21                    │ • theme.dark: must be a dark theme, one of mocha,    ││

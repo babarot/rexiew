@@ -116,26 +116,27 @@ func (m *model) noAgent() bool {
 const leastTarget = 8
 
 // sendTarget is the right end of the header, in at most room columns: the name of
-// the program, and who gets the comments as long as that is known and fits.
-func (m *model) sendTarget(room int) (draw.Line, draw.Places) {
+// the program unless it is to be without the brand, and who gets the comments as
+// long as that is known and fits.
+func (m *model) sendTarget(room int, brand bool) (draw.Line, draw.Places) {
 	ink := m.theme.Plain
-	alone := m.label(text.Const("rexiew "), ink.Heading, true, "")
+	var alone, labels []draw.Label
+	if brand {
+		alone = []draw.Label{m.label(text.Const("rexiew "), ink.Heading, true, "")}
+		labels = []draw.Label{m.label(text.Const("rexiew"), ink.Heading, true, ""), m.label(text.Const(" // "), ink.Faint, false, "")}
+	}
 	if m.out.agents == nil || !m.out.heard {
-		return m.pen.Labels(alone)
+		return m.pen.Labels(alone...)
 	}
 	words := m.out.choice.Words()
 	if m.out.unsure && len(m.out.choice.Options) == 0 {
 		words = text.Const("not known")
 	}
-	labels := []draw.Label{
-		m.label(text.Const("rexiew"), ink.Heading, true, ""),
-		m.label(text.Const(" // "), ink.Faint, false, ""),
-		m.label(m.sendWords(), ink.Faint, false, keymap.SendTo),
-	}
+	labels = append(labels, m.label(m.sendWords(), ink.Faint, false, keymap.SendTo))
 	used, _ := m.pen.Labels(labels...)
 	room -= used.Width() + 1
 	if room < leastTarget {
-		return m.pen.Labels(alone)
+		return m.pen.Labels(alone...)
 	}
 	labels = append(labels, m.label(m.cut(words, room), ink.Text, false, keymap.SendTo), m.label(text.Const(" "), nil, false, ""))
 	return m.pen.Labels(labels...)

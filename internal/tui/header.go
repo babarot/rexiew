@@ -35,33 +35,21 @@ func (m *model) header() (draw.Line, draw.Places) {
 	name(text.Const("2"), text.Const(" Files  "), !m.pr.open && m.tab == filesTab, keymap.TabAllFiles)
 	name(text.Const("3"), text.Const(" PR  "), m.pr.open, keymap.TabPR)
 	labels = append(labels, m.label(text.Const("│"), ink.Faint, false, ""))
+	folded, brand := m.headerForm()
+	full, _ := m.sendTarget(mostTarget, brand)
+	names, more := []draw.Label(nil), 0 // the place in names of what is compared
+	if !m.pr.open {
+		names, more = m.scopes(folded)
+	}
+	left, _ := m.pen.Labels(append(slices.Clone(labels), names...)...)
+	room := m.width - left.Width() - 1 - full.Width()
 	if m.pr.open {
-		return m.headerWith(labels, len(labels), func(room int) []draw.Label { return m.pullLabels(room, true) })
+		names = m.pullLabels(room, true)
+	} else {
+		names = slices.Insert(names, more, m.compared(max(room, leastCompared))...)
 	}
-	at := 0
-	for i, s := range []comment.Scope{comment.Uncommitted, comment.Branch, comment.LastTurn, comment.Commits} {
-		if i > 0 {
-			labels = append(labels, m.label(text.Const(" "), nil, false, ""))
-		}
-		l := m.label(text.Concat(text.Const(" "), scopeName(s)), ink.Faint, false, "")
-		l.Target = scopePlace{s}
-		if s == m.view.Scope {
-			l.Target, l.Ink, l.Bold = nil, ink.Text, true
-			at = len(labels) + 1
-		}
-		labels = append(labels, l)
-	}
-	return m.headerWith(labels, at, m.compared)
-}
-
-// headerWith is the header with labels at its left, what more has at one of them
-// in the room there is, and who the comments go to at its right.
-func (m *model) headerWith(labels []draw.Label, at int, more func(room int) []draw.Label) (draw.Line, draw.Places) {
-	ink := m.theme.Plain
-	names, _ := m.pen.Labels(labels...)
-	labels = slices.Insert(labels, at, more(m.width-names.Width()-1)...)
-	left, places := m.pen.Labels(labels...)
-	right, sends := m.sendTarget(m.width - left.Width() - 1)
+	left, places := m.pen.Labels(append(labels, names...)...)
+	right, sends := m.sendTarget(m.width-left.Width()-1, brand)
 	if left.Width()+right.Width() > m.width { // what is compared matters more
 		return m.pen.Fit(left, m.width, ink.Ground), places
 	}
@@ -69,38 +57,121 @@ func (m *model) headerWith(labels []draw.Label, at int, more func(room int) []dr
 	return draw.Join(m.pen.Fit(left, end, ink.Ground), right), append(places, sends.Move(end, 0)...)
 }
 
+var scopeOrder = []comment.Scope{comment.Uncommitted, comment.Branch, comment.LastTurn, comment.Commits}
+
+// scopes are the names of the scopes, or folded that of the one that is shown with
+// the ways to the one before and the next, and where in them what is compared goes.
+func (m *model) scopes(folded bool) (names []draw.Label, more int) {
+	ink := m.theme.Plain
+	blank := m.label(text.Const(" "), nil, false, "")
+	if folded {
+		at, n := slices.Index(scopeOrder, m.view.Scope), len(scopeOrder)
+		way := func(t text.Line, by int) draw.Label {
+			l := m.label(t, ink.Faint, false, "")
+			l.Target = scopePlace{scopeOrder[(at+by+n)%n]}
+			return l
+		}
+		return []draw.Label{blank, way(text.Const("‹"), -1), blank,
+			m.label(scopeName(m.view.Scope), ink.Text, true, keymap.ScopeNext), blank, way(text.Const("›"), 1)}, 4
+	}
+	for i, s := range scopeOrder {
+		if i > 0 {
+			names = append(names, blank)
+		}
+		l := m.label(text.Concat(text.Const(" "), scopeName(s)), ink.Faint, false, "")
+		l.Target = scopePlace{s}
+		if s == m.view.Scope {
+			l.Target, l.Ink, l.Bold = nil, ink.Text, true
+			more = len(names) + 1
+		}
+		names = append(names, l)
+	}
+	return names, more
+}
+
+// headerForm is what the header gives up for who gets the comments to be seen: the
+// name of the program first, and then the scopes that are not shown. It is told by
+// the scope that takes the most room, so that going to another scope or tab does
+// not change it.
+func (m *model) headerForm() (folded, brand bool) {
+	const tabs = " 1 Changes  2 Files  3 PR  │"
+	branch, commits := comment.View{Scope: comment.Branch, Base: m.base}, m.picked
+	switch m.view.Scope {
+	case comment.Branch:
+		branch = m.view
+	case comment.Commits:
+		commits = m.view
+	}
+	most := min(m.pen.Width(text.Name(branch.Base)), mostBase)
+	if most > 0 {
+		most += m.pen.Width(text.Const(versus))
+	}
+	some := len(" 8d0e4b7") // before some are chosen
+	if commits.Scope == comment.Commits {
+		some = m.pen.Width(m.whichCommits(commits))
+	}
+	names, _ := m.scopes(false)
+	line, _ := m.pen.Labels(names...)
+	need := m.pen.Width(text.Const(tabs)) + line.Width() + max(most, some) + 1
+	for _, brand := range []bool{true, false} {
+		if right, _ := m.sendTarget(mostTarget, brand); need+right.Width() <= m.width {
+			return false, brand
+		}
+	}
+	return true, false
+}
+
+// versus is what stands before the branch that is compared with.
+const versus = " vs "
+
+// whichCommits are the commits of a view, and how many when they are several.
+func (m *model) whichCommits(v comment.View) text.Line {
+	which := text.Concat(text.Const(" "), commitRange(v))
+	if k := m.known[v]; k.n > 1 {
+		which = text.Concat(which, text.Const(" ("), text.Int(k.n), text.Const(")"))
+	}
+	return which
+}
+
 // compared is what stands after the name of the scope, in at most room columns:
 // what the branch is compared with, or which commits are shown. The subject of
-// a commit takes nothing from who the comments go to.
+// a commit is only there when there is room for a good part of it.
 func (m *model) compared(room int) []draw.Label {
 	ink := m.theme.Plain
 	switch v := m.view; {
 	case v.Scope == comment.Branch && v.Base != "":
-		vs := text.Const(" vs ")
+		vs := text.Const(versus)
 		return []draw.Label{m.label(vs, ink.Faint, false, keymap.BasePick),
 			m.label(m.cut(text.Name(v.Base), room-m.pen.Width(vs)), ink.Heading, false, keymap.BasePick)}
 	case v.Scope == comment.Commits:
-		which := m.cut(text.Concat(text.Const(" "), commitRange(v)), room)
-		out := []draw.Label{m.label(which, ink.Heading, false, keymap.CommitPick)}
-		room -= m.pen.Width(which)
-		var more text.Line
-		if k := m.known[v]; k.n > 1 {
-			more = text.Concat(text.Const(" ("), text.Int(k.n), text.Const(")"))
-		} else if s := text.Clean(k.subject).Line(); s != (text.Line{}) {
-			target, _ := m.sendTarget(m.width)
-			more = text.Concat(text.Const(" "), s)
-			if room -= target.Width(); room < leastSubject {
-				return out
-			}
-			more = m.cut(more, room)
+		all := m.whichCommits(v)
+		ids := len(" ") + len(commitRange(v).String())
+		if m.pen.Width(all) > room {
+			return []draw.Label{m.label(m.cut(all.Slice(0, ids), room), ink.Heading, false, keymap.CommitPick)}
 		}
-		if m.pen.Width(more) > room {
-			return out
+		out := []draw.Label{m.label(all.Slice(0, ids), ink.Heading, false, keymap.CommitPick)}
+		room -= m.pen.Width(all)
+		if n := all.Slice(ids, len(all.String())); n != (text.Line{}) {
+			return append(out, m.label(n, ink.Faint, false, keymap.CommitPick))
 		}
-		return append(out, m.label(more, ink.Faint, false, keymap.CommitPick))
+		if s := text.Clean(m.known[v].subject).Line(); s != (text.Line{}) && room >= leastSubject {
+			out = append(out, m.label(m.cut(text.Concat(text.Const(" "), s), room), ink.Faint, false, keymap.CommitPick))
+		}
+		return out
 	}
 	return nil
 }
+
+// These are the most columns that the header makes room for by giving up others. A
+// name that takes more has them only when they are free.
+const (
+	mostTarget = 60 // who gets the comments, with the words before
+	mostBase   = 30
+)
+
+// leastCompared is the fewest columns for what is compared. It has them even when
+// that takes from who gets the comments.
+const leastCompared = 12
 
 // leastSubject is the narrowest that the subject of a commit is worth showing.
 const leastSubject = 10

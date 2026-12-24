@@ -1,4 +1,4 @@
- 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits rexiew // send → claude · car… 
+ 1 Changes  2 Files  3 PR  │ ‹ uncommitted ›                             send → claude · cart-total 
 ╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────────╮
 │    …   …  ⋯ 20 unmodified lines  @@ -21,14 +21,26 @@                                            ↑│
 │   21  21   // line 21                                                                           █│
