@@ -47,7 +47,6 @@ A mistake never keeps rexiew from starting. The setting with the mistake has its
 | `open.url` | `""` | | the command that opens an address, in the place of `{url}`. Empty, rexiew chooses one. |
 | `forge.github` | `""` | | the host of a GitHub Enterprise Server, such as `github.example.com` |
 | `forge.gitlab` | `""` | | the host of a GitLab of your own |
-| `forge.azure_devops` | `""` | | the host of an Azure DevOps Server |
 | `release.check` | `true` | `,` | ask GitHub once a day whether there is a new version |
 <!-- settings:end -->
 

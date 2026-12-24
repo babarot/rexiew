@@ -1,16 +1,15 @@
 // Package forge reads the pull request of the branch that is checked out, from
-// GitHub, GitLab or Azure DevOps. It runs gh, glab or az for that, which know
-// how the user signs in.
+// GitHub or GitLab. It runs gh or glab for that, which know how the user signs
+// in.
 //
 // It only reads: GitHub is asked with queries of GraphQL that are constants
-// here, GitLab with GET alone, and Azure DevOps with the list and show commands
-// of az. What a repository or its remote says, such as the name of a branch,
-// goes into those as a value and never as an option, a part of a query or the
-// name of a file.
+// here, and GitLab with GET alone. What a repository or its remote says, such as
+// the name of a branch, goes into those as a value and never as an option, a
+// part of a query or the name of a file.
 //
 // Nobody can answer a question that one of the programs asks, so they are told
 // to ask none, run without a terminal to read from, and have a time limit. They
-// run outside the repository, since az reads settings from the folder it is in.
+// run outside the repository, since glab reads settings from the folder it is in.
 //
 // All text that others wrote comes in the types of the text package. The
 // address of a remote can have a password in it, and is in no error.
@@ -34,19 +33,18 @@ import (
 type Forge string
 
 const (
-	GitHub      Forge = "GitHub"
-	GitLab      Forge = "GitLab"
-	AzureDevOps Forge = "Azure DevOps"
+	GitHub Forge = "GitHub"
+	GitLab Forge = "GitLab"
 )
 
 // Hosts are the hosts of the forges that the user runs, beside the public
 // ones. An empty one is none.
-type Hosts struct{ GitHub, GitLab, AzureDevOps string }
+type Hosts struct{ GitHub, GitLab string }
 
 var (
 	// ErrNoForge is that the remote of the repository is on no forge that can
 	// be read, or that there is no remote.
-	ErrNoForge = errors.New("no remote on GitHub, GitLab or Azure DevOps")
+	ErrNoForge = errors.New("no remote on GitHub or GitLab")
 	// ErrNoBranch is that no branch is checked out, as during a rebase.
 	ErrNoBranch = errors.New("no branch is checked out")
 	// ErrNoPR is that the branch has no pull request. It comes as a *NoPRError.
@@ -123,8 +121,6 @@ func (c *Client) Read(ctx context.Context, p Place) (*PR, error) {
 		pr, err = c.gitHub(ctx, p)
 	case GitLab:
 		pr, err = c.gitLab(ctx, p)
-	case AzureDevOps:
-		pr, err = c.azure(ctx, p)
 	default:
 		return nil, ErrNoForge
 	}

@@ -53,7 +53,7 @@ func TestPRStates(t *testing.T) {
 		want  []string
 	}{
 		{"none", nil, &forge.NoPRError{Repositories: []text.Line{text.Const("o/shop"), text.Const("ken/shop")}}, []string{"No pull request for this branch", "Looked in o/shop and ken/shop."}},
-		{"no-forge", forge.ErrNoForge, nil, []string{"The PR tab needs a GitHub, GitLab or Azure"}},
+		{"no-forge", forge.ErrNoForge, nil, []string{"The PR tab needs a GitHub or GitLab remote"}},
 		{"no-branch", forge.ErrNoBranch, nil, []string{"No branch is checked out"}},
 		{"too-many", nil, forge.ErrTooMany, []string{"Too many pull requests", "There may be one of this branch."}},
 		{"not-installed", nil, &forge.ProgramError{Program: "gh"}, []string{"The PR tab needs gh", "It is not installed."}},

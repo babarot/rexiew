@@ -238,3 +238,29 @@ func TestUnpushed(t *testing.T) {
 		}
 	})
 }
+
+// TestAzureDevOps has a service that is not read, as any other that is not
+// known: no program is run for it.
+func TestAzureDevOps(t *testing.T) {
+	t.Parallel()
+	f := newFake(t, "x")
+	for _, url := range []string{
+		"https://shop@dev.azure.com/shop/web/_git/cart",
+		"https://dev.azure.com/shop/cart",
+		"git@ssh.dev.azure.com:v3/shop/web/cart",
+		"https://shop.visualstudio.com/web/_git/cart",
+		"shop@vs-ssh.visualstudio.com:v3/shop/web/cart",
+	} {
+		f.git("remote", "set-url", "origin", url)
+		p, err := f.Place(t.Context())
+		if !errors.Is(err, ErrNoForge) {
+			t.Errorf("%s: got %+v, %v", url, p, err)
+		}
+		if _, err := f.Read(t.Context(), p); !errors.Is(err, ErrNoForge) {
+			t.Errorf("%s: it was read: %v", url, err)
+		}
+	}
+	if calls := f.file("calls"); calls != "" {
+		t.Errorf("ran %s", calls)
+	}
+}

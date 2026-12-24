@@ -7,8 +7,7 @@ import (
 )
 
 func TestWhichForge(t *testing.T) {
-	hosts := Hosts{GitHub: "GHE.example.com", GitLab: "git.example.com", AzureDevOps: "tfs.example.com"}
-	const az = "Azure DevOps https://dev.azure.com/shop "
+	hosts := Hosts{GitHub: "GHE.example.com", GitLab: "git.example.com"}
 	for _, tt := range []struct{ url, want string }{
 		{"https://github.com/shop/cart.git", "GitHub github.com shop cart"},
 		{"https://github.com/shop/cart", "GitHub github.com shop cart"},
@@ -21,18 +20,6 @@ func TestWhichForge(t *testing.T) {
 		{"https://gitlab.com/shop/web/cart.git", "GitLab gitlab.com  shop/web/cart"},
 		{"https://Git.Example.com:8443/shop/cart", "GitLab git.example.com  shop/cart"},
 
-		{"https://shop@dev.azure.com/shop/Web%20Shop/_git/cart", az + "Web Shop cart"},
-		{"https://dev.azure.com/shop/_git/cart", az + "cart cart"},
-		{"git@ssh.dev.azure.com:v3/shop/web/cart", az + "web cart"},
-		{"shop@vs-ssh.visualstudio.com:v3/shop/web/cart", az + "web cart"},
-		{"https://shop.visualstudio.com/web/_git/cart", "Azure DevOps https://shop.visualstudio.com web cart"},
-		{"https://shop.visualstudio.com/DefaultCollection/web/_git/cart", "Azure DevOps https://shop.visualstudio.com web cart"},
-		{"http://dev.azure.com:80/shop/web/_git/cart", az + "web cart"},
-		{"http://shop.visualstudio.com/web/_git/cart", "Azure DevOps https://shop.visualstudio.com web cart"},
-		{"http://tfs.example.com/main/web/_git/cart", "Azure DevOps http://tfs.example.com/main web cart"},
-		{"https://shop.visualstudio.com/_git/cart", "Azure DevOps https://shop.visualstudio.com cart cart"},
-		{"https://tfs.example.com:8080/tfs/main/web/_git/cart", "Azure DevOps https://tfs.example.com:8080/tfs/main web cart"},
-
 		// Only the host chooses the forge.
 		{"https://example.com/github.com/cart", ""},
 		{"git@example.com:gitlab/cart.git", ""},
@@ -41,7 +28,6 @@ func TestWhichForge(t *testing.T) {
 		{"https://github.com@example.com/shop/cart", ""},
 		{`https://example.com\@github.com/shop/cart`, "GitHub github.com shop cart"}, // as git reads it
 		{`https://github.com\.example.com/shop/cart`, ""},
-		{"https://visualstudio.com/web/_git/cart", ""},
 
 		{"", ""},
 		{"/srv/github.com/shop/cart", ""},
@@ -61,11 +47,6 @@ func TestWhichForge(t *testing.T) {
 		{"https://github.com/shop/cart\nx", ""},
 		{"https://-github.com/shop/cart", ""},
 		{"https://github.com:x/shop/cart", ""},
-		{"https://dev.azure.com/shop/web/cart", ""},
-		{"https://dev.azure.com/_git/cart", ""},
-		// az would read this file.
-		{"https://dev.azure.com/shop/@web/_git/cart", ""},
-		{"https://dev.azure.com/shop/web/_git/@cart", ""},
 	} {
 		got := ""
 		if r, ok := parseRemote(tt.url); ok {

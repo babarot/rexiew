@@ -45,7 +45,7 @@ var layers = []layer{
 	{"internal/config", 2, []string{"internal/editor", "internal/flock", "internal/tui/keymap", "internal/near"}, []string{"github.com/pelletier/go-toml/v2"}, "The settings: their table, what is told of them, and the config file: its mistakes, saving to it and reading it again when it changed"},
 	{"internal/tui/listpane", 2, []string{"internal/text", "internal/tui/draw", "internal/tui/theme"}, nil, "The list of the files, those that changed or all of them: its folders, the cursor and the file shown, also when the files change, and its rows, drawn"},
 	{"internal/tui/field", 2, []string{"internal/text", "internal/tui/draw"}, nil, "A place to write text in, of several lines or of one: its cursor, the keys that move and delete, and its rows, drawn"},
-	{"internal/forge", 2, []string{"internal/logging", "internal/run", "internal/text", "internal/xdg"}, nil, "Reading the pull request of a branch through gh, glab or az, and when to read it again"},
+	{"internal/forge", 2, []string{"internal/logging", "internal/run", "internal/text", "internal/xdg"}, nil, "Reading the pull request of a branch through gh or glab, and when to read it again"},
 	{"internal/git", 2, []string{"internal/logging", "internal/match", "internal/run", "internal/xdg"}, nil, "Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs, and searching its files"},
 	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, git with none of the user's settings, and programs that stand in for others"},
 	{"internal/install", 2, []string{"internal/text", "internal/xdg"}, nil, "Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is"},

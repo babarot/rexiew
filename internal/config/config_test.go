@@ -50,7 +50,6 @@ url = ""
 [forge]
 github = ""
 gitlab = ""
-azure_devops = ""
 
 [release]
 check = true
@@ -117,7 +116,7 @@ func TestDefaults(t *testing.T) {
 		"start.scope=uncommitted", "start.markdown=source",
 		"agent.review_prefix=These are review comments on your changes. Answer the questions, and change only what a comment asks for.", "agent.focus_after_send=true", "agent.submit_after_send=false",
 		"open.editor=", "open.url=",
-		"forge.github=", "forge.gitlab=", "forge.azure_devops=",
+		"forge.github=", "forge.gitlab=",
 		"release.check=true",
 	}
 	var got []string

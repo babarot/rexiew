@@ -127,7 +127,7 @@ type Open struct {
 
 // Forge is the hosts of forges other than the public ones.
 type Forge struct {
-	GitHub, GitLab, AzureDevOps string
+	GitHub, GitLab string
 }
 
 // Release is what rexiew does about its own releases.
@@ -269,9 +269,6 @@ func All() []Setting {
 		{Name: "forge.gitlab", Kind: Text, check: checkHost,
 			Does:  "The host of a self-managed GitLab.",
 			field: func(s *Settings) any { return &s.Forge.GitLab }},
-		{Name: "forge.azure_devops", Kind: Text, check: checkHost,
-			Does:  "The host of an Azure DevOps Server.",
-			field: func(s *Settings) any { return &s.Forge.AzureDevOps }},
 
 		{Name: "release.check", Kind: Bool,
 			Does:  "Ask GitHub once a day whether there is a new version.",

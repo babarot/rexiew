@@ -108,7 +108,7 @@ The diff shows the files as they are now. To see only what the agent did about y
 
 ## The pull request
 
-`3` shows the pull request of the branch that is checked out. On a comment there that is on a line of the code, `enter` goes to that line, and `c` begins a comment for the agent that quotes it. `o` opens what is chosen in the browser. rexiew only reads it, through the command of the host, which has to be installed and signed in: `gh` for GitHub, `glab` for GitLab and `az` for Azure DevOps. For a server of your own, set its host under `[forge]` in the [settings](settings.md).
+`3` shows the pull request of the branch that is checked out. On a comment there that is on a line of the code, `enter` goes to that line, and `c` begins a comment for the agent that quotes it. `o` opens what is chosen in the browser. rexiew only reads it, through the command of the host, which has to be installed and signed in: `gh` for GitHub and `glab` for GitLab. For a server of your own, set its host under `[forge]` in the [settings](settings.md).
 
 ## Where things are kept
 

@@ -436,7 +436,7 @@ func TestSettingsForge(t *testing.T) {
 		w.files(shop()...)
 		w.keys("3")
 		w.pass(time.Second)
-		w.want("The PR tab needs a GitHub, GitLab or Azure")
+		w.want("The PR tab needs a GitHub or GitLab remote")
 		w.hub.set(false, func() {
 			w.hub.at, w.hub.placeErr, w.hub.pr = forge.Place{Forge: forge.GitHub}, nil, shopPR()
 		})

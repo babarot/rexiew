@@ -16,13 +16,12 @@ import (
 	"github.com/babarot/rexiew/internal/xdg"
 )
 
-// fakeProgram stands for gh, glab and az. It answers from the files of its
+// fakeProgram stands for gh and glab. It answers from the files of its
 // folder:
 //
 //	find, more, read,
 //	checks                gh, by the query
 //	<path of the API>     glab, without the part after ? and with _ for /
-//	list.<status>, show   az
 //
 // A file with .sh after the name is run instead. Each run writes its arguments
 // to calls, one to a line, its stdin to stdin.<n>, and its environment to env.
@@ -38,8 +37,6 @@ case "${0##*/} $1 $2" in
 "glab api "*)
 	for k in "$@"; do :; done; case "$k" in *state=*) k="${k%%%%\?*}.${k##*state=}" ;; esac
 	k=$(printf '%%s' "${k%%%%\?*}" | tr / _) ;;
-"az repos pr")
-	k=$3; for a in "$@"; do case "$a" in --status=*) k="$k.${a#--status=}" ;; esac; done ;;
 esac
 if [ -e "$D/$k.sh" ]; then . "$D/$k.sh"; exit; fi
 [ -e "$D/$k" ] || { echo "no answer for $k" >&2; exit 1; }
@@ -60,7 +57,7 @@ func newFake(t *testing.T, origin string, programs ...string) *fake {
 	t.Helper()
 	f := &fake{t: t, dir: t.TempDir(), repo: filepath.Join(t.TempDir(), "repo"), log: &strings.Builder{}}
 	if programs == nil {
-		programs = []string{gh, glab, az}
+		programs = []string{gh, glab}
 	}
 	bin := filepath.Join(f.dir, "bin")
 	if err := os.Mkdir(bin, 0o755); err != nil {

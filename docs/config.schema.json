@@ -85,11 +85,6 @@
       "additionalProperties": false,
       "description": "The hosts of forges you run yourself, so that their repositories are known.",
       "properties": {
-        "azure_devops": {
-          "default": "",
-          "description": "The host of an Azure DevOps Server.",
-          "type": "string"
-        },
         "github": {
           "default": "",
           "description": "The host of a GitHub Enterprise Server, such as github.example.com.",

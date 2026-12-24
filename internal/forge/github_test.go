@@ -284,9 +284,6 @@ func TestPushedElsewhere(t *testing.T) {
 				f.answer(mr+"_3", toJSON(mergeRequest(nil)))
 				f.answer(mr+"_3_notes", "[]")
 				f.answer("projects_shop%2Fweb%2Fcart", toJSON(obj{"id": 10, "default_branch": "main"}))
-				f.answer("list.active", toJSON([]any{azurePull(obj{"lastMergeSourceCommit": obj{"commitId": commit}})}))
-				f.answer("list.all", "[]")
-				f.answer("show", toJSON(azurePull(nil)))
 			}
 			answer(strings.Repeat("b", 40))
 			if pr, err := f.pr(); !errors.Is(err, ErrNoPR) {

@@ -16,14 +16,13 @@ import (
 var remotes = map[string]string{
 	gh:   "https://github.com/shop/cart",
 	glab: "https://gitlab.com/shop/web/cart",
-	az:   "https://dev.azure.com/shop/web/_git/cart",
 }
 
 // failing is a fake whose program does what script says, whatever it is asked.
 func failing(t *testing.T, program, script string) *fake {
 	t.Helper()
 	f := newFake(t, remotes[program])
-	for _, name := range []string{"find", mr + ".opened", "list.active"} {
+	for _, name := range []string{"find", mr + ".opened"} {
 		f.answer(name+".sh", script)
 	}
 	return f
@@ -35,9 +34,6 @@ func TestWhatTheUserHasToDo(t *testing.T) {
 		{gh, "echo 'To get started with GitHub CLI, please run:  gh auth login' >&2; exit 4", "gh auth login"},
 		{gh, `echo '{"message":"Bad credentials"}'; echo 'gh: Bad credentials (HTTP 401)' >&2; exit 1`, "gh auth login"},
 		{glab, "echo 'glab: 401 Unauthorized (HTTP 401)' >&2; exit 1", "glab auth login"},
-		{az, "echo 'ERROR: Before you can run Azure DevOps commands, you need to run the login command (az login if using AAD/MSA identity else az devops login if using PAT token) to setup credentials.' >&2; exit 1", "az login"},
-		{az, "echo \"ERROR: 'repos' is misspelled or not recognized by the system.\" >&2; exit 2", "az extension add --name azure-devops"},
-		{az, "echo 'ERROR: The command requires the extension azure-devops. It will be installed first.' >&2; exit 2", "az extension add --name azure-devops"},
 	} {
 		t.Run(tt.fix, func(t *testing.T) {
 			t.Parallel()
@@ -85,8 +81,6 @@ func TestAFailureIsNotNoPR(t *testing.T) {
 		{"a page of HTML", gh, "echo '<html>'", "gh api graphql: invalid character"},
 		{"no project", glab, "echo 'glab: 404 Project Not Found (HTTP 404)' >&2; exit 1", "glab api: glab: 404 Project Not Found (HTTP 404)"},
 		{"another answer of GitLab", glab, "echo '{}'", "glab api: json: cannot unmarshal"},
-		{"no organization", az, "echo 'ERROR: TF400813: not authorized' >&2; exit 1", "az repos pr list: ERROR: TF400813: not authorized"},
-		{"another answer of Azure DevOps", az, "echo '{}'", "az repos pr: json: cannot unmarshal"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -228,7 +222,7 @@ func TestEnvironmentOfThePrograms(t *testing.T) {
 			f := failing(t, program, "exit 1")
 			f.env("GH_HOST=other.example.com", "GH_REPO=eve/x", "GH_DEBUG=api", "DEBUG=1", "GLAB_DEBUG=1", "GH_FORCE_TTY=1", "CLICOLOR_FORCE=1",
 				"GH_TOKEN=t", "GH_PROMPT_DISABLED=", "NO_PROMPT=false", "GLAB_NO_PROMPT=false", "GLAB_COLOR=always",
-				"API_PROTOCOL=http", "SKIP_TLS_VERIFY=true", "AZURE_EXTENSION_USE_DYNAMIC_INSTALL=yes_prompt", "PATH="+f.Client.env.Get("PATH")+":.")
+				"API_PROTOCOL=http", "SKIP_TLS_VERIFY=true", "PATH="+f.Client.env.Get("PATH")+":.")
 			if _, err := f.pr(); err == nil {
 				t.Error("there is an answer")
 			}
@@ -243,7 +237,6 @@ func TestEnvironmentOfThePrograms(t *testing.T) {
 			for k, v := range map[string]string{
 				"GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1", "GH_NO_EXTENSION_UPDATE_NOTIFIER": "1", "GH_SPINNER_DISABLED": "1",
 				"GLAB_NO_PROMPT": "1", "GLAB_CHECK_UPDATE": "false", "GLAB_COLOR": "never",
-				"AZURE_EXTENSION_USE_DYNAMIC_INSTALL": "no", "AZURE_CORE_NO_COLOR": "1",
 				"GIT_TERMINAL_PROMPT": "0", "NO_COLOR": "1",
 			} {
 				if env.Get(k) != v {
@@ -294,7 +287,7 @@ func TestOnlyReads(t *testing.T) {
 		}
 	}
 	names := []string{"-X", "--method=DELETE", "@/etc/passwd", "a&state=x#b?c", ":id", "a%2Fb", `a"){x}mutation`, "$(touch)", "é;`x`"}
-	urls := map[string]string{gh: "https://github.com/%s/%s", glab: "https://gitlab.com/%s/%s", az: "https://dev.azure.com/shop/%s/_git/%s"}
+	urls := map[string]string{gh: "https://github.com/%s/%s", glab: "https://gitlab.com/%s/%s"}
 	allowed := map[string]func(args []string) bool{
 		gh: func(a []string) bool {
 			return slices.Equal(a, []string{"api", "graphql", "--hostname=github.com", "--input=-"})
@@ -303,19 +296,6 @@ func TestOnlyReads(t *testing.T) {
 			return len(a) == 4 && slices.Equal(a[:3], []string{"api", "--method=GET", "--hostname=gitlab.com"}) &&
 				strings.HasPrefix(a[3], "projects/") && !strings.ContainsAny(a[3], ":#@ \"$`") && strings.Count(a[3], "?") <= 1 &&
 				strings.Count(a[3], "state=") <= 1
-		},
-		az: func(a []string) bool {
-			if len(a) < 6 || a[0] != "repos" || a[1] != "pr" || a[2] != "list" && a[2] != "show" {
-				return false
-			}
-			for _, one := range a[3:] {
-				name, value, ok := strings.Cut(one, "=")
-				if !ok || strings.HasPrefix(value, "@") || !slices.Contains([]string{"--project", "--repository", "--source-branch",
-					"--status", "--top", "--skip", "--organization", "--detect", "--output", "--id"}, name) {
-					return false
-				}
-			}
-			return true
 		},
 	}
 	for program, url := range urls {

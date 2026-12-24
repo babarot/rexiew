@@ -18,7 +18,7 @@ import (
 // ProgramError is that the program for the forge cannot be used until the user
 // did something.
 type ProgramError struct {
-	Program string // gh, glab or az
+	Program string // gh or glab
 	// Fix is the command to run in a shell. It is empty when the program is not
 	// installed.
 	Fix text.Line
@@ -37,7 +37,6 @@ func (e *ProgramError) Unwrap() error { return e.err }
 const (
 	gh   = "gh"
 	glab = "glab"
-	az   = "az"
 )
 
 // unset are the variables that would have a program ask another host or
@@ -63,12 +62,11 @@ var (
 	ofItsHost  = []string{"GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN", "GITLAB_API_HOST", "GITLAB_SUBFOLDER"}
 )
 
-// set keeps the programs from asking anything, from looking for a new version
-// of themselves, and from installing what they lack.
+// set keeps the programs from asking anything, and from looking for a new
+// version of themselves.
 var set = []string{
 	"GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "GH_NO_EXTENSION_UPDATE_NOTIFIER=1", "GH_SPINNER_DISABLED=1",
 	"GLAB_NO_PROMPT=1", "GLAB_CHECK_UPDATE=false", "GLAB_COLOR=never",
-	"AZURE_EXTENSION_USE_DYNAMIC_INSTALL=no", "AZURE_CORE_NO_COLOR=1",
 	"GIT_TERMINAL_PROMPT=0", "NO_COLOR=1",
 }
 

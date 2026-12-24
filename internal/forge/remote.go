@@ -11,10 +11,8 @@ import (
 
 // remote is the address of a remote, without the name and password in it.
 type remote struct {
-	scheme string // empty for git@host:path
-	host   string // in lower case
-	port   string
-	path   []string // decoded, with no part that is empty, "." or ".."
+	host string   // in lower case
+	path []string // decoded, with no part that is empty, "." or ".."
 }
 
 var (
@@ -31,8 +29,7 @@ func parseRemote(s string) (r remote, ok bool) {
 	}
 	var auth, path string
 	if scheme, rest, found := strings.Cut(s, "://"); found {
-		r.scheme = strings.ToLower(scheme)
-		if !slices.Contains([]string{"https", "http", "ssh", "git", "git+ssh", "ssh+git"}, r.scheme) {
+		if !slices.Contains([]string{"https", "http", "ssh", "git", "git+ssh", "ssh+git"}, strings.ToLower(scheme)) {
 			return remote{}, false
 		}
 		auth, path, _ = strings.Cut(rest, "/")
@@ -44,8 +41,8 @@ func parseRemote(s string) (r remote, ok bool) {
 	}
 	auth = auth[strings.LastIndexByte(auth, '@')+1:]
 	host, port, _ := strings.Cut(auth, ":")
-	r.host, r.port = strings.TrimSuffix(strings.ToLower(host), "."), port
-	if !hostName.MatchString(r.host) || !portNum.MatchString(r.port) {
+	r.host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if !hostName.MatchString(r.host) || !portNum.MatchString(port) {
 		return remote{}, false
 	}
 	for part := range strings.SplitSeq(strings.Trim(path, "/"), "/") {
@@ -61,11 +58,8 @@ func parseRemote(s string) (r remote, ok bool) {
 
 // repo is a repository on a forge.
 type repo struct {
-	// site is what the program is told: the host, or for Azure DevOps the
-	// address of the organization.
-	site string
-	// owner is the owner on GitHub, the project on Azure DevOps, and empty on
-	// GitLab, where name is the whole path.
+	site string // the host, as the program is told
+	// owner is empty on GitLab, where name is the whole path.
 	owner, name string
 }
 
@@ -89,8 +83,6 @@ func (h Hosts) on(r remote) (Forge, repo, bool) {
 		return gitLabRepo("gitlab.com", r.path)
 	case is(h.GitLab):
 		return gitLabRepo(h.GitLab, r.path)
-	case is("dev.azure.com", "ssh.dev.azure.com"), strings.HasSuffix(r.host, ".visualstudio.com"), is(h.AzureDevOps):
-		return azureRepo(r)
 	}
 	return "", repo{}, false
 }
@@ -107,54 +99,4 @@ func gitLabRepo(site string, path []string) (Forge, repo, bool) {
 		return "", repo{}, false
 	}
 	return GitLab, repo{strings.ToLower(site), "", strings.TrimSuffix(strings.Join(path, "/"), ".git")}, true
-}
-
-func azureRepo(r remote) (Forge, repo, bool) {
-	var site, project, name string
-	path := r.path
-	org, visualStudio := strings.CutSuffix(r.host, ".visualstudio.com")
-	switch {
-	case r.host == "ssh.dev.azure.com" || visualStudio && (org == "vs-ssh" || r.scheme == ""):
-		if len(path) != 4 || path[0] != "v3" {
-			return "", repo{}, false
-		}
-		site, project, name = "https://dev.azure.com/"+url.PathEscape(path[1]), path[2], path[3]
-	default:
-		// The name comes after _git, and the project before it, unless the two
-		// have one name.
-		at := slices.Index(path, "_git")
-		if at < 0 || at != len(path)-2 {
-			return "", repo{}, false
-		}
-		name, path = path[at+1], path[:at]
-		if visualStudio && len(path) > 0 && strings.EqualFold(path[0], "DefaultCollection") {
-			path = path[1:]
-		}
-		above := 1 // the organization
-		if visualStudio {
-			above = 0 // it is in the host
-		}
-		if project = name; len(path) > above {
-			project, path = path[len(path)-1], path[:len(path)-1]
-		}
-		if len(path) < above {
-			return "", repo{}, false
-		}
-		site = "https://" + r.host
-		// Only a server of the user may have no TLS or a port of its own.
-		if own := !visualStudio && r.host != "dev.azure.com"; own && strings.HasPrefix(r.scheme, "http") {
-			site = r.scheme + "://" + r.host
-			if r.port != "" {
-				site += ":" + r.port
-			}
-		}
-		for _, p := range path {
-			site += "/" + url.PathEscape(p)
-		}
-	}
-	// az reads a file for a value that begins with @.
-	if strings.HasPrefix(project, "@") || strings.HasPrefix(name, "@") {
-		return "", repo{}, false
-	}
-	return AzureDevOps, repo{site, project, name}, true
 }

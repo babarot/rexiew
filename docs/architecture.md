@@ -29,7 +29,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 2 | `internal/config` | The settings: their table, what is told of them, and the config file: its mistakes, saving to it and reading it again when it changed | `internal/editor`, `internal/flock`, `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
 | 2 | `internal/tui/listpane` | The list of the files, those that changed or all of them: its folders, the cursor and the file shown, also when the files change, and its rows, drawn | `internal/text`, `internal/tui/draw`, `internal/tui/theme` | - |
 | 2 | `internal/tui/field` | A place to write text in, of several lines or of one: its cursor, the keys that move and delete, and its rows, drawn | `internal/text`, `internal/tui/draw` | - |
-| 2 | `internal/forge` | Reading the pull request of a branch through gh, glab or az, and when to read it again | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
+| 2 | `internal/forge` | Reading the pull request of a branch through gh or glab, and when to read it again | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs, and searching its files | `internal/logging`, `internal/match`, `internal/run`, `internal/xdg` | - |
 | 2 | `internal/gittest` | For tests: repositories, git with none of the user's settings, and programs that stand in for others | `internal/run`, `internal/xdg` | - |
 | 2 | `internal/install` | Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is | `internal/text`, `internal/xdg` | - |

@@ -276,7 +276,7 @@ func (m *model) pullNote() (diffpane.Note, bool) {
 	case errors.Is(st.Err, forge.ErrNoPR):
 		return diffpane.Note{Head: text.Const("No pull request for this branch")}, true
 	case errors.Is(st.Err, forge.ErrNoForge):
-		return diffpane.Note{Head: text.Const("The PR tab needs a GitHub, GitLab or Azure DevOps remote")}, true
+		return diffpane.Note{Head: text.Const("The PR tab needs a GitHub or GitLab remote")}, true
 	case errors.Is(st.Err, forge.ErrNoBranch):
 		return diffpane.Note{Head: text.Const("No branch is checked out"),
 			Why: []text.Line{text.Const("A pull request is of a branch.")}}, true
