@@ -19,6 +19,12 @@ It runs on macOS and Linux and needs `git`.
 
 ## Install
 
+With [Homebrew](https://brew.sh/):
+
+```sh
+brew install babarot/tap/rexiew
+```
+
 With [Nix](https://nixos.org/):
 
 ```sh
