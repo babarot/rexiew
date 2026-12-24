@@ -8,6 +8,11 @@
 # in repository and the file as the agent leaves it in fixed.
 D=$(cd "$(dirname "$0")" && pwd)
 
+# mark takes down when something happened, for the video to be timed by.
+mark() {
+	echo "$1 $(perl -MTime::HiRes=time -e 'printf "%.3f", time')" >>"$D/marks"
+}
+
 record() {
 	printf '{"state":"%s","app":"claude","effective_app":"claude","owner":{"pid":7,"name":"claude"},"updated_at":"2030-01-02T03:04:05Z"}' "$1"
 }
@@ -22,13 +27,18 @@ becomes() {
 	event block_event '{"block_id":"agent","creator_name":"com.superlogical.terminal","name":"program_status_changed","payload":{"id":"","record":'"$(record "$1")"'}}' >>"$D/events"
 }
 
+# The seconds are as long as they are to be in a video that plays three times as
+# fast as it was recorded: only that one gets as far as this.
 works() {
-	sleep 1
-	becomes working
 	sleep 3
+	becomes working
+	mark working
+	sleep 9
 	cat "$D/fixed" >"$(cat "$D/repository")/cart/cart.go"
-	sleep 1
+	mark fixed
+	sleep 3
 	becomes done
+	mark done
 }
 
 if [ "$1" = events ]; then
@@ -54,6 +64,7 @@ session.view)
 session.focus_block) echo '{"revision":2}' ;;
 block.event) # a paste
 	printf '%s' "$in" >"$D/pasted"
+	mark pasted
 	works </dev/null >/dev/null 2>&1 &
 	echo '{}'
 	;;

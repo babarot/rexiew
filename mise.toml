@@ -40,7 +40,7 @@ description = "Write THIRD_PARTY_LICENSES again, after a change of the dependenc
 run = "go test -run TestThirdPartyLicenses -update ."
 
 [tasks.demo]
-description = "Record the demos of the docs with VHS into docs/demo"
+description = "Record the demos of the docs into docs/demo: all, or those that are named"
 run = "demo/record.sh"
 
 [tasks.images]

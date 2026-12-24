@@ -2,9 +2,10 @@
 # Record the tapes with VHS into docs/demo, each on a dark and on a light
 # background. VHS is the one in PATH, or else borrowed from nixpkgs. rexiew runs
 # for real, in a made-up repository and beside stand-ins for Rex and gh, see
-# setup.sh.
+# setup.sh. The review at the top of the README is a video with the agent beside
+# it, see video/record.sh.
 #
-# Usage: record.sh [NAME...], the names of the tapes, or all
+# Usage: record.sh [NAME...], the names of the tapes, or review, or all
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,6 +18,7 @@ fi
 names=("$@")
 if [ $# = 0 ]; then
 	for tape in "$root"/demo/tapes/*.tape; do names+=("$(basename "$tape" .tape)"); done
+	names+=(review)
 fi
 
 all="$(mktemp -d "${TMPDIR:-/tmp}/rexiew-demo.XXXXXX")"
@@ -43,10 +45,6 @@ record() {
 		echo "$1 ($2) could not be recorded" >&2
 		return 1
 	fi
-	if [ "$1" = review ] && ! grep -q 'pay out' "$dir/rex/pasted"; then
-		echo "the review did not get to the agent, so $1 ($2) does not show it" >&2
-		return 1
-	fi
 	cp "$dir/demo.gif" "$root/docs/demo/$1-$2.gif"
 	ls -lh "$root/docs/demo/$1-$2.gif"
 }
@@ -55,6 +53,10 @@ record() {
 # busy, and the recording then runs too fast.
 failed=0
 for name in "${names[@]}"; do
+	if [ "$name" = review ]; then
+		"$root/demo/video/record.sh" || failed=1
+		continue
+	fi
 	record "$name" dark "Catppuccin Mocha" &
 	dark=$!
 	record "$name" light "Catppuccin Latte" &

@@ -7,10 +7,7 @@
 
 <p align="center">Review your coding agent's diff in <a href="https://www.superlogical.com/rex">Rex</a>, and send your comments back to it.</p>
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/demo/review-light.gif">
-  <img src="docs/demo/review-dark.gif" alt="A diff in rexiew: a comment is written on a line and sent to the agent, and the diff shows what the agent changed about it">
-</picture>
+<img src="docs/demo/review.webp" alt="rexiew opens beside a coding agent that has just changed some files: a comment is written on a line of the diff and sent to the agent, and the diff shows what the agent changed about it">
 
 ## Why
 
@@ -165,7 +162,7 @@ send = ["s", "ctrl+s"]
 
 ## Development
 
-[mise](https://mise.jdx.dev/) runs the tasks: `mise run test`, `mise run lint` and `mise run build`. `mise run demo` records the demos, in a made-up repository. [docs/architecture.md](docs/architecture.md) tells how the code is laid out.
+[mise](https://mise.jdx.dev/) runs the tasks: `mise run test`, `mise run lint` and `mise run build`. `mise run demo` records the demos, in a made-up repository; the one at the top also needs Claude Code and Node.js. [docs/architecture.md](docs/architecture.md) tells how the code is laid out.
 
 ## Acknowledgements
 
