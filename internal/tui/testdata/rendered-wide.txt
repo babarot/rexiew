@@ -37,4 +37,4 @@
 │                                                                                                                                  │ │                                   │
 │                                                                                                                                  │ │                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
- ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  m source  ↑↓ move  , settings  ? all keys  q quit                                                             
+ tab list pane  ⇧tab scope  c comment  m source  ↑↓ move  , settings  ? all keys  q quit                                                                                  

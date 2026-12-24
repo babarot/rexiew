@@ -9,4 +9,4 @@
 │   25  25   func (c *Cart) Total() (int, error) {                                                                                ││ │                                   │
 │   26  26       if len(c.items) == 0 {                                                                                           ↓│ │                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰───────────────────────────────────╯
- ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  ↑↓ move  , settings  ? all keys  q quit                           rexiew v0.2.0 is available · ? w what's new 
+ tab list pane  ⇧tab scope  c comment  ↑↓ move  , settings  ? all keys  q quit                                                rexiew v0.2.0 is available · ? w what's new 
