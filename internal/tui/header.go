@@ -108,23 +108,16 @@ const leastSubject = 10
 // narrowHeader is two rows: where one is, and the file on the screen.
 func (m *model) narrowHeader(p *picture) {
 	ink := m.theme.Plain
-	word, at3 := text.Const("1 Changes"), text.Const("1/3 ")
-	back, here, on := keymap.TabPR, keymap.TabChanges, keymap.TabAllFiles
+	word, at3, next := text.Const("1 Changes"), text.Const("1/3 "), keymap.TabAllFiles
 	if m.tab == filesTab {
-		word, at3 = text.Const("2 Files"), text.Const("2/3 ")
-		back, here, on = keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR
+		word, at3, next = text.Const("2 Files"), text.Const("2/3 "), keymap.TabPR
 	}
 	if m.pr.open {
-		word, at3 = text.Const("3 PR"), text.Const("3/3 ")
-		back, here, on = keymap.TabAllFiles, keymap.TabPR, keymap.TabChanges
+		word, at3, next = text.Const("3 PR"), text.Const("3/3 "), keymap.TabChanges
 	}
-	name := m.label(word, m.theme.Selected.Text, true, here)
+	name := m.label(word, m.theme.Selected.Text, true, "")
 	name.Ground = m.theme.Selected.Ground
-	// Blanks are no part of what they stand beside, so that a finger on one is
-	// for the nearer of the two. See draw.Pen.Reach.
-	apart := m.label(text.Const(" "), nil, false, "")
-	tab, tabs := m.pen.Labels(m.label(text.Const("‹"), ink.Faint, false, back), apart, name,
-		apart, m.label(text.Const("›"), ink.Faint, false, on))
+	tab, _ := m.pen.Labels(name, m.label(text.Const(" ›"), ink.Faint, false, ""))
 	at := max((m.width-tab.Width())/2, 0)
 	word = text.Concat(text.Const(" "), scopeName(m.view.Scope))
 	labels := []draw.Label{m.label(word, ink.Faint, false, keymap.ScopeNext)}
@@ -139,7 +132,9 @@ func (m *model) narrowHeader(p *picture) {
 	scope, scopes := m.pen.Labels(labels...)
 	count, _ := m.pen.Labels(m.label(at3, ink.Faint, false, ""))
 	left := draw.Join(m.pen.Fit(scope, at, ink.Ground), tab)
-	p.row(m.ends(left, count), append(scopes, tabs.Move(at, 0)...))
+	// With three tabs one way round is enough, and leaves all of the row from the
+	// name on to a finger.
+	p.row(m.ends(left, count), append(scopes, draw.Place{X: at, W: m.width - at, H: 1, Target: next, Small: true}))
 	if m.pr.open {
 		m.pullRow(p)
 		return

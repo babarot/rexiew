@@ -1,4 +1,4 @@
- uncommitted       ‹ 2 Files ›                2/3 
+ uncommitted        2 Files ›                 2/3 
  ‹  LICENSE  ›                                    
    24  term 24                                   ↑
    25  term 25                                   │

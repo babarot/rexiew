@@ -1,4 +1,4 @@
- uncommitted       ‹ 2 Files ›                2/3 
+ uncommitted        2 Files ›                 2/3 
  ‹  a.go  ›                                       
    88  line 88                                   ↑
    89  line 89                                   │

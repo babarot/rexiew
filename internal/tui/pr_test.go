@@ -678,7 +678,8 @@ func TestPRMouse(t *testing.T) {
 	// On a narrow screen the list is a popup, where the second tap chooses.
 	in(t, 50, 40, nil, func(w *world) {
 		w.openPR(shopPR())
-		w.clickOn("›                 3/3"[:3]) // goes to the next tab
+		w.clickOn("3 PR ›") // goes to the next tab
+		w.want("1 Changes ›")
 		w.keys("3")
 		w.clickOn("description")
 		w.want("PR #42")

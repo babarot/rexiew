@@ -1,4 +1,4 @@
- uncommitted      ‹ 1 Changes ›               1/3 
+ uncommitted       1 Changes ›                1/3 
 ╭ search ────────────────────────────────────────╮
 │ › cart                        files 3 │ code 8 │
 │ ────────────────────────────────────────────── │

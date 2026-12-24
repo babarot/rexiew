@@ -432,18 +432,20 @@ func (w *world) owner(x, y int) any { return w.m.screen().places.At(x, y).Target
 func TestFinger(t *testing.T) {
 	in(t, 50, 40, nil, func(w *world) {
 		w.files(shop()...)
-		// In the row of the tabs, the one before and the next are blank from here.
-		x, y := w.at("‹ 1 Changes ›")
-		wide := len([]rune("‹ 1 Changes ›"))
-		for i, want := range map[int]any{-3: keymap.TabPR, -1: keymap.TabPR, 0: keymap.TabPR, 1: keymap.TabPR, 2: keymap.TabChanges,
-			wide - 2: keymap.TabChanges, wide - 1: keymap.TabAllFiles, wide + 2: keymap.TabAllFiles, wide + 3: nil} {
+		// All from the name of the tab on goes to the next one.
+		x, y := w.at("1 Changes ›")
+		for i, want := range map[int]any{-4: nil, -3: keymap.TabAllFiles, 0: keymap.TabAllFiles, 9: keymap.TabAllFiles, 49 - x: keymap.TabAllFiles} {
 			if got := w.owner(x+i, y); got != want {
 				t.Errorf("cell %d of the tabs is for %v, not %v", i, got, want)
 			}
 		}
+		for _, tap := range []struct{ on, to string }{{"1 Changes", "2 Files ›"}, {"2/3", "3 PR ›"}, {"›  ", "1 Changes ›"}} {
+			w.clickOn(tap.on)
+			w.want(tap.to)
+		}
 		// The ways to the other files stand off from the name.
 		x, y = w.at("‹  cart/cart.go  ›")
-		wide = len("‹  cart/cart.go  ›") - 4
+		wide := len("‹  cart/cart.go  ›") - 4
 		for i, want := range map[int]any{-1: keymap.PrevFile, 0: keymap.PrevFile, 1: keymap.PrevFile, 2: keymap.ListHide, 3: keymap.ListHide,
 			wide - 3: keymap.ListHide, wide - 2: keymap.NextFile, wide - 1: keymap.NextFile, wide + 2: keymap.NextFile} {
 			if got := w.owner(x+i, y); got != want {
