@@ -19,9 +19,6 @@ It runs on macOS and Linux and needs `git`.
 
 ## Install
 
-> [!NOTE]
-> The first release, v0.1.0, is not out yet, and the steps below work once it is. Until then, clone this repository and run `mise run build` to try `./rexiew`.
-
 With [Nix](https://nixos.org/):
 
 ```sh
