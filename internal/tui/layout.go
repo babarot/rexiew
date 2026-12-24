@@ -5,15 +5,17 @@ import (
 )
 
 const (
-	// narrowWidth is where the form for a phone held upright ends. There is no
-	// room for a second pane below it.
-	narrowWidth = 80
+	// narrowWidth is where the form for a phone held upright ends. A pane beside
+	// another on a laptop has some 74 columns, and is to have the form of a wide
+	// screen. Much below that its header has no room for who gets the comments.
+	narrowWidth = 72
 	// fingerReach is how many blanks beside a button count as it there, for a
 	// finger.
 	fingerReach = 3
 
 	autoPercent = 22 // of the width of the screen, for the list
-	autoMost    = 40 // columns
+	autoLeast   = 24 // columns, for the names of the files to be read
+	autoMost    = 40
 	minPercent  = 15
 	maxPercent  = 60
 

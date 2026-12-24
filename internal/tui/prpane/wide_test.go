@@ -198,11 +198,11 @@ func TestPlaceAcrossWidths(t *testing.T) {
 		}
 	}
 	for w := 99; w > 40; w-- {
-		p.SetBodySize(w, 12, w < 80)
+		p.SetBodySize(w, 12, w < 72)
 		near("on the way")
 	}
 	for w := 41; w <= 100; w++ {
-		p.SetBodySize(w, 12, w < 80)
+		p.SetBodySize(w, 12, w < 72)
 		p.BodyView()
 	}
 	if got := shown(p.BodyView()); got != first {

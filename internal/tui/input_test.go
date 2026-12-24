@@ -72,7 +72,7 @@ func TestFocus(t *testing.T) {
 				// The list has no pane on a narrow screen, so the keys go to
 				// the diff.
 				w.keys("tab")
-				w.send(tea.WindowSizeMsg{Width: 60, Height: 40})
+				w.send(tea.WindowSizeMsg{Width: 50, Height: 40})
 				before := w.cursorLine()
 				w.keys("k")
 				if w.cursorLine() == before {
@@ -339,7 +339,7 @@ func TestKeyList(t *testing.T) {
 		w.want("▾ the file list")
 		w.wantNot("● config")
 		// It stays open, in the other form, when the screen gets narrow.
-		w.send(tea.WindowSizeMsg{Width: 60, Height: 30})
+		w.send(tea.WindowSizeMsg{Width: 50, Height: 30})
 		w.want("not on a narrow screen")
 	})
 }

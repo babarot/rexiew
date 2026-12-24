@@ -55,7 +55,7 @@ func colored(t testing.TB, name, old, now string) Content {
 func show(t testing.TB, c Content, s config.Diff, w, h int) *Pane {
 	t.Helper()
 	p := New(panetest.Mocha(t), s)
-	p.SetSize(w, h, w < 80)
+	p.SetSize(w, h, w < 72)
 	p.Show(c, Place{})
 	return p
 }
@@ -217,7 +217,7 @@ func TestScreens(t *testing.T) {
 	} {
 		for _, w := range tt.widths {
 			t.Run(fmt.Sprintf("%s-%d", tt.name, w), func(t *testing.T) {
-				h, narrow := tt.height, w < 80
+				h, narrow := tt.height, w < 72
 				if !narrow {
 					w -= 2
 				}
