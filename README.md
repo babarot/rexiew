@@ -1,6 +1,11 @@
-# rexiew
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo/header-light.png">
+    <img src="docs/logo/header-dark.png" width="360" alt="rexiew: Rex + review">
+  </picture>
+</h1>
 
-Review your coding agent's diff in [Rex](https://www.superlogical.com/rex), and send your comments back to it.
+<p align="center">Review your coding agent's diff in <a href="https://www.superlogical.com/rex">Rex</a>, and send your comments back to it.</p>
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/review-light.gif">
