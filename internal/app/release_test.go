@@ -200,7 +200,7 @@ func TestProgramReleaseOff(t *testing.T) {
 // TestProgramReleaseTurned turns the look for releases on and off in the popup.
 func TestProgramReleaseTurned(t *testing.T) {
 	t.Parallel()
-	last := "," + strings.Repeat("j", 12) + "l" // changes the setting in the last row
+	last := "," + strings.Repeat("j", 13) + "l" // changes the setting in the last row
 	home := t.TempDir()
 	at := filepath.Join(home, ".config", "rexiew")
 	if err := os.MkdirAll(at, 0o700); err != nil {

@@ -345,7 +345,7 @@ func within(places draw.Places, w int) draw.Places {
 // wideOnly reports whether a setting is for what a narrow screen has not. It can
 // be changed there all the same: the file is for every screen.
 func wideOnly(name string) bool {
-	return name == "diff.view" || name == "panes.frame" || name == "file_list.position"
+	return name == "diff.view" || name == "panes.frame" || name == "file_list.position" || name == "pr_info.position"
 }
 
 // valueName is a value as the popup shows it.
