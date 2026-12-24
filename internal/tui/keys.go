@@ -195,10 +195,8 @@ func (m *model) lookup(name string) (keymap.Action, bool) {
 	a, ok := m.settings.Keys.Lookup(name, in)
 	if !ok && in == keymap.InList {
 		// They are about the file, which is beside the list, and without them what
-		// is typed next would be keys. What was said in a pull request can be gone
-		// through and quoted from its list as well.
-		pull := m.pr.open && m.over == nil
-		if a, ok = m.settings.Keys.Lookup(name, keymap.InDiff); !pull && a != keymap.Find && a != keymap.GotoLine && a != keymap.Comment {
+		// is typed next would be keys.
+		if a, ok = m.settings.Keys.Lookup(name, keymap.InDiff); a != keymap.Find && a != keymap.GotoLine && a != keymap.Comment {
 			return "", false
 		}
 	}

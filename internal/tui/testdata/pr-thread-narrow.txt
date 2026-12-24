@@ -10,7 +10,7 @@
 ╰───────────────────────────────────── browser ─╯│
                                                  │
 ╭ cart/cart.go:31 ───────────────────────── 40m ╮│
-│       for _, it := range c.items {            │█
+│       for _, it := range c.items {            ││
 │ +         sum += it.Price * it.Qty            │█
 │                                               │█
 │ ren · 40m                                     │█

@@ -68,7 +68,7 @@ Comments that are not sent are kept when you quit, and are back the next time. [
 
 ## The pull request
 
-`3` shows the pull request of the branch: its description, comments, reviews and checks. `enter` on a comment goes to its line, and `c` begins a comment for the agent that quotes it. GitHub is read with `gh`, and GitLab with `glab`.
+`3` shows the pull request of the branch: its description, checks and comments in one text, and its reviewers, labels and milestone beside it. `enter` on a comment goes to its line, and `c` begins a comment for the agent that quotes it. GitHub is read with `gh`, and GitLab with `glab`.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/pull-request-light.gif">
@@ -77,7 +77,7 @@ Comments that are not sent are kept when you quit, and are back the next time. [
 
 ## On a phone
 
-In less than 80 columns rexiew shows one thing at a time, and the pull request as one text to scroll. The names of the tabs and the buttons can be tapped.
+In less than 80 columns rexiew shows one thing at a time. The names of the tabs and the buttons can be tapped.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/phone-light.gif">

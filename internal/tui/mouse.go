@@ -285,7 +285,7 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 		return cmd
 	}
 	switch hit.Target.(type) {
-	case pullTextPlace, pullListPlace, pullPlace:
+	case pullTextPlace, pullInfoPlace, pullPlace:
 		return m.pressPull(hit, e)
 	}
 	if t, ok := hit.Target.(diffPlace); ok {

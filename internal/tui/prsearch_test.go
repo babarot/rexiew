@@ -10,32 +10,27 @@ import (
 )
 
 // TestPRRefusedKeys drops what was typed for a comment, a search or a line that
-// the PR tab does not have, from its list and from its text.
+// the PR tab does not have.
 func TestPRRefusedKeys(t *testing.T) {
 	t.Parallel()
 	for key, says := range map[string]string{
 		"c": "only a comment that is on a line now", "ctrl+f": "nothing to find here", ":": "no lines here",
 		"B": "the PR sets what it compares with",
 	} {
-		for _, inList := range []bool{true, false} {
-			in(t, 170, 50, nil, func(w *world) {
-				w.openPR(shopPR())
-				if w.m.pr.inList != inList {
-					w.keys("tab")
-				}
-				w.keys(key)
-				w.types("sq12dy")
-				w.want(says)
-				if w.quit || !w.m.pr.open || w.m.out.busy() || w.m.over != nil || len(w.copied) > 0 || len(w.m.held) > 0 {
-					t.Errorf("%s, in the list %v: what was typed was done: quit %v, open %v, over %T, held %v", key, inList, w.quit, w.m.pr.open, w.m.over, w.m.held)
-				}
-				w.pass(messageTime)
-				w.keys("2")
-				if w.m.pr.open || w.m.tab != filesTab {
-					t.Errorf("%s, in the list %v: keys do not work once the message is gone", key, inList)
-				}
-			})
-		}
+		in(t, 170, 50, nil, func(w *world) {
+			w.openPR(shopPR())
+			w.keys(key)
+			w.types("sq12dy")
+			w.want(says)
+			if w.quit || !w.m.pr.open || w.m.out.busy() || w.m.over != nil || len(w.copied) > 0 || len(w.m.held) > 0 {
+				t.Errorf("%s: what was typed was done: quit %v, open %v, over %T, held %v", key, w.quit, w.m.pr.open, w.m.over, w.m.held)
+			}
+			w.pass(messageTime)
+			w.keys("2")
+			if w.m.pr.open || w.m.tab != filesTab {
+				t.Errorf("%s: keys do not work once the message is gone", key)
+			}
+		})
 	}
 }
 

@@ -2,27 +2,24 @@ package prpane
 
 import (
 	"image/color"
+	"slices"
 
 	"github.com/babarot/rexiew/internal/forge"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/pick"
 )
 
-// On a narrow screen there is no room for the list beside the text, and going
-// from one text to the next is a lot of taps. So there the text is that of the
-// whole pull request, one item below the other, with what is folded in the list
-// folded here too. The chosen item is then the one that keys are for: it goes
-// along when the text is scrolled away from it.
+// The text is that of the whole pull request, one item below the other, with what
+// is folded in the list folded here too. The chosen item is the one that keys are
+// for: it goes along when the text is scrolled away from it.
 
 const (
-	// longest is how many rows of a message are shown in the whole before it is
-	// cut, and kept how many are left of it then.
+	// longest is how many rows of a message are shown before it is cut, and kept
+	// how many are left of it then.
 	longest = 7
 	kept    = 5
 )
-
-// wholePlace is the key in body.left of where one is in the whole.
-const wholePlace = ""
 
 // span is where an item is in the lines of the whole.
 type span struct {
@@ -36,7 +33,7 @@ type span struct {
 
 // The targets in the whole. An item is known by its ID, as in the list.
 type (
-	// madeTarget is what a row does, and which row that was.
+	// madeTarget is what a row folds, and which row that was.
 	madeTarget struct {
 		n  int
 		of any
@@ -51,22 +48,26 @@ type (
 // whole makes the lines of all items.
 func (p *Pane) whole() ([]line, []span) {
 	r := p.ready
-	w := &writer{p: p, on: p.theme.Plain, all: true, item: -1}
-	room := max(p.body.width-1, 0) // less the scrollbar
+	w := &writer{p: p, on: p.theme.Plain, item: -1}
+	full := max(p.body.width-1, 0) // less the scrollbar
+	room := min(full, widest)
 	plain := func() { w.box, w.indent, w.width = false, 1, max(room-2, 1) }
 
 	plain()
 	w.begin(0)
 	w.head(r.PR)
 	w.item = -1
+	if p.body.narrow {
+		w.info(full)
+	}
 	w.gap("described")
-	if w.band(room, described, text.Const("Description"), nil) {
+	if w.band(full, described, text.Const("Description"), nil) {
 		w.item, w.in = 0, r.items[0].ID
 		w.descr(r.PR.Body)
 	}
 	w.end()
 
-	in, first := about, false // the section, and whether it is the row after a heading
+	in, first := noFold, false // the section, and whether it is the row after a heading
 	for _, row := range p.list.rows {
 		plain()
 		w.item, w.in = -1, ""
@@ -82,7 +83,7 @@ func (p *Pane) whole() ([]line, []span) {
 			} else {
 				w.gap("checks")
 			}
-			w.band(room, row.head, text.Concat(name, text.Int(n), text.Const(")")), tail)
+			w.band(full, row.head, text.Concat(name, text.Int(n), text.Const(")")), tail)
 			first = true
 			continue
 		case row.item > 0 && r.items[row.item].Kind == Check:
@@ -135,10 +136,22 @@ func (w *writer) gap(above string) {
 	w.in = in
 }
 
-// wide adds a row that is as wide as the pane, with how it looks when its item is
-// the chosen one.
-func (w *writer) wide(l, lit draw.Line, acts draw.Places, target any) {
-	w.lines = append(w.lines, line{Line: l, lit: lit, anchor: w.next(), copied: copied{none: true}, item: w.item, acts: acts, target: target})
+// wide adds a row that begins at the edge, with how it looks when its item is the
+// chosen one. Of its text only name is copied, when all of it is there.
+func (w *writer) wide(l, lit draw.Line, name text.Line, acts draw.Places, target any) {
+	of := w.named(l, name)
+	w.lines = append(w.lines, line{Line: l, lit: lit, litAt: w.named(lit, name).at, anchor: w.next(), copied: of, item: w.item, acts: acts, target: target})
+}
+
+func (w *writer) named(l draw.Line, name text.Line) copied {
+	at, x := 0, 0
+	for _, r := range l.Runs() {
+		if name != (text.Line{}) && r.Text == name {
+			return copied{row: pick.Whole(name, x), at: at}
+		}
+		at, x = at+len(r.Text.String()), x+w.p.pen.Width(r.Text)
+	}
+	return copied{none: true}
 }
 
 // band is the heading of a section, and reports whether that is unfolded.
@@ -148,7 +161,7 @@ func (w *writer) band(room int, f fold, name text.Line, tail []draw.Run) bool {
 	c.lead = draw.Run{Text: w.p.sign(f), Style: draw.Style{Ink: in.Faint}}
 	c.name = draw.Run{Text: name, Style: draw.Style{Ink: in.Heading, Bold: true}}
 	w.in, w.part = "", "heading "+name.String()
-	w.wide(w.p.pen.Fit(w.p.assemble(c, room, in), room, in.Ground), draw.Line{}, nil, foldTarget{f})
+	w.wide(w.p.pen.Fit(w.p.assemble(c, room, in), room, in.Ground), draw.Line{}, text.Line{}, nil, foldTarget{f})
 	return !w.p.list.folded[f]
 }
 
@@ -164,14 +177,14 @@ func (w *writer) checkRow(i Item, room int) {
 	if took, ok := i.Check.Took(w.p.now); ok {
 		c.tail = []draw.Run{w.run(seconds(took), w.on.Faint)}
 	}
-	var target any
+	var acts draw.Places
 	if i.URL() != (forge.Link{}) {
-		target = actTarget{i.ID, Browses}
+		acts = draw.Places{{W: room, H: 1, Target: actTarget{i.ID, Browses}}}
 	}
 	quiet := w.p.assemble(c, room, w.on)
 	c.mark = text.Const("▎")
 	w.part = "check"
-	w.wide(quiet, w.p.assemble(c, room, w.on), nil, target)
+	w.wide(quiet, w.p.assemble(c, room, w.on), i.Check.Name, acts, nil)
 	if i.Check.Summary.Text != (text.Prose{}) {
 		w.indent, w.width = 3, max(room-4, 1)
 		w.part = "summary"
@@ -205,7 +218,7 @@ func (w *writer) boxed(i Item, room int) {
 		w.said(i.Thread, func(first bool) {
 			switch {
 			case !first:
-				w.edged(func(edge draw.Style) draw.Line {
+				w.edged(text.Line{}, func(edge draw.Style) draw.Line {
 					rule := draw.Run{Text: text.Const("─").Repeat(max(room-2, 0)), Style: draw.Style{Ink: w.p.theme.Border, Ground: w.on.Ground}}
 					return pen.Fit(pen.Line(draw.Run{Text: text.Const("├"), Style: edge}, rule, draw.Run{Text: text.Const("┤"), Style: edge}), room, w.on.Ground)
 				})
@@ -225,9 +238,9 @@ func (w *writer) boxed(i Item, room int) {
 }
 
 // edged is wide for a row with an edge at both ends.
-func (w *writer) edged(row func(edge draw.Style) draw.Line) {
+func (w *writer) edged(name text.Line, row func(edge draw.Style) draw.Line) {
 	l, lit := w.both(row)
-	w.wide(l, lit, nil, nil)
+	w.wide(l, lit, name, nil, nil)
 }
 
 // boxTop is the top edge: what a thread is on, or who said it, and how it stands.
@@ -254,13 +267,13 @@ func (w *writer) boxTop(i Item, room int) {
 		c.tail = c.tail[1:]
 		tail = grounded(c.tail...)
 	}
-	left := max(room-around-tail.Width(), 0)
+	left, all := max(room-around-tail.Width(), 0), c.name.Text
 	if c.keepEnd {
 		c.name.Text = pen.CutStart(c.name.Text, left)
 	}
 	name := grounded(c.name)
 	name = pen.Fit(name, min(name.Width(), left), in.Ground)
-	w.edged(func(edge draw.Style) draw.Line {
+	w.edged(all, func(edge draw.Style) draw.Line {
 		line := func(t text.Line) draw.Line { return pen.Line(draw.Run{Text: t, Style: edge}) }
 		start, end := draw.Join(line(text.Const("╭ ")), name, line(text.Const(" "))), line(text.Const("╮"))
 		if tail.Width() > 0 {
@@ -314,13 +327,13 @@ func (w *writer) boxBottom(i Item, room int) {
 		fill := text.Const("─").Repeat(max(room-1-end.Width(), 0))
 		return pen.Fit(draw.Join(line(text.Const("╰")), line(fill), end), room, in.Ground)
 	})
-	w.wide(l, lit, places.Move(room-3-buttons.Width(), 0), nil)
+	w.wide(l, lit, text.Line{}, places.Move(room-3-buttons.Width(), 0), nil)
 }
 
 // shorten cuts a message, which is all rows but the first from, when it is long
 // and nobody asked for the rest.
 func (w *writer) shorten(from int) {
-	if !w.all || w.item < 0 || len(w.lines)-from <= longest {
+	if w.item < 0 || len(w.lines)-from <= longest {
 		return
 	}
 	s, key := &w.spans[len(w.spans)-1], w.next().part
@@ -374,7 +387,7 @@ func (p *Pane) followSight() {
 
 // scrolled is after the hand moved the text.
 func (p *Pane) scrolled() {
-	if p.body.narrow && p.ready != nil {
+	if p.ready != nil {
 		p.followSight()
 	}
 }
@@ -388,7 +401,7 @@ func (p *Pane) toItem(item int) {
 	}
 }
 
-// pressWhole does what a press on a row of the whole asks for. What it folds or
+// pressWhole does what a press on a row that folds something asks for. What it folds or
 // unfolds stays in the row of the screen it was in, and the rest of a message
 // begins where the row was that stood for it.
 func (p *Pane) pressWhole(t madeTarget) Did {
@@ -407,13 +420,14 @@ func (p *Pane) pressWhole(t madeTarget) Did {
 		}
 	}
 	switch of := t.of.(type) {
-	case actTarget:
-		return of.did
 	case foldTarget:
 		p.toggle(of.f)
 	case openTarget:
 		id := p.ready.items[l.item].ID
 		b.open[id] = !b.open[id]
+		if b.open[id] { // or the message could be cut before what was asked for
+			b.long[l.part] = true
+		}
 	case longTarget:
 		b.long[of.key] = !b.long[of.key]
 	default:
@@ -467,13 +481,15 @@ func (p *Pane) openLong(n int) bool {
 	at, y, item := b.lines[n].anchor, n-b.top, p.chosen
 	p.redo()
 	p.laid()
-	b.scrollTo(b.find(at) - y)
+	top, _ := b.find(at)
+	b.scrollTo(top - y)
 	p.chosen = item
 	return true
 }
 
-// openWhole is Open for the chosen item in the whole.
-func (p *Pane) openWhole(open bool) bool {
+// Open shows all of the chosen item that is folded or cut, or folds it again, and
+// reports whether that changed anything.
+func (p *Pane) Open(open bool) bool {
 	b := p.laid()
 	s := b.spanOf(p.chosen)
 	if s == nil || open && !s.shut || !open && !s.opened {
@@ -485,5 +501,61 @@ func (p *Pane) openWhole(open bool) bool {
 	}
 	p.redo()
 	p.laid()
+	if s := b.spanOf(p.chosen); open && s != nil && s.shut { // long only by what was opened in it
+		for _, key := range s.long {
+			b.long[key] = true
+		}
+		p.redo()
+		p.laid()
+	}
+	return true
+}
+
+// OpenFolds unfolds every part of the text that is folded, or folds the parts that
+// are done with again, and reports whether that changed anything. It is for the
+// keys, which can choose an item but no part.
+func (p *Pane) OpenFolds(open bool) bool {
+	if p.ready == nil {
+		return false
+	}
+	b := p.laid()
+	y, in := 0, noFold // where the chosen item is on the screen, and its part
+	if s := b.spanOf(p.chosen); s != nil {
+		y = min(max(s.from-b.top, 0), max(b.height-1, 0))
+	}
+	for _, r := range p.list.rows {
+		if r.item == p.chosen {
+			in = r.in
+		}
+	}
+	var change []fold
+	for _, l := range b.lines {
+		t, ok := l.target.(foldTarget)
+		if ok && p.list.folded[t.f] == open && (open || t.f == passed || t.f == resolved || t.f == informed) {
+			change = append(change, t.f)
+		}
+	}
+	if open { // these are not in the text while the part around them is folded
+		for around, f := range map[fold]fold{checks: passed, comments: resolved} {
+			if p.list.folded[around] && p.list.folded[f] {
+				change = append(change, f)
+			}
+		}
+	}
+	if len(change) == 0 {
+		return false
+	}
+	for _, f := range change {
+		p.toggle(f)
+	}
+	p.laid()
+	if !open && slices.Contains(change, in) { // its heading stands where it was
+		for n, l := range b.lines {
+			if l.target == (foldTarget{in}) {
+				b.scrollTo(n - y)
+			}
+		}
+		p.scrolled()
+	}
 	return true
 }

@@ -40,6 +40,9 @@ type Keys struct {
 	// diff.
 	From   keymap.Place
 	Narrow bool
+	// Pull is set in the PR tab, where one pane takes keys, and beside it is the
+	// information in place of the list.
+	Pull bool
 	// Version is that of rexiew, as v1.2.3.
 	Version string
 	// News tells of a newer version, and How the way to it, in a few words. Both

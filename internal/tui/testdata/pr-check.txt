@@ -1,30 +1,30 @@
  1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 
-╭ lint ────────────────────────────────────────────────────────────────────────────────────────╮ ╭ PR #42 ─────────────────╮
-│  lint                                                                                        │ │ description             │
-│  in ci                                                                                       │ │ ▾ checks (5)     ✗1 ◌1  │
-│  ✗ failed in 41s                                                                             │ │   ✗ lint           41s  │
-│                                                                                              │ │   ◌ e2e          2m00s  │
-│  │ cart/cart.go:31:3: ineffectual assignment to sum                                          │ │   ▸ 2 passed, 1 skipped │
-│                                                                                              │ │ ▾ comments (6)          │
-│  https://github.com/o/shop/pull/42/checks/lint                                               │ │   mika     changes 30m  │
-│                                                                                              │ │   cart.go:31 ren   40m  │
-│                                                                                              │ │   aoi              50m  │
-│                                                                                              │ │   go.mod:1 outdated 1h  │
-│                                                                                              │ │   README.md ken     1h  │
-│                                                                                              │ │   ▸ 1 resolved          │
-│                                                                                              │ │                         │
-│                                                                                              │⋮│                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
-│                                                                                              │ │                         │
+╭ PR #42 ──────────────────────────────────────────────────────────────────────────────────────╮ ╭ info ───────────────────╮
+│▎✗ lint in ci                                                                            41s ↑│ │ Reviewers               │
+│   │ cart/cart.go:31:3: ineffectual assignment to sum                                        ││ │ ✗ mika          changes │
+│ ◌ e2e                                                                                 2m00s ││ │ ✓ sora         approved │
+│ ▸ 2 passed, 1 skipped                                                                       ││ │ ◌ aoi         commented │
+│                                                                                             ││ │ ● shop/web      waiting │
+│ ▾ Comments (6)                                                                              ││ │                         │
+│╭ mika ────────────────────────────────────────────────────────────── changes requested 30m ╮││ │ Assignees               │
+││   Close, but see the comment on the sum.                                                  │││ │ ken                     │
+│╰───────────────────────────────────────────────────────────────────────────────── browser ─╯█│ │                         │
+│                                                                                             █│ │ Labels                  │
+│╭ cart/cart.go:31 ───────────────────────────────────────────────────────────────────── 40m ╮█│ │  feature   cart         │
+││       for _, it := range c.items {                                                        │█│ │  needs docs             │
+││ +         sum += it.Price * it.Qty                                                        │█│ │                         │
+││                                                                                           │█│⋮│ Milestone               │
+││ ren · 40m                                                                                 │█│ │ v1.2          due Jan 9 │
+││   This can overflow.                                                                      │█│ │                         │
+││                                                                                           │█│ │ Closes                  │
+││   Use a wider type?                                                                       │█│ │ #38 Items cannot be re… │
+│├───────────────────────────────────────────────────────────────────────────────────────────┤█│ │                         │
+││ mika · 35m                                                                                │█│ │ Changes                 │
+││   I agree.                                                                                │││ │ 5 files  +84 -12        │
+│╰────────────────────────────────────────────────────────────────── jump · quote · browser ─╯││ │ 6 commits               │
+│                                                                                             ││ │ updated 30m ago         │
+│╭ aoi ───────────────────────────────────────────────────────────────────────────────── 50m ╮││ │                         │
+││   日本語でもよいですか。                                                                  │││ │                         │
+│╰───────────────────────────────────────────────────────────────────────────────── browser ─╯↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- ● 0 unsent comments  tab text pane  enter read  o browser  ↑↓ move  , settings  ? all keys  q quit                         
+ ● 0 unsent comments  n/N comments  o browser  z info pane  ↑↓ scroll  , settings  ? all keys  q quit                       

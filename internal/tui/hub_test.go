@@ -2,7 +2,10 @@ package tui
 
 import (
 	"context"
+	"fmt"
+	"image/color"
 	"io/fs"
+	"strings"
 	"sync"
 	"time"
 
@@ -141,6 +144,33 @@ func saidBy(who string, minutes int, words, at string) forge.Comment {
 	return forge.Comment{Author: text.Clean(who).Line(), Created: time.Now().Add(-time.Duration(minutes) * time.Minute), Body: messageOf(words), URL: address(at)}
 }
 
+func person(name string) forge.Person {
+	return forge.Person{Name: text.Clean(name).Line(), URL: forge.ParseLink("https://github.com/" + name)}
+}
+
+// prName is the item of the pull request that is chosen, in a few words.
+func (w *world) prName() string {
+	i, ok := w.m.pr.pane.Chosen()
+	switch {
+	case !ok:
+		return ""
+	case i.Thread != nil:
+		name := i.Thread.Path.Slash()
+		name = name[strings.LastIndexByte(name, '/')+1:]
+		if i.Thread.Line > 0 {
+			name += fmt.Sprintf(":%d", i.Thread.Line)
+		}
+		return name
+	case i.Check != nil:
+		return i.Check.Name.String()
+	case i.Comment != nil:
+		return i.Comment.Author.String()
+	case i.Review != nil:
+		return i.Review.Author.String()
+	}
+	return "description"
+}
+
 // shopPR is a pull request of shop with something of everything. It has to be
 // made within the bubble, as it tells times.
 func shopPR() *forge.PR {
@@ -168,6 +198,16 @@ func shopPR() *forge.PR {
 		},
 		Comments:   []forge.Comment{saidBy("aoi", 50, "日本語でもよいですか。", "#c1")},
 		HeadCommit: headCommit, HeadHere: true, Unpushed: 2, UnpushedKnown: true,
+		Info: forge.Info{Updated: ago(30),
+			Reviewers: []forge.Reviewer{{Person: person("mika"), Says: forge.ChangesRequested}, {Person: person("sora"), Says: forge.Approved},
+				{Person: person("aoi")}, {Person: person("shop/web"), Waiting: true}},
+			Assignees: []forge.Person{person("ken")},
+			Labels: []forge.Label{{Name: text.Const("feature"), Color: color.RGBA{0xa2, 0xee, 0xef, 0xff}}, {Name: text.Const("cart"), Color: color.RGBA{0x70, 0x57, 0xff, 0xff}},
+				{Name: text.Const("needs docs"), Color: color.RGBA{0xfb, 0xca, 0x04, 0xff}}},
+			Milestone: forge.Milestone{Title: text.Const("v1.2"), Due: time.Now().AddDate(0, 0, 8), URL: forge.ParseLink("https://github.com/o/shop/milestone/3")},
+			Closes:    []forge.Issue{{Name: text.Const("#38"), Title: text.Const("Items cannot be removed"), URL: forge.ParseLink("https://github.com/o/shop/issues/38")}},
+			Size:      forge.Size{Files: 5, Added: 84, Deleted: 12, Commits: 6},
+		},
 	}
 	return pr
 }

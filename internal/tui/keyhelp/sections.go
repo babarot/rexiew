@@ -98,7 +98,7 @@ func (k Keys) sections() []section {
 			k.fixed([]string{"esc", "?", "q"}, part{"close", ""}))},
 		{id: mouse, title: "mouse", rows: slices.Concat(
 			k.fixed([]string{"click"}, part{"a row: cursor", ""}, part{"a pane: focus", keymap.Focus}, part{"a header: tab, scope", keymap.ScopeNext}),
-			k.fixed([]string{"double click"}, part{"a row: comment", keymap.Comment}),
+			k.twice(),
 			k.fixed([]string{"click a fold"}, part{"open its lines", ""}),
 			k.fixed([]string{"click a comment"}, part{"the cursor on it", keymap.Comment}, part{"again: edit it", keymap.Comment}),
 			k.fixed([]string{"drag"}, part{"line numbers: select lines", keymap.Select}, part{"text: copy", DragCopy},
@@ -142,7 +142,7 @@ func (k Keys) why(id sectionID) string {
 }
 
 // part is a part of what a row tells, when there is such an action. There
-// always is for "", and for Focus on a wide screen.
+// always is for "", and for Focus where there are two panes to go between.
 type part struct {
 	does string
 	of   keymap.Action
@@ -153,7 +153,7 @@ type part struct {
 func (k Keys) fixed(keys []string, parts ...part) []row {
 	var does []string
 	for _, p := range parts {
-		if k.Narrow && (p.of == DragCopy || p.of == DragBorder || p.of == keymap.Focus) {
+		if k.Narrow && (p.of == DragCopy || p.of == DragBorder) || !k.panes() && p.of == keymap.Focus {
 			continue // only a wide screen has these
 		}
 		if p.of == "" || p.of == keymap.Focus || k.Exists(p.of) {
@@ -190,10 +190,21 @@ func (k Keys) first(in keymap.Place, actions ...keymap.Action) []string {
 
 func (k Keys) moves(in keymap.Place) []string { return k.first(in, keymap.Down, keymap.Up) }
 
-// focus is the row of the key to the other pane, which a narrow screen has
-// not.
+// panes reports whether there is another pane to go to with the keys.
+func (k Keys) panes() bool { return !k.Narrow && !k.Pull }
+
+// twice is the row of the double click.
+func (k Keys) twice() []row {
+	parts := []part{{"a row: comment", keymap.Comment}}
+	if k.Pull && !k.Narrow {
+		parts = append(parts, part{"in the PR: to the line", ""})
+	}
+	return k.fixed([]string{"double click"}, parts...)
+}
+
+// focus is the row of the key to the other pane.
 func (k Keys) focus() []row {
-	if k.Narrow {
+	if !k.panes() {
 		return nil
 	}
 	return k.named(keymap.Focus, "tab", part{"the other pane", ""})
@@ -237,6 +248,13 @@ func (k Keys) anywhere() []row {
 			case keymap.ListHide:
 				d.Does = "open the file list"
 			}
+		}
+		if k.Pull {
+			beside := "info pane"
+			if k.Narrow {
+				beside = "list of the PR"
+			}
+			d.Does = strings.Replace(d.Does, "file list", beside, 1)
 		}
 		rows := k.action(d, k.Map.Live(d.Action, k.place()))
 		switch d.Action {

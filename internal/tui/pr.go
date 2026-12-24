@@ -51,9 +51,7 @@ type pulls struct {
 	// blank tells why there is no pull request to show.
 	blank *diffpane.Pane
 
-	open   bool // the tab is on the screen
-	opened bool // it was, at some time
-	inList bool // the list has the focus
+	open bool // the tab is on the screen
 
 	tick  timer // for when to read again
 	spin  spinner
@@ -308,9 +306,6 @@ func (m *model) openPull() tea.Cmd {
 	}
 	m.held = nil
 	m.closeBar() // it is about the file, which is not in sight
-	if !m.pr.opened {
-		m.pr.opened, m.pr.inList = true, true
-	}
 	m.pr.open = true
 	return tea.Batch(m.tickPull(), m.showPull())
 }

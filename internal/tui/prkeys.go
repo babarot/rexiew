@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/forge"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
@@ -15,21 +16,19 @@ import (
 // What can be pressed in the PR tab.
 type (
 	pullTextPlace struct{ target any }
-	pullListPlace struct{ target any }
+	pullInfoPlace struct{ target any }
 	pullPlace     struct{} // the pull request in the header
 )
 
 // doInPull does what the PR tab has for a, and reports whether it has anything.
 func (m *model) doInPull(a keymap.Action) (tea.Cmd, bool) {
-	p, inList := m.pr.pane, m.listFocused()
+	p := m.pr.pane
 	switch a {
-	case keymap.TabPR, keymap.Escape, keymap.NewLine:
+	case keymap.TabPR, keymap.Escape, keymap.NewLine, keymap.Focus: // only one pane takes keys
 	case keymap.TabChanges:
 		return m.fromPull(changesTab), true
 	case keymap.TabAllFiles:
 		return m.fromPull(filesTab), true
-	case keymap.Focus:
-		m.pr.inList = m.hasList() && !m.pr.inList
 	case keymap.Refresh:
 		m.pr.asked = true
 		return m.follows(m.pr.next.Refresh()), true
@@ -58,21 +57,18 @@ func (m *model) doInPull(a keymap.Action) (tea.Cmd, bool) {
 	case keymap.Comment:
 		return m.visitThread(true), true
 	case keymap.Enter:
-		return m.enterPull(inList), true
+		return m.enterPull(), true
 	case keymap.NextFile, keymap.PrevFile, keymap.NextComment, keymap.PrevComment:
 		return m.stepPull(a), true
-	case keymap.Fold:
-		p.Fold()
-	case keymap.Unfold:
-		p.Unfold()
 	case keymap.ScrollRight:
-		p.Open(true)
-	case keymap.ScrollLeft:
-		p.Open(false)
-	default:
-		if inList {
-			return nil, move(p.List(), a)
+		if !p.Open(true) && p.OpenFolds(true) {
+			return m.say(text.Const("all folds are open")), true
 		}
+	case keymap.ScrollLeft:
+		if !p.Open(false) && p.OpenFolds(false) {
+			return m.say(text.Const("folded again")), true
+		}
+	default:
 		return nil, move(p.Body(), a)
 	}
 	return nil, true
@@ -106,18 +102,10 @@ func (m *model) stepPull(a keymap.Action) tea.Cmd {
 	return m.say(text.Const("the first one"))
 }
 
-// enterPull goes to the line of a thread, or from the list to the text.
-func (m *model) enterPull(inList bool) tea.Cmd {
-	p := m.pr.pane
-	if inList && p.OnFold() {
-		p.Enter()
-		return nil
-	}
-	if i, ok := p.Chosen(); ok && i.Kind == prpane.Thread {
+// enterPull goes to the line of a thread.
+func (m *model) enterPull() tea.Cmd {
+	if i, ok := m.pr.pane.Chosen(); ok && i.Kind == prpane.Thread {
 		return m.visitThread(false)
-	}
-	if m.pr.ready != nil {
-		m.pr.inList = false
 	}
 	return nil
 }
@@ -142,9 +130,15 @@ func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
 	case pullPlace:
 		return m.browsePull()
 	case pullTextPlace:
-		m.pr.inList = false
 		h.Target = t.target
-		switch p.PressBody(h) {
+		now := time.Now()
+		soon := now.Sub(m.pressed) < doublePress
+		m.pressed = now
+		did := p.PressBody(h)
+		if i, _ := p.Chosen(); did == prpane.Again && soon && i.Kind == prpane.Thread {
+			return m.visitThread(false)
+		}
+		switch did {
 		case prpane.Scrolled:
 			m.hold(func(h draw.Hit) { p.PressBody(h) }, h, e.Y)
 		case prpane.Jumps:
@@ -153,49 +147,44 @@ func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
 			return m.visitThread(true)
 		case prpane.Browses:
 			return m.browseChosen()
-		case prpane.Nothing:
+		case prpane.Leads:
+			return m.browse(prpane.Leading(h))
+		case prpane.Compares:
+			return m.compareBranch()
+		case prpane.Nothing, prpane.Again:
 			m.drag = &chooseDrag{at: e, choose: p.Drag}
 			return m.pressLink(prpane.Linked(h), asked)
 		}
-	case pullListPlace:
-		// As in the list of files, the pane learns of the focus after this.
-		m.pr.inList = true
+	case pullInfoPlace:
 		h.Target = t.target
-		now := time.Now()
-		soon := now.Sub(m.pressed) < doublePress
-		m.pressed = now
-		switch p.PressList(h) {
+		switch p.PressInfo(h) {
 		case prpane.Scrolled:
-			m.hold(func(h draw.Hit) { p.PressList(h) }, h, e.Y)
-		case prpane.Again:
-			if i, _ := p.Chosen(); soon && i.Kind == prpane.Thread {
-				return m.visitThread(false)
-			}
+			m.hold(func(h draw.Hit) { p.PressInfo(h) }, h, e.Y)
+		case prpane.Leads:
+			return m.browse(prpane.Leading(h))
+		case prpane.Compares:
+			return m.compareBranch()
 		}
 	}
 	return nil
 }
 
-// pullHint is the hint of an action that works in both panes, whichever table its
-// key is in.
-func (m *model) pullHint(a keymap.Action, what text.Line) hint {
-	if m.listFocused() {
-		if h := m.hint(a, keymap.InList, what); h.key != (text.Line{}) {
-			return h
-		}
-	}
-	return m.hint(a, keymap.InDiff, what)
+// compareBranch goes to all that the branch changes.
+func (m *model) compareBranch() tea.Cmd {
+	return tea.Batch(m.fromPull(changesTab), m.toScope(comment.Branch))
 }
 
 // pullHints are hints for the PR tab.
 func (m *model) pullHints() []hint {
-	in, p := keymap.InDiff, m.pr.pane
-	inList := m.listFocused()
-	if inList {
-		in = keymap.InList
-	}
+	const in = keymap.InDiff
+	p := m.pr.pane
 	var out []hint
-	add := func(a keymap.Action, what text.Line) { out = append(out, m.pullHint(a, what)) }
+	add := func(a keymap.Action, what text.Line) { out = append(out, m.hint(a, in, what)) }
+	moves := func(back, on keymap.Action, what text.Line) {
+		if k := m.moveKeys(back, on, in); k != "" {
+			out = append(out, hint{key: text.Clean(k).Line(), what: what})
+		}
+	}
 	last := func() []hint {
 		out = append(out, m.sendHint(in))
 		add(keymap.Settings, text.Const("settings"))
@@ -215,15 +204,8 @@ func (m *model) pullHints() []hint {
 		add(keymap.TabChanges, text.Const("changes"))
 		return last()
 	}
+	thread := i.Kind == prpane.Thread
 	switch {
-	case inList:
-		add(keymap.Focus, text.Const("text pane"))
-	case m.hasList():
-		add(keymap.Focus, text.Const("list pane"))
-	}
-	switch thread := i.Kind == prpane.Thread; {
-	case inList && p.OnFold():
-		add(keymap.Enter, text.Const("fold"))
 	case thread && i.Thread.OnLine():
 		add(keymap.Enter, text.Const("jump"))
 		if _, quoted := m.set.Quoting(i.ID); quoted {
@@ -233,10 +215,11 @@ func (m *model) pullHints() []hint {
 		}
 	case thread:
 		add(keymap.Enter, text.Const("open file"))
-	case inList:
-		add(keymap.Enter, text.Const("read"))
 	}
-	if has, open := p.Folds(); has && !inList {
+	if !m.narrow() {
+		moves(keymap.PrevComment, keymap.NextComment, text.Const("comments"))
+	}
+	if has, open := p.Folds(); has {
 		if open {
 			add(keymap.ScrollLeft, text.Const("fold"))
 		} else {
@@ -246,12 +229,11 @@ func (m *model) pullHints() []hint {
 	add(keymap.OpenPR, text.Const("browser"))
 	if m.narrow() {
 		add(keymap.ListHide, text.Const("list"))
-	} else if k := m.moveKeys(keymap.Up, keymap.Down, in); k != "" {
-		what := text.Const("scroll")
-		if inList {
-			what = text.Const("move")
-		}
-		out = append(out, hint{key: text.Clean(k).Line(), what: what})
+		return last()
+	}
+	add(keymap.ListHide, text.Const("info pane"))
+	if !thread { // which has more to tell of, and no room for this
+		moves(keymap.Up, keymap.Down, text.Const("scroll"))
 	}
 	return last()
 }
@@ -283,10 +265,10 @@ func (m *model) pullLabels(room int, long bool) []draw.Label {
 }
 
 // pullParts are the panes of the PR tab.
-func (m *model) pullParts() (body, list part) {
+func (m *model) pullParts() (body, info part) {
 	p := m.pr.pane
 	body.of = func(t any) panePlace { return pullTextPlace{t} }
-	list.of = func(t any) panePlace { return pullListPlace{t} }
+	info.of = func(t any) panePlace { return pullInfoPlace{t} }
 	if m.pr.ready == nil {
 		v := m.pr.blank.View()
 		body.lines, body.title = v.Lines, m.pr.blank.Title()
@@ -294,9 +276,9 @@ func (m *model) pullParts() (body, list part) {
 		v := p.BodyView()
 		body.lines, body.places, body.title = v.Lines, v.Places, p.Title()
 	}
-	v := p.ListView()
-	list.lines, list.places, list.title = v.Lines, v.Places, p.ListTitle()
-	return body, list
+	v := p.InfoView()
+	info.lines, info.places, info.title = v.Lines, v.Places, p.InfoTitle()
+	return body, info
 }
 
 // arrangePull gives the panes of the PR tab their sizes.
@@ -311,15 +293,14 @@ func (m *model) arrangePull(l layout) {
 		m.arrangeList(list)
 	} else {
 		in = m.inside(l.list, false)
-		p.SetListSize(in.w, in.h, false)
+		p.SetInfoSize(in.w, in.h)
 	}
 	if m.over == popup(list) && (!l.narrow || m.pr.ready == nil) {
 		m.closePopup()
 	}
-	p.SetListFocused(m.pr.open && m.listFocused() || m.over == popup(list))
 }
 
-// pullList is the list of the PR tab, for a narrow screen.
+// pullList is the list of what is in the PR tab, for a narrow screen.
 type pullList struct{ m *model }
 
 func (m *model) pullPopup() listPopup { return listPopup{m, pullList{m}} }
@@ -345,7 +326,7 @@ func (l pullList) enter() tea.Cmd { return l.after(l.m.pr.pane.Enter()) }
 
 func (l pullList) after(did prpane.Did) tea.Cmd {
 	switch did {
-	case prpane.Showed, prpane.Again:
+	case prpane.Showed:
 		l.m.closePopup()
 	case prpane.Waits:
 		return l.m.waitPress()
@@ -358,11 +339,20 @@ func (l pullList) press(h draw.Hit) (tea.Cmd, bool) {
 	return l.after(did), did == prpane.Scrolled
 }
 
-func (l pullList) wheel(any) wheeled { return l.m.wheelPull() }
+func (l pullList) wheel(any) wheeled {
+	p := l.m.pr.pane
+	if l.m.staysPut() {
+		return scrolling(p.ScrollList)
+	}
+	return listWheel(func(by int) tea.Cmd {
+		p.List().Down(by)
+		return nil
+	})
+}
 
 func (l pullList) rows() int { return l.m.pr.pane.Rows() }
 
-func (l pullList) arrange(w, h int) { l.m.pr.pane.SetListSize(w, h, true) }
+func (l pullList) arrange(w, h int) { l.m.pr.pane.SetListSize(w, h) }
 
 func (l pullList) view() ([]draw.Run, []draw.Line, draw.Places) {
 	v := l.m.pr.pane.ListView()

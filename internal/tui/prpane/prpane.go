@@ -1,15 +1,18 @@
-// Package prpane is the pull request on the screen: the list of its parts, and
-// the text of the one that is chosen, or on a narrow screen the text of all.
+// Package prpane is the pull request on the screen: one text with all that was
+// written in it, and beside that what the forge keeps about it. On a narrow
+// screen there is no room for the second, which is folded into the text, and a
+// list of the parts of the text can be opened over it.
 //
 // It is no program of its own. The screen gives it a pull request made ready
-// with Prepare and the sizes of the two panes, calls the method a key or the
-// mouse asks for, and draws what the two views give. It opens nothing and reads
+// with Prepare and the sizes of its panes, calls the method a key or the
+// mouse asks for, and draws what the views give. It opens nothing and reads
 // nothing. But for Prepare it is not for several goroutines at once.
 //
 // All it shows was written by others, who can say anything in it. Their text
 // always stands behind a bar at its left, which nothing of rexiew's own has, so
 // that a comment cannot pass for a part of the screen. In a box it is set in
-// instead: what begins at the edge is of rexiew.
+// instead: what begins at the edge is of rexiew. A name or a title beside words of
+// rexiew has one row, is cut in it, and has another color.
 package prpane
 
 import (
@@ -21,7 +24,7 @@ import (
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
-// Pane is both panes. Make one with New.
+// Pane is all of them. Make one with New.
 type Pane struct {
 	pen   draw.Pen
 	theme *theme.Theme
@@ -32,11 +35,12 @@ type Pane struct {
 	trouble text.Line
 	quoted  map[string]bool
 
-	// chosen is the item whose text is shown, in ready.items.
+	// chosen is the item that keys are for, in ready.items.
 	chosen int
 
 	list list
 	body body
+	info info
 }
 
 // New makes a Pane with no pull request and no size.
@@ -49,9 +53,11 @@ func New(t *theme.Theme) *Pane {
 func (p *Pane) reset() {
 	p.chosen = 0
 	p.list.cursor, p.list.sight, p.list.waiting = 0, draw.Sight{}, ""
-	p.list.folded = map[fold]bool{passed: true, resolved: true}
-	p.body.open, p.body.left = map[string]bool{}, map[string]anchor{}
-	p.body.long = map[string]bool{}
+	p.list.folded = map[fold]bool{passed: true, resolved: true, informed: true}
+	p.body.open, p.body.long = map[string]bool{}, map[string]bool{}
+	p.body.at, p.body.lines = anchor{}, nil // it begins at the top
+	p.body.again, p.body.pressed = -1, -1
+	p.info.top = 0
 }
 
 // SetTheme changes the colors.
@@ -88,7 +94,7 @@ func (p *Pane) SetTrouble(why text.Line) {
 func (p *Pane) SetQuoted(ids map[string]bool) {
 	same := maps.Equal(ids, p.quoted)
 	p.quoted = ids
-	if !same && p.body.narrow { // its buttons tell
+	if !same { // the buttons tell
 		p.redo()
 	}
 }
@@ -98,13 +104,11 @@ func (p *Pane) SetQuoted(ids map[string]bool) {
 // text in sight. In place of an item that is gone comes the one after it.
 func (p *Pane) Set(r *Ready) {
 	was, at := p.ready, p.chosen
-	p.keepPlace()
-	p.body.lines = nil // they are of the item chosen before
+	p.redo()
 	row := p.rowAt()
 	p.ready = r
 	if r == nil {
-		p.list.rows = nil
-		p.redo()
+		p.list.rows, p.body.spans = nil, nil
 		return
 	}
 	if was == nil {
@@ -114,18 +118,13 @@ func (p *Pane) Set(r *Ready) {
 	if was == nil || was.PR.Forge != r.PR.Forge || was.PR.Number != r.PR.Number || was.PR.URL != r.PR.URL {
 		p.reset()
 		p.layoutList()
-		p.redo()
 		return
 	}
 	if at < len(was.items) {
 		p.chosen = follow(was.items, at, r.items)
-		if was.items[at].ID != r.items[p.chosen].ID {
-			p.Unpick()
-		}
 	}
 	p.layoutList()
 	p.toRow(row)
-	p.redo()
 }
 
 // follow is where the item at of was is in now, or the first one after it that is
@@ -143,7 +142,7 @@ func follow(was []Item, at int, now []Item) int {
 	return len(now) - 1
 }
 
-// Chosen is the item whose text is shown, and false without a pull request.
+// Chosen is the item that keys are for, and false without a pull request.
 func (p *Pane) Chosen() (Item, bool) {
 	if p.ready == nil {
 		return Item{}, false
@@ -151,57 +150,25 @@ func (p *Pane) Chosen() (Item, bool) {
 	return p.ready.items[p.chosen], true
 }
 
-func (p *Pane) choose(item int) {
-	if p.body.narrow {
-		p.toItem(item)
-		return
-	}
-	if item != p.chosen {
-		p.keepPlace()
-		p.body.lines = nil // or they would tell the place in the next item
-		p.Unpick()
-		p.chosen = item
-	}
-}
-
-// Name is the chosen item in a few words, for a title.
-func (p *Pane) Name() text.Line {
-	i, ok := p.Chosen()
-	if !ok {
-		return text.Line{}
-	}
-	switch i.Kind {
-	case Check:
-		return i.Check.Name
-	case Thread:
-		return where(i.Thread, true)
-	case Comment:
-		return i.Comment.Author
-	case Review:
-		return i.Review.Author
-	}
-	return text.Const("description")
-}
-
 // Title is the title of the pane with the text.
 func (p *Pane) Title() []draw.Run {
 	in := p.theme.Plain
-	return []draw.Run{{Text: p.Name(), Style: draw.Style{Ink: in.Name, Ground: in.Ground, Bold: true}}}
+	return p.numbered(draw.Style{Ink: in.Name, Ground: in.Ground, Bold: true})
 }
 
-// ListTitle is the title of the list.
+// ListTitle is the title of the popup with the list, which has the color of its
+// frame.
 func (p *Pane) ListTitle() []draw.Run {
 	in := p.theme.Plain
-	style := draw.Style{Ink: in.Heading, Ground: in.Ground, Bold: true}
-	if p.list.flat { // a popup has its title in the color of its frame
-		style.Ink = in.Frame
-	}
-	out := []draw.Run{{Text: text.Const("PR"), Style: style}}
+	return p.numbered(draw.Style{Ink: in.Frame, Ground: in.Ground, Bold: true})
+}
+
+func (p *Pane) numbered(s draw.Style) []draw.Run {
+	t := text.Const("PR")
 	if p.ready != nil {
-		style.Ink = in.Faint
-		out = append(out, draw.Run{Text: text.Concat(text.Const(" #"), text.Int(p.ready.PR.Number)), Style: style})
+		t = text.Concat(t, text.Const(" #"), text.Int(p.ready.PR.Number))
 	}
-	return out
+	return []draw.Run{{Text: t, Style: s}}
 }
 
 // Did is what a key or a press did.
@@ -210,8 +177,8 @@ type Did uint8
 const (
 	Nothing  Did = iota
 	Toggled      // something is folded now, or no longer
-	Showed       // an item is chosen now, or was already
-	Again        // an item was pressed that was chosen already
+	Showed       // an item of the popup is chosen now, or was already
+	Again        // a row was pressed a second time in the text
 	Waits        // an item of the popup waits for the second press
 	Scrolled     // the scrollbar moved the rows
 
@@ -219,6 +186,9 @@ const (
 	Jumps   // go to the lines of a thread
 	Quotes  // quote it in a comment
 	Browses // open it in the browser
+
+	Leads    // open the address that Leading tells
+	Compares // show all that the pull request changes
 )
 
 // barTarget is a scrollbar.

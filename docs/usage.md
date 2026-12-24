@@ -44,7 +44,7 @@ In a diff:
 | `e` | open the file at this line in your editor |
 | `z` `p` | hide the list of files; move it to another side |
 
-In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request is then one text to scroll, with buttons at each comment. A long comment is cut: tap it to choose it, and again to read all of it.
+In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request has buttons at each comment, and its reviewers, labels and so on are in the folded `Info`.
 
 `/` searches the names of the files first. `tab` goes on to what is in them:
 
@@ -125,7 +125,13 @@ The diff shows the files as they are now. To see only what the agent did about y
 
 ## The pull request
 
-`3` shows the pull request of the branch that is checked out. On a comment there that is on a line of the code, `enter` goes to that line, and `c` begins a comment for the agent that quotes it. `o` opens what is chosen in the browser. rexiew only reads it, through the command of the host, which has to be installed and signed in: `gh` for GitHub and `glab` for GitLab. For a server of your own, set its host under `[forge]` in the [settings](settings.md).
+`3` shows the pull request of the branch that is checked out. On a comment there that is on a line of the code, `enter` goes to that line, and `c` begins a comment for the agent that quotes it. `o` opens what is chosen in the browser. Resolved threads and the checks that passed are folded: `l` opens what is folded, first in what is chosen and then all over, and `h` folds it again.
+
+It is one text to scroll, with its description, checks and comments, and `n` and `N` go from comment to comment. A long comment is cut: click it to choose it, and again to read all of it. A double click on a comment goes to its line, and a drag copies text.
+
+Beside the text are the reviewers, assignees, labels, milestone, the issues it closes and how much it changes. A click on a person, the milestone or an issue opens it in the browser, and one on the changes shows them in the Changes tab. This pane has the side and the width of the list of files, and `z` hides it.
+
+rexiew only reads the pull request, through the command of the host, which has to be installed and signed in: `gh` for GitHub and `glab` for GitLab. For a server of your own, set its host under `[forge]` in the [settings](settings.md).
 
 ## Where things are kept
 

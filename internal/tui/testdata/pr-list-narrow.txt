@@ -5,10 +5,10 @@
  conflicts with main                             █
  2 commits not pushed                            █
                                                  █
+ ▸ Info                           ✗1 ✓1 3 labels █
+                                                 █
  ▾ Description                                   █
  │ Adds Remove, which the page of the cart       █
- │ needs.                                        █
- │                                               █
 ╭ PR #42 ────────────────────────────────────────╮
 │▎description                                    │
 │ ▾ checks (5)                            ✗1 ◌1  │
@@ -23,8 +23,10 @@
 │   README.md ken                            1h  │
 │   ▸ 1 resolved                                 │
 ╰────────────────────────────────────────────────╯
-│   Close, but see the comment on the sum.      │█
-╰───────────────────────────────────── browser ─╯█
+ ▾ Comments (6)                                  █
+╭ mika ────────────────── changes requested 30m ╮│
+│   Close, but see the comment on the sum.      ││
+╰───────────────────────────────────── browser ─╯│
                                                  │
 ╭ cart/cart.go:31 ───────────────────────── 40m ╮│
 │       for _, it := range c.items {            ││
@@ -34,7 +36,5 @@
 │   This can overflow.                          ││
 │                                               ││
 │   Use a wider type?                           ││
-├───────────────────────────────────────────────┤│
-│ mika · 35m                                    ││
-│   I agree.                                    │↓
+├───────────────────────────────────────────────┤↓
  esc close                                        

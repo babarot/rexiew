@@ -135,7 +135,6 @@ func TestDragCopiesText(t *testing.T) {
 		w.wantCopied("One " + strings.Repeat("and more ", 30) + "end.\n\n• a list\n\nquoted")
 		w.want("copied 296 chars")
 
-		w.clickOn("cart.go:31 ren")
 		x, y = w.at("for _, it")
 		w.send(mouseDown(x, y), mouseTo(x+50, y+1), mouseUp(x+50, y+1))
 		if got := w.copied[1]; got != "for _, it := range c.items {\n        sum += it.Price * it.Qty" {
@@ -283,11 +282,18 @@ func TestPullLinks(t *testing.T) {
 			}
 		})
 	}
-	in(t, 170, 40, nil, func(w *world) {
-		w.openPR(shopPR())
-		w.clickOn("lint")
-		w.clickOn("https://github.com/o/shop/pull/42/checks/lint")
-		w.want("click again to open https://github.com/o/shop/pull/42/checks/lint")
+	// One in a box. The click before chose its comment, and no double click comes of
+	// the two.
+	in(t, 170, 60, nil, func(w *world) {
+		pr := shopPR()
+		pr.Threads[0].Comments[0].Body = messageOf("As in [the plan](https://example.com/plan).")
+		w.openPR(pr)
+		w.clickOn("As in")
+		w.clickOn("the plan")
+		w.want("click again to open https://example.com/plan")
+		if !w.m.pr.open {
+			t.Error("it goes to the line")
+		}
 	})
 }
 

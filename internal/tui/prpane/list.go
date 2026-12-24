@@ -10,6 +10,9 @@ import (
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
+// The list has the items by their names, in a popup on a narrow screen. What it
+// folds is folded in the text as well.
+
 // fold is a part of the list that can be folded.
 type fold uint8
 
@@ -19,8 +22,8 @@ const (
 	passed // the checks that need no look, within checks
 	comments
 	resolved // the threads that are done with, within comments
-	// These two are only in the whole: see whole.go.
-	about     // what comes before the description
+	// These are only in the text: see whole.go.
+	informed  // what the forge keeps about it, on a narrow screen
 	described // the description
 )
 
@@ -43,36 +46,20 @@ func (a row) same(b row, was, now *Ready) bool {
 
 type list struct {
 	width, height int
-	flat          bool // the form of the popup of a narrow screen
-	focused       bool
 
 	rows   []row
 	folded map[fold]bool
 	last   *Ready // the pull request shown last, also while there is none
 	cursor int
 	sight  draw.Sight
-	// waiting is the item pressed once in the flat form.
+	// waiting is the item pressed once, which the next press goes to.
 	waiting string
 }
 
 // SetListSize gives the list its size, inside of its frame, with the scrollbar.
-// Flat is the form for the popup of a narrow screen.
-func (p *Pane) SetListSize(width, height int, flat bool) {
-	l := &p.list
-	l.width, l.height = max(width, 0), max(height, 0)
-	if flat != l.flat {
-		l.flat, l.waiting = flat, ""
-	}
+func (p *Pane) SetListSize(width, height int) {
+	p.list.width, p.list.height = max(width, 0), max(height, 0)
 	p.followCursor()
-}
-
-// SetListFocused tells whether the keys go to the list. As for the list of files
-// it is to be told after a press, so that the rows do not move under the mouse.
-func (p *Pane) SetListFocused(focused bool) {
-	if focused != p.list.focused {
-		p.list.focused = focused
-		p.followCursor()
-	}
 }
 
 // Rows is how many rows the list has, for the height of the popup.
@@ -140,7 +127,7 @@ func (p *Pane) layoutList() {
 		note(comments, text.Concat(text.Const("… up to "), text.Int(m.Threads+m.Comments+m.Reviews), text.Const(" more")))
 	}
 	for _, part := range r.PR.Unread {
-		if part != forge.PartChecks {
+		if part != forge.PartChecks && part != forge.PartInfo {
 			note(comments, text.Concat(partName(part), text.Const(" not read")))
 		}
 	}
@@ -221,15 +208,6 @@ func (p *Pane) rowOf(item int) int {
 	return 0
 }
 
-// marked is the row that stands out: that of the cursor, or without the focus
-// that of the item whose text is shown.
-func (p *Pane) marked() int {
-	if p.list.focused || p.list.flat || p.ready == nil {
-		return p.list.cursor
-	}
-	return p.rowOf(p.chosen)
-}
-
 func (l *list) bar() draw.Bar { return l.sight.Bar(len(l.rows), l.height) }
 
 // scrollTo is for the hand that moves the rows.
@@ -237,7 +215,7 @@ func (l *list) scrollTo(top int) { l.sight.Move(len(l.rows), l.height, top) }
 
 func (p *Pane) followCursor() {
 	l := &p.list
-	l.sight.Keep(len(l.rows), l.height, p.marked())
+	l.sight.Keep(len(l.rows), l.height, l.cursor)
 }
 
 // ToChosen puts the cursor on the chosen item, for opening the popup.
@@ -257,11 +235,10 @@ func (p *Pane) StopWaiting() { p.list.waiting = "" }
 // List is the list for the keys that move the cursor.
 type List struct{ p *Pane }
 
-// List is the list, and Body the text, each to be moved in.
+// List is the list, to be moved in.
 func (p *Pane) List() List { return List{p} }
 
-// Down moves the cursor n rows down, or up when n is below 0. An item it comes
-// to is chosen, but in the popup, where it is to be entered first.
+// Down moves the cursor n rows down, or up when n is below 0.
 func (l List) Down(n int) {
 	s := &l.p.list
 	if len(s.rows) == 0 {
@@ -269,24 +246,6 @@ func (l List) Down(n int) {
 	}
 	s.cursor = min(max(s.cursor+n, 0), len(s.rows)-1)
 	l.p.moved()
-}
-
-// Wheel is Down for the wheel, which does not take the focus. Without that only
-// the chosen item stands out, so the list goes on to the next item.
-func (p *Pane) Wheel(n int) {
-	if p.list.focused || p.list.flat {
-		p.List().Down(n)
-		return
-	}
-	by := 1
-	if n < 0 {
-		by, n = -1, -n
-	}
-	for range n {
-		p.Step(by, false)
-	}
-	p.list.sight.Choose() // it can have been scrolled away, with no item to go to
-	p.followCursor()
 }
 
 // Page moves the cursor n times the height of the list down.
@@ -299,9 +258,6 @@ func (p *Pane) moved() {
 	l := &p.list
 	l.waiting = ""
 	l.sight.Choose()
-	if r := l.rows[l.cursor]; r.item >= 0 && !l.flat {
-		p.choose(r.item)
-	}
 	p.followCursor()
 }
 
@@ -312,22 +268,15 @@ func (p *Pane) Step(d int, said bool) bool {
 	if p.ready == nil {
 		return false
 	}
-	l := &p.list
+	rows := p.list.rows
 	at := p.rowOf(p.chosen)
-	for at += d; at >= 0 && at < len(l.rows); at += d {
-		if r := l.rows[at]; r.item >= 0 && (!said || p.ready.items[r.item].said()) {
-			l.cursor = at
-			p.choose(r.item)
-			p.moved()
+	for at += d; at >= 0 && at < len(rows); at += d {
+		if r := rows[at]; r.item >= 0 && (!said || p.ready.items[r.item].said()) {
+			p.toItem(r.item)
 			return true
 		}
 	}
 	return false
-}
-
-// OnFold reports whether the cursor is on something to fold or unfold.
-func (p *Pane) OnFold() bool {
-	return p.list.cursor < len(p.list.rows) && p.list.rows[p.list.cursor].head != noFold
 }
 
 // Fold folds the part of the list the cursor is on or in, with the cursor on its
@@ -362,9 +311,7 @@ func (p *Pane) toggle(f fold) {
 	l := &p.list
 	l.folded[f] = !l.folded[f]
 	p.layoutList()
-	if p.body.narrow { // the whole has the same folds
-		p.redo()
-	}
+	p.redo() // the text has the same folds
 	for i, r := range l.rows {
 		if r.head == f {
 			l.cursor = i
@@ -373,7 +320,7 @@ func (p *Pane) toggle(f fold) {
 }
 
 // Enter does what enter is for where the cursor is: a part is folded or unfolded,
-// and an item is chosen, which it was before but for the popup.
+// and an item is chosen.
 func (p *Pane) Enter() Did {
 	l := &p.list
 	if l.cursor >= len(l.rows) {
@@ -388,7 +335,7 @@ func (p *Pane) Enter() Did {
 		p.followCursor()
 		return Toggled
 	case r.item >= 0:
-		p.choose(r.item)
+		p.toItem(r.item)
 		return Showed
 	}
 	return Nothing
@@ -432,15 +379,11 @@ func (p *Pane) PressList(h draw.Hit) Did {
 			}
 			l.cursor = i
 			l.sight.Choose()
-			if l.flat && first != t.id {
+			if first != t.id {
 				l.waiting = t.id
 				return Waits
 			}
-			if r.item == p.chosen {
-				p.choose(r.item)
-				return Again
-			}
-			p.choose(r.item)
+			p.toItem(r.item)
 			return Showed
 		}
 	}
@@ -455,12 +398,9 @@ func (p *Pane) ListView() draw.View {
 // drawRow is a row of the list, w cells wide, and what a press on it is on.
 func (p *Pane) drawRow(n, w int) (draw.Line, any) {
 	r, on := p.list.rows[n], p.theme.Plain
-	if n == p.marked() && (p.ready != nil) {
-		on = p.theme.Selected
-	}
 	c := cells{mark: text.Const(" ")}
-	if p.list.flat && n == p.list.cursor {
-		c.mark = text.Const("▎")
+	if n == p.list.cursor {
+		on, c.mark = p.theme.Selected, text.Const("▎")
 	}
 	run := func(t text.Line, ink color.Color) draw.Run { return draw.Run{Text: t, Style: draw.Style{Ink: ink}} }
 	var target any

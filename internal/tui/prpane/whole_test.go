@@ -15,7 +15,7 @@ import (
 func narrow(t *testing.T, pr *forge.PR, w, h int) *Pane {
 	t.Helper()
 	p := pane(t, pr, w, h)
-	p.SetListSize(40, h, true)
+	p.SetListSize(40, h)
 	p.SetBodySize(w, h, true)
 	return p
 }
@@ -46,7 +46,7 @@ func rowOf(t *testing.T, p *Pane, s string) int {
 
 func chosen(t *testing.T, p *Pane, name string) {
 	t.Helper()
-	if got := p.Name().String(); got != name {
+	if got := nameOf(p); got != name {
 		t.Errorf("%s is chosen, want %s", got, name)
 	}
 }
@@ -144,7 +144,7 @@ func TestWholeChosen(t *testing.T) {
 		p.Body().Down(1)
 		s := p.body.spanOf(p.chosen)
 		if s == nil || s.to <= p.body.top || s.from >= p.body.top+p.body.height {
-			t.Fatalf("%s is chosen, and is not in:\n%s", p.Name(), shown(p.BodyView()))
+			t.Fatalf("%s is chosen, and is not in:\n%s", nameOf(p), shown(p.BodyView()))
 		}
 	}
 	p.Body().Down(-1000)
@@ -215,7 +215,7 @@ func TestWholeUnfoldKeys(t *testing.T) {
 	is := func(has, open bool) {
 		t.Helper()
 		if h, o := p.Folds(); h != has || has && o != open {
-			t.Errorf("%s has folds %v, open %v", p.Name(), h, o)
+			t.Errorf("%s has folds %v, open %v", nameOf(p), h, o)
 		}
 	}
 	is(true, false)
@@ -340,21 +340,6 @@ func TestWholeStrangers(t *testing.T) {
 	}
 }
 
-// TestWidePlace goes back to a wide screen: the text there is where it was left.
-func TestWidePlace(t *testing.T) {
-	pr := &forge.PR{Number: 1, Threads: []forge.Thread{threadOf(3, strings.ReplaceAll(numbered(60), "\n", "\n\n"))}}
-	p := pane(t, pr, 100, 10)
-	p.Step(1, false)
-	p.Body().Down(30)
-	before := shown(p.BodyView())
-	p.SetBodySize(60, 10, true)
-	p.BodyView()
-	p.SetBodySize(100, 10, false)
-	if got := shown(p.BodyView()); got != before {
-		t.Errorf("after a narrow screen the text is\n%s\nand was\n%s", got, before)
-	}
-}
-
 // TestWholeTapStays taps on the end of a box that begins above the screen.
 func TestWholeTapStays(t *testing.T) {
 	p := narrow(t, many(), 50, 12)
@@ -392,4 +377,54 @@ func BenchmarkWhole(b *testing.B) {
 			p.BodyView()
 		}
 	})
+}
+
+// TestOpenFolds unfolds by the keys what no item can be chosen in, and folds it
+// again.
+func TestOpenFolds(t *testing.T) {
+	long := many()
+	for n := range 6 { // so that they are more than fit
+		long.Threads = append(long.Threads, forge.Thread{Path: forge.ParsePath("done" + strings.Repeat("x", n) + ".go"), Line: 1, Resolved: true, Comments: []forge.Comment{by("ann", "Settled.", "d"+strings.Repeat("x", n))}})
+	}
+	long.Checks = append(long.Checks, forge.Check{Name: text.Const("fine"), Result: forge.Passed})
+	long.Tally.Passed++
+	for _, height := range []int{0, 1, 12, 400} {
+		for _, thin := range []bool{true, false} {
+			p := pane(t, long, 60, height)
+			p.SetBodySize(60, height, thin)
+			had := shown(p.BodyView())
+			if p.OpenFolds(false) {
+				t.Error("folds what is folded")
+			}
+			if !p.OpenFolds(true) || p.OpenFolds(true) {
+				t.Error("does not unfold once")
+			}
+			if height == 400 {
+				want(t, shown(p.BodyView()), "▾ 7 resolved", "Settled.", "fine")
+			}
+			for p.Step(1, true) { // to the last of the resolved threads
+			}
+			if i, _ := p.Chosen(); height > 1 && (i.Kind != Thread || !i.Thread.Resolved) {
+				t.Errorf("the last one is %s", nameOf(p))
+			}
+			if !p.OpenFolds(false) || p.OpenFolds(false) {
+				t.Error("does not fold once")
+			}
+			if height == 12 {
+				want(t, shown(p.BodyView()), "▸ 7 resolved") // still where one was
+			}
+			p.Body().Down(-1000)
+			if now := shown(p.BodyView()); height == 400 && now != had {
+				t.Errorf("not as before:\n%s", now)
+			}
+		}
+	}
+
+	// All that is folded by hand is unfolded too, with what is folded within.
+	p := pane(t, long, 60, 400)
+	p.toggle(checks)
+	p.toggle(comments)
+	p.toggle(described)
+	p.OpenFolds(true)
+	want(t, shown(p.BodyView()), "▾ Description", "▾ 7 resolved", "fine")
 }

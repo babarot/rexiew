@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -32,7 +33,10 @@ func TestPRScreens(t *testing.T) {
 		{"pr-thread-middle", 124, 40, []string{"n", "n"}},
 		{"pr-thread-narrow", 50, 40, []string{"n", "n"}},
 		{"pr-check", 124, 30, []string{"f"}},
+		{"pr-no-info", 124, 30, []string{"z"}},
+		{"pr-end", 124, 30, []string{"n", "n", "n", "n", "n"}},
 		{"pr-list-narrow", 50, 40, []string{"z"}},
+		{"pr-info-below", 124, 40, []string{"p"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			in(t, tt.w, tt.h, nil, func(w *world) {
@@ -42,6 +46,65 @@ func TestPRScreens(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestPRInfoScreens has the information unfolded on a narrow screen, and what is
+// told when there is none of it, or when it could not be read.
+func TestPRInfoScreens(t *testing.T) {
+	for name, change := range map[string]func(*forge.PR){
+		"some":   func(*forge.PR) {},
+		"none":   func(pr *forge.PR) { pr.Info = forge.Info{Updated: pr.Info.Updated, Size: pr.Info.Size} },
+		"unread": func(pr *forge.PR) { pr.Info, pr.Unread = forge.Info{}, []forge.Part{forge.PartInfo} },
+		"partly": func(pr *forge.PR) { pr.Info.Reviewers, pr.Unread = nil, []forge.Part{forge.PartInfo} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			in(t, 50, 30, nil, func(w *world) {
+				pr := shopPR() // here, for the clock of the test
+				change(pr)
+				w.openPR(pr)
+				w.clickOn("▸ Info")
+				folded := w.text()
+				w.send(tea.WindowSizeMsg{Width: 124, Height: 30})
+				golden(t, "pr-info-"+name, folded+w.text())
+			})
+		})
+	}
+}
+
+// TestPRInfoPlaces has the pane on each side with each frame, and drags the gap.
+func TestPRInfoPlaces(t *testing.T) {
+	for _, frame := range []string{"none", "rounded", "square"} {
+		in(t, 124, 40, func(o *Options) { o.Settings.Panes.Frame = frame }, func(w *world) {
+			w.openPR(shopPR())
+			seen := map[string]bool{}
+			for range 4 {
+				w.want("Reviewers", "Add Remove to the cart")
+				w.clickOn("✓ sora")
+				x, y := w.at("Reviewers")
+				tx, ty := w.at("▾ Description")
+				seen[fmt.Sprint(x, y, tx, ty)] = true
+				if h := strings.Count(w.text(), "\n"); h != 40 && h != 39 {
+					t.Errorf("%s: %d rows", frame, h)
+				}
+				w.keys("p")
+				w.settle()
+			}
+			if len(w.hub.opened) != 4 || len(seen) != 4 {
+				t.Errorf("%s: opened %d times, at %v", frame, len(w.hub.opened), seen)
+			}
+		})
+	}
+	in(t, 124, 40, nil, func(w *world) {
+		w.openPR(shopPR())
+		x, y := w.at("⋮")
+		was, _ := w.at("Reviewers")
+		w.press(x, y)
+		w.dragTo(x-10, y)
+		w.send(tea.MouseReleaseMsg{X: x - 10, Y: y, Button: tea.MouseLeft})
+		if now, _ := w.at("Reviewers"); now != was-10 {
+			t.Errorf("the pane went from %d to %d", was, now)
+		}
+	})
 }
 
 // TestPRStates tells why there is no pull request, each in its words. That there
@@ -220,11 +283,11 @@ func TestPRStays(t *testing.T) {
 	}
 }
 
-// toThread chooses the one whose row in the list has this name.
+// toThread chooses the one that is on this place.
 func (w *world) toThread(name string) {
 	w.t.Helper()
 	for range 20 {
-		if strings.Contains(w.m.pr.pane.Name().String(), name) {
+		if strings.Contains(w.prName(), name) {
 			return
 		}
 		w.keys("f")
@@ -267,7 +330,7 @@ func TestQuote(t *testing.T) {
 			w.keys("3")
 			w.want("I agree.", "edit quote")
 			if width > 80 {
-				w.want("cart.go:31", "● 40m")
+				w.want("cart/cart.go:31 ─", "● 40m")
 			}
 			w.keys("c")
 			if d, ok := w.m.diff.Writing(); !ok || d.Text != quoted+"hm" {
@@ -537,10 +600,8 @@ func TestJump(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			in(t, 170, 50, nil, func(w *world) {
 				w.openPR(tt.pr())
-				w.keys("n", "n")
-				for !strings.Contains(w.text(), "Look here.") {
-					w.keys("N")
-				}
+				w.keys("n")
+				w.want("Look here.")
 				if tt.quote != "" {
 					w.keys("c")
 					w.want(tt.quote)
@@ -607,18 +668,14 @@ func TestPRKeys(t *testing.T) {
 			"ctrl+f": "nothing to find here", ":": "no lines here", "F": "the first one", "N": "no comment above",
 			"c": "only a comment that is on a line now", "C": "no comments yet",
 		} {
-			for range 2 { // from the list and from the text
-				w.keys(k, "tab")
-				w.keys("tab", k)
-				w.want(says)
-				if !w.m.pr.open {
-					t.Fatalf("%s leaves the PR", k)
-				}
-				w.keys("tab")
+			w.keys("tab", k) // which goes nowhere
+			w.want(says)
+			if !w.m.pr.open {
+				t.Fatalf("%s leaves the PR", k)
 			}
 		}
-		w.keys("n", "n")
-		for range 10 {
+		w.pass(messageTime) // some of the words drop what is typed while they are there
+		for range 12 {
 			w.keys("n")
 		}
 		w.want("no comment below", "Is this file still true?")
@@ -653,29 +710,34 @@ func TestPRBrowser(t *testing.T) {
 }
 
 func TestPRMouse(t *testing.T) {
-	in(t, 170, 50, nil, func(w *world) {
+	in(t, 170, 60, nil, func(w *world) {
 		w.openPR(shopPR())
-		w.clickOn("cart.go:31 ren")
-		w.want("I agree.")
-		w.pass(time.Second)
-		w.clickOn("cart.go:31 ren") // the second is no double click
-		w.want("I agree.")
 		w.clickOn("1 resolved")
 		w.want("cart_test.go:3-5")
-		w.clickOn("checks (5)")
+		w.clickOn("Checks (5)")
 		w.wantNot("e2e")
-		x, y := w.at("README.md ken")
+		w.m.pr.pane.Body().Down(-1000)
+		w.clickOn("How it was tested")
+		w.want("By hand, with an empty cart.")
+		w.clickOn("How it was tested")
+		w.wantNot("By hand, with an empty cart.")
+
+		// The second press on a comment goes to its line, when it comes soon.
+		x, y := w.at("Is this file still true?")
 		w.click(x, y)
+		w.pass(time.Second)
+		w.click(x, y)
+		if !w.m.pr.open || w.prName() != "README.md" {
+			t.Fatalf("PR %v, and %s is chosen", w.m.pr.open, w.prName())
+		}
 		w.click(x, y)
 		if w.m.pr.open || !strings.Contains(w.m.shown.Path, "README.md") {
 			t.Errorf("a double click does not go to the file:\n%s", w.text())
 		}
 		w.keys("3")
-		w.clickOn("description")
-		w.clickOn("How it was tested")
-		w.want("By hand, with an empty cart.")
-		w.clickOn("How it was tested")
-		w.wantNot("By hand, with an empty cart.")
+		w.want("Is this file still true?")
+		w.clickOn("jump")
+		w.atLine("cart/cart.go", 31)
 	})
 	// On a narrow screen the list is a popup, where the second tap chooses.
 	in(t, 50, 40, nil, func(w *world) {
@@ -707,6 +769,108 @@ func TestPRMouse(t *testing.T) {
 		w.clickOn("jump")
 		if w.m.pr.open || len(w.hub.opened) != 1 || w.hub.opened[0] != "https://github.com/o/shop/pull/42#review" {
 			t.Errorf("opened %q:\n%s", w.hub.opened, w.text())
+		}
+	})
+}
+
+// TestPRInfo has the pane beside the text take presses and no keys.
+func TestPRInfo(t *testing.T) {
+	in(t, 124, 40, nil, func(w *world) {
+		scoped(w)
+		w.openPR(shopPR())
+		w.want("╭ info ─", "Reviewers", "shop/web", "needs docs", "due ", "#38 Items cannot", "5 files  +84 -12", "z info pane")
+		w.wantNot("tab ")
+		before := w.text()
+		w.keys("tab")
+		if w.text() != before {
+			t.Errorf("tab does something:\n%s", w.text())
+		}
+		for _, s := range []string{"✓ sora", "v1.2", "#38 Items"} {
+			w.clickOn(s)
+		}
+		want := []string{"https://github.com/sora", "https://github.com/o/shop/milestone/3", "https://github.com/o/shop/issues/38"}
+		if !slices.Equal(w.hub.opened, want) {
+			t.Errorf("opened %q", w.hub.opened)
+		}
+		w.want("opened the issue in the browser")
+		w.clickOn("updated 30m ago")
+		w.clickOn("feature")
+		if len(w.hub.opened) != 3 || !w.m.pr.open {
+			t.Errorf("opened %q, PR %v", w.hub.opened, w.m.pr.open)
+		}
+
+		w.keys("n", "n")
+		w.keys("z")
+		w.wantNot("Reviewers")
+		w.want("I agree.")
+		w.keys("z")
+		w.want("Reviewers")
+
+		// How much is changed is to be seen in Changes, whatever was there before.
+		for _, below := range []string{"1", "2"} {
+			w.keys(below, "3")
+			w.clickOn("5 files")
+			if w.m.pr.open || w.m.tab != changesTab || w.m.view.Scope != comment.Branch {
+				t.Fatalf("over %s it goes to tab %v, scope %v, PR %v", below, w.m.tab, w.m.view.Scope, w.m.pr.open)
+			}
+			w.keys("shift+tab", "shift+tab")
+		}
+	})
+	// The same is in the text of a narrow screen, folded.
+	in(t, 50, 40, nil, func(w *world) {
+		w.openPR(shopPR())
+		w.want("✗1 ✓1 3 labels")
+		w.wantNot("sora")
+		w.clickOn("▸ Info")
+		w.want("reviewers  ✗ mika changes", "changes    5 files  +84 -12")
+		w.clickOn("#38")
+		if !slices.Equal(w.hub.opened, []string{"https://github.com/o/shop/issues/38"}) {
+			t.Errorf("opened %q", w.hub.opened)
+		}
+		w.clickOn("5 files")
+		if w.m.pr.open || w.m.view.Scope != comment.Branch && !w.m.toBranch {
+			t.Errorf("it goes to scope %v, PR %v", w.m.view.Scope, w.m.pr.open)
+		}
+	})
+}
+
+// TestPRCopies drags over the text of a comment, with the wheel and over its edge.
+func TestPRCopies(t *testing.T) {
+	in(t, 124, 40, nil, func(w *world) {
+		w.openPR(shopPR())
+		x, y := w.at("This can overflow.")
+		w.press(x+5, y)
+		w.dragTo(x+7, y)
+		w.send(tea.MouseReleaseMsg{X: x + 7, Y: y, Button: tea.MouseLeft})
+		if len(w.copied) != 1 || w.copied[0] != "can" {
+			t.Fatalf("copied %q", w.copied)
+		}
+		w.want("copied 3 chars", "This can overflow.")
+		if w.prName() != "cart.go:31" {
+			t.Errorf("%s is chosen", w.prName())
+		}
+
+		// A click copies nothing, and the second one shows the rest of a long one.
+		pr := shopPR()
+		pr.Comments[0].Body = messageOf(strings.ReplaceAll(numbered("word", 30), "\n", "\n\n"))
+		w.hub.set(false, func() { w.hub.pr = pr })
+		w.keys("r")
+		w.toThread("aoi")
+		w.pass(time.Second)
+		w.clickOn("word 1")
+		w.want("word 9")
+		if len(w.copied) != 1 {
+			t.Errorf("copied %q", w.copied)
+		}
+
+		// What was chosen goes on when the text is scrolled under the mouse.
+		x, y = w.at("word 1")
+		w.press(x, y)
+		w.send(tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown})
+		w.dragTo(x+5, y)
+		w.send(tea.MouseReleaseMsg{X: x + 5, Y: y, Button: tea.MouseLeft})
+		if len(w.copied) != 2 || !strings.HasPrefix(w.copied[1], "word 1\n") || !strings.Contains(w.copied[1], "word 2") {
+			t.Errorf("copied %q", w.copied)
 		}
 	})
 }
@@ -747,7 +911,7 @@ func TestPRWheel(t *testing.T) {
 		w.openPR(pr)
 		w.send(tea.MouseWheelMsg{X: 20, Y: 10, Button: tea.MouseWheelDown}, tea.MouseWheelMsg{X: 20, Y: 10, Button: tea.MouseWheelDown})
 		w.wantNot("● open  feat")
-		w.want("description") // in the list
+		w.want("Reviewers")
 		x, y := w.at("│ word")
 		w.send(tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown})
 		before := w.text()
@@ -792,7 +956,10 @@ func TestPRWithoutChanges(t *testing.T) {
 		w.keys("3") // while the changes are read
 		w.want("Add Remove to the cart")
 		w.keys("f")
-		w.want("failed in 41s")
+		w.want("✗ lint in ci")
+		if w.prName() != "lint" {
+			t.Errorf("%s is chosen", w.prName())
+		}
 		w.keys("F")
 		w.read.answers <- changes.Update{State: &changes.State{}, Changed: true}
 		w.settle()
@@ -801,5 +968,25 @@ func TestPRWithoutChanges(t *testing.T) {
 		w.want("No uncommitted changes")
 		w.keys("3", "2", "3")
 		w.want("Add Remove to the cart")
+	})
+}
+
+// TestPRFoldsByKeys reads what is folded from the start without the mouse. What
+// the chosen item has folded opens first.
+func TestPRFoldsByKeys(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 60, nil, func(w *world) {
+		w.openPR(shopPR())
+		w.wantNot("✓ build", "By hand,")
+		w.keys("l")
+		w.want("By hand,")
+		w.wantNot("✓ build")
+		w.keys("l")
+		w.want("✓ build", "all folds are open")
+		w.keys("N", "n", "n", "n", "n", "n", "n", "n")
+		w.want("Name the cases.")
+		w.keys("h")
+		w.want("▸ 1 resolved", "folded again")
+		w.wantNot("Name the cases.")
 	})
 }

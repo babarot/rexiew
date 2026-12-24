@@ -112,6 +112,10 @@ type Theme struct {
 	Thumb, Track, Arrow color.Color
 
 	lines [lineKinds][2]lineSurfaces // without and with the cursor
+
+	// back and front are the colors of the background and of the text as they
+	// are, also where they are left to the terminal, to mix others with.
+	back, front color.RGBA
 }
 
 type lineSurfaces struct{ line, word Surface }
@@ -320,6 +324,8 @@ func build(p palette, dark bool, plain Surface) Theme {
 		Thumb:       plain.Faint,
 		Track:       p.border,
 		Arrow:       mix(p.faint, p.fg, 0.5),
+		back:        p.bg,
+		front:       p.fg,
 	}
 
 	grounds := [lineKinds]struct{ line, word color.RGBA }{

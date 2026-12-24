@@ -160,6 +160,26 @@ func TestNarrow(t *testing.T) {
 	}
 }
 
+// TestPull has the pane of the information in the place of the list, which takes no
+// keys. On a narrow screen it is the list again.
+func TestPull(t *testing.T) {
+	k := keysOf("")
+	k.Pull = true
+	got := joined(t, whole(t, k, 100))
+	if !strings.Contains(got, "info pane") {
+		t.Errorf("the pane is not told in %q", got)
+	}
+	for _, not := range []string{"the other pane", "hide the file list", "a pane: focus"} {
+		if strings.Contains(got, not) {
+			t.Errorf("%q is told", not)
+		}
+	}
+	k.Narrow = true
+	if got := joined(t, whole(t, k, 48)); !strings.Contains(got, "list of the PR") || strings.Contains(got, "info pane") {
+		t.Errorf("on a narrow screen it is %q", got)
+	}
+}
+
 // TestTabs has the keys of the tabs in one row only while it tells them right.
 func TestTabs(t *testing.T) {
 	for _, tt := range []struct{ src, want string }{

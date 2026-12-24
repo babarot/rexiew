@@ -169,15 +169,4 @@ func (pullTextPlace) wheel(m *model) wheeled {
 	})
 }
 
-func (pullListPlace) wheel(m *model) wheeled { return m.wheelPull() }
-
-// wheelPull is wheelFiles for the list of the PR tab.
-func (m *model) wheelPull() wheeled {
-	if m.staysPut() {
-		return scrolling(m.pr.pane.ScrollList)
-	}
-	return listWheel(func(by int) tea.Cmd {
-		m.pr.pane.Wheel(by)
-		return nil
-	})
-}
+func (pullInfoPlace) wheel(m *model) wheeled { return scrolling(m.pr.pane.ScrollInfo) }

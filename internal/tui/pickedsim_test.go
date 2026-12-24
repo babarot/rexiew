@@ -8,6 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/forge"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
@@ -70,6 +71,9 @@ func (s *simulation) mouseOnText() string {
 	for _, c := range s.copied[copied:] {
 		if busy {
 			break
+		}
+		if c != "" && c == config.Fragment(m.settings.unsaved()) {
+			continue // the settings that could not be saved, by a press on that key
 		}
 		if narrow || popup {
 			s.t.Fatalf("%s copied %q, narrow %v", what, c, narrow)

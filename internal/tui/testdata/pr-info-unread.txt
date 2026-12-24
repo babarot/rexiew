@@ -1,0 +1,60 @@
+ ● open #42           3 PR ›                  3/3 
+ Add Remove to the cart                          ↑
+ ● open  feat → main  by ken · 3h                █
+ 1 of 5 checks failed                            █
+ conflicts with main                             █
+ 2 commits not pushed                            █
+ not read: info                                  █
+                                                 █
+ ▾ Info                                 not read █
+ reviewers  not read                             █
+ assignees  not read                             █
+ labels     not read                             █
+ changes    not read                             █
+                                                 │
+ ▾ Description                                   │
+ │ Adds Remove, which the page of the cart       │
+ │ needs.                                        │
+ │                                               │
+ │ • takes the SKU                               │
+ │ • tells whether it was there                  │
+ │                                               │
+ │ ▸ How it was tested                           │
+                                                 │
+ ▾ Checks (5)                              ✗1 ◌1 │
+ ✗ lint in ci                                41s │
+   │ cart/cart.go:31:3: ineffectual assignment   │
+   │ to sum                                      │
+ ◌ e2e                                     2m00s ↓
+ l unfold · o browser · z list · , settings       
+ ? keys · q quit                                  
+ 1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 
+╭ PR #42 ──────────────────────────────────────────────────────────────────────────────────────╮ ╭ info ───────────────────╮
+│ Add Remove to the cart                                                                      ↑│ │ Reviewers               │
+│ ● open  feat → main  by ken · 3h                                                            █│ │ not read                │
+│ 1 of 5 checks failed                                                                        █│ │                         │
+│ conflicts with main                                                                         █│ │ Assignees               │
+│ 2 commits not pushed                                                                        █│ │ not read                │
+│ not read: info                                                                              █│ │                         │
+│                                                                                             █│ │ Labels                  │
+│ ▾ Description                                                                               █│ │ not read                │
+│ │ Adds Remove, which the page of the cart needs.                                            █│ │                         │
+│ │                                                                                           █│ │ Changes                 │
+│ │ • takes the SKU                                                                           █│ │ not read                │
+│ │ • tells whether it was there                                                              █│ │                         │
+│ │                                                                                           █│ │                         │
+│ │ ▸ How it was tested                                                                       ││⋮│                         │
+│                                                                                             ││ │                         │
+│ ▾ Checks (5)                                                                          ✗1 ◌1 ││ │                         │
+│ ✗ lint in ci                                                                            41s ││ │                         │
+│   │ cart/cart.go:31:3: ineffectual assignment to sum                                        ││ │                         │
+│ ◌ e2e                                                                                 2m00s ││ │                         │
+│ ▸ 2 passed, 1 skipped                                                                       ││ │                         │
+│                                                                                             ││ │                         │
+│ ▾ Comments (6)                                                                              ││ │                         │
+│╭ mika ────────────────────────────────────────────────────────────── changes requested 30m ╮││ │                         │
+││   Close, but see the comment on the sum.                                                  │││ │                         │
+│╰───────────────────────────────────────────────────────────────────────────────── browser ─╯││ │                         │
+│                                                                                             ↓│ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ ● 0 unsent comments  n/N comments  l unfold  o browser  z info pane  ↑↓ scroll  , settings  ? all keys  q quit             

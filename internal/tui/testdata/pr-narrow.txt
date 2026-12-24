@@ -5,6 +5,8 @@
  conflicts with main                             █
  2 commits not pushed                            █
                                                  █
+ ▸ Info                           ✗1 ✓1 3 labels █
+                                                 █
  ▾ Description                                   █
  │ Adds Remove, which the page of the cart       █
  │ needs.                                        █
@@ -45,12 +47,10 @@
                                                  █
 ╭ go.mod:1 ──────────────────────── outdated 1h ╮█
 │ ren · 1h                                      │█
-│   Why this name?                              │█
-╰───────────────────────── open file · browser ─╯█
-                                                 █
-╭ README.md ──────────────────────────────── 1h ╮█
-│ ken · 1h                                      ││
-│   Is this file still true?                    ││
-╰───────────────────────── open file · browser ─╯↓
+│   Why this name?                              ││
+╰───────────────────────── open file · browser ─╯│
+                                                 │
+╭ README.md ──────────────────────────────── 1h ╮│
+│ ken · 1h                                      │↓
  l unfold · o browser · z list · , settings       
  ? keys · q quit                                  

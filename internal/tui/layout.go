@@ -91,16 +91,14 @@ func (m *model) narrow() bool { return m.width < narrowWidth }
 
 func (m *model) framed() bool { return m.settings.Panes.Frame != config.FrameNone }
 
-// hasList reports whether the list has a pane on the screen.
+// hasList reports whether the list has a pane on the screen, or in the PR tab what
+// is there in its place.
 func (m *model) hasList() bool { return !m.hidden && !m.narrow() }
 
-// listFocused is also false while something is written below the diff.
+// listFocused is also false while something is written below the diff, and in the
+// PR tab, where only the text takes keys.
 func (m *model) listFocused() bool {
-	in := m.inList && m.bar == nil
-	if m.pr.open {
-		in = m.pr.inList
-	}
-	return in && m.hasList()
+	return m.inList && m.bar == nil && !m.pr.open && m.hasList()
 }
 
 // inside is the part of a pane within its frame, or below its title when it

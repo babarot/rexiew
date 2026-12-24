@@ -388,11 +388,12 @@ func TestReleaseWaits(t *testing.T) {
 		w.want("d delete")
 	})
 	in(t, 170, 40, nil, func(w *world) {
-		w.openPR(shopPR())
+		pr := shopPR()
+		pr.Body = messageOf("See [the plan](https://example.com/plan).\n")
+		w.openPR(pr)
 		w.newer("0.2.0")
 		w.want(isOut)
-		w.clickOn("lint")
-		w.clickOn("https://github.com/o/shop/pull/42/checks/lint")
+		w.clickOn("the plan")
 		w.want("click again to open")
 	})
 }

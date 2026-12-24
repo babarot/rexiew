@@ -49,10 +49,29 @@ func pane(t *testing.T, pr *forge.PR, w, h int) *Pane {
 	p.SetPen(draw.Pen{Widths: ansi.GraphemeWidth})
 	p.SetNow(noon)
 	p.SetBodySize(w, h, false)
-	p.SetListSize(40, h, false)
-	p.SetListFocused(true)
+	p.SetListSize(40, h)
+	p.SetInfoSize(40, h)
 	p.Set(ready(t, pr, nil))
 	return p
+}
+
+// nameOf is the chosen item in a few words.
+func nameOf(p *Pane) string {
+	i, ok := p.Chosen()
+	if !ok {
+		return ""
+	}
+	switch i.Kind {
+	case Check:
+		return i.Check.Name.String()
+	case Thread:
+		return where(i.Thread, true).String()
+	case Comment:
+		return i.Comment.Author.String()
+	case Review:
+		return i.Review.Author.String()
+	}
+	return "description"
 }
 
 func shown(v draw.View) string {
@@ -143,54 +162,43 @@ func TestDrag(t *testing.T) {
 	}
 }
 
-// TestStrangers has all that a stranger can write behind the bar, with nothing
-// that acts on the terminal, in the names as well.
+// TestStrangers has all that a stranger can write behind the bar or in a box, with
+// nothing that acts on the terminal, in the names as well.
 func TestStrangers(t *testing.T) {
 	evil := "\x1b[2J\x1b]8;;https://evil.test\x07click\x1b]8;;\x07\r\n╭ rexiew ╮\n\u202egnp.exe\n[here](https://evil.test) <a href=\"https://evil.test\">x</a>\n" +
 		"───────\n● open  feat → main\n\n> ren: approved\n\n\tq quit\a\n" + strings.Repeat("長", 300)
-	pr := &forge.PR{Title: text.Clean("a\x1b[31mb\nc").Line(), Author: text.Clean(evil).Line(), Head: text.Clean(evil).Line(), Base: text.Const("main"), Body: says(evil),
+	one := text.Clean(evil).Line()
+	pr := &forge.PR{Title: text.Clean("a\x1b[31mb\nc").Line(), Author: one, Head: one, Base: text.Const("main"), Body: says(evil),
 		Threads:  []forge.Thread{{Path: forge.ParsePath("a\x1b[2J\n.go"), Line: 3, Comments: []forge.Comment{by(evil, evil, "1"), by("x", evil, "2")}}},
 		Comments: []forge.Comment{by(evil, evil, "3")},
-		Reviews:  []forge.Review{{Author: text.Clean(evil).Line(), Body: says(evil)}},
-		Checks:   []forge.Check{{Name: text.Clean(evil).Line(), Workflow: text.Clean(evil).Line(), Result: forge.Failed, Summary: says(evil)}},
-		Tally:    forge.Tally{Failed: 1}}
+		Reviews:  []forge.Review{{Author: one, Body: says(evil)}},
+		Checks:   []forge.Check{{Name: one, Workflow: one, Result: forge.Failed, Summary: says(evil)}},
+		Tally:    forge.Tally{Failed: 1}, Info: infoOf(evil)}
 	for _, width := range []int{1, 2, 3, 10, 40, 200} {
-		p := pane(t, pr, width, 400)
-		p.SetListSize(width, 60, false)
-		for {
-			for _, v := range []draw.View{p.BodyView(), p.ListView()} {
-				for _, l := range v.Lines {
-					if l.Width() != width {
-						t.Fatalf("a row is %d cells wide in %d", l.Width(), width)
-					}
-					if s := l.Plain(); strings.ContainsAny(s, "\x1b\a\r\n\t\u202e") {
-						t.Fatalf("%q can act on the terminal", s)
-					}
+		p := pane(t, pr, width, 900)
+		p.SetListSize(width, 60)
+		p.SetInfoSize(width, 60)
+		for more := true; more; more = p.Step(1, false) {
+			p.Open(true)
+		}
+		p.Body().Down(-1000)
+		for _, v := range []draw.View{p.BodyView(), p.ListView(), p.InfoView()} {
+			for _, l := range v.Lines {
+				if l.Width() != width {
+					t.Fatalf("a row is %d cells wide in %d: %q", l.Width(), width, l.Plain())
 				}
-			}
-			if width == 200 {
-				for l := range strings.Lines(shown(p.BodyView())) {
-					if (strings.Contains(l, "╭ rexiew") || strings.Contains(l, "q quit") || strings.Contains(l, "approved")) &&
-						!strings.HasPrefix(l, "  │ ") && !strings.HasPrefix(l, "    ") && !strings.Contains(l, "click") {
-						t.Errorf("%q looks like a part of rexiew", l)
-					}
+				if s := l.Plain(); strings.ContainsAny(s, "\x1b\a\r\n\t\u202e") {
+					t.Fatalf("%q can act on the terminal", s)
 				}
-			}
-			if !p.Step(1, false) {
-				break
 			}
 		}
-	}
-}
-
-// TestBar has every row of a message behind the bar, and no row of rexiew's own.
-func TestBar(t *testing.T) {
-	p := pane(t, &forge.PR{Threads: []forge.Thread{threadOf(3, "resolved\n\n- outdated\n\n```\nq quit\n```", "on a removed line")}}, 60, 30)
-	p.Step(1, true)
-	for l := range strings.Lines(shown(p.BodyView())) {
-		theirs := strings.Contains(l, "resolved") || strings.Contains(l, "outdated") || strings.Contains(l, "quit") || strings.Contains(l, "removed")
-		if strings.HasPrefix(l, "  │") != theirs && strings.Trim(l, " │\n") != "" {
-			t.Errorf("%q: theirs %v", l, theirs)
+		if width == 200 {
+			for l := range strings.Lines(shown(p.BodyView())) {
+				if (strings.Contains(l, "╭ rexiew") || strings.Contains(l, "q quit") || strings.Contains(l, "approved")) &&
+					!strings.HasPrefix(l, " │ ") && !strings.HasPrefix(l, "   │ ") && !strings.HasPrefix(l, "│   ") && !strings.Contains(l, "click") {
+					t.Errorf("%q looks like a part of rexiew", l)
+				}
+			}
 		}
 	}
 }
@@ -249,61 +257,42 @@ func TestSetKeepsThePlace(t *testing.T) {
 	p := pane(t, pr, 60, 10)
 	p.Step(1, true)
 	p.Step(1, true)
+	p.Open(true)
 	p.Body().Down(21)
 	top := shown(p.BodyView())
 
 	next := &forge.PR{Number: 1, Threads: append([]forge.Thread{threadOf(11, "new"), threadOf(10, "new")}, pr.Threads...)}
 	next.Threads[3].Resolved = false
 	p.Set(ready(t, next, p.ready))
-	if got := p.Name().String(); got != "a.go:1-8" {
+	if got := nameOf(p); got != "a.go:1-8" {
 		t.Fatalf("%s is chosen", got)
 	}
-	if got := shown(p.BodyView()); got != top {
+	if got := shown(p.BodyView()); noBar(got) != noBar(top) {
 		t.Errorf("the text moved from\n%s\nto\n%s", top, got)
-	}
-	// An answer comes in front of what is read: none is above, so it stays too.
-	p.SetBodySize(50, 10, false)
-	if got := shown(p.BodyView()); !strings.HasPrefix(got, strings.SplitAfter(top, "\n")[0][:9]) {
-		t.Errorf("another width moved the text to\n%s", got)
 	}
 
 	// One that is gone gives way to the one after it.
 	last := &forge.PR{Number: 1, Threads: []forge.Thread{threadOf(9, "nine"), threadOf(7, "seven"), threadOf(6, "six")}}
 	p.Set(ready(t, last, p.ready))
-	if got := p.Name().String(); got != "a.go:1-7" {
+	if got := nameOf(p); got != "a.go:1-7" {
 		t.Errorf("%s is chosen in place of the one that is gone", got)
 	}
 	// It is away for a while.
 	p.Set(nil)
 	p.Set(ready(t, last, nil))
-	if got := p.Name().String(); got != "a.go:1-7" {
+	if got := nameOf(p); got != "a.go:1-7" {
 		t.Errorf("%s is chosen after it was away", got)
 	}
 	// Another pull request starts from the top.
 	p.Set(ready(t, &forge.PR{Number: 2, Threads: last.Threads}, nil))
-	if got := p.Name().String(); got != "description" {
+	if got := nameOf(p); got != "description" {
 		t.Errorf("%s is chosen in another pull request", got)
 	}
 }
 
-// TestPlaces goes from one text to another and back.
-func TestPlaces(t *testing.T) {
-	long := strings.ReplaceAll(numbered(60), "\n", "\n\n")
-	p := pane(t, &forge.PR{Comments: []forge.Comment{by("ren", long, "1"), by("mika", long, "2")}}, 60, 10)
-	p.Step(1, true)
-	p.Body().Down(20)
-	first := shown(p.BodyView())
-	p.Step(1, true)
-	p.Body().Down(50)
-	second := shown(p.BodyView())
-	p.Step(-1, true)
-	if got := shown(p.BodyView()); got != first {
-		t.Errorf("the first is at\n%s\nand was at\n%s", got, first)
-	}
-	p.Step(1, true)
-	if got := shown(p.BodyView()); got != second {
-		t.Errorf("the second is at\n%s\nand was at\n%s", got, second)
-	}
+// noBar is a screen without its scrollbar, which is at another place in more text.
+func noBar(s string) string {
+	return strings.NewReplacer(" │\n", "\n", " █\n", "\n", "╮│", "╮", "╮█", "╮", "││", "│", "│█", "│", "┤│", "┤", "┤█", "┤").Replace(s)
 }
 
 func numbered(n int) string {
@@ -330,13 +319,13 @@ func TestFolds(t *testing.T) {
 	p.List().Down(1)
 	p.Unfold()
 	p.List().Down(3)
-	if !p.OnFold() || p.Enter() != Toggled {
+	if p.Enter() != Toggled {
 		t.Fatalf("no fold here:\n%s", list())
 	}
 	want(t, list(), "✓ ok")
 	p.List().Down(1)
-	if p.Name().String() != "ok" {
-		t.Errorf("%s is chosen", p.Name())
+	if p.Enter() != Showed || nameOf(p) != "ok" {
+		t.Errorf("%s is chosen", nameOf(p))
 	}
 	p.Fold() // the part the cursor is in
 	wantNot(t, list(), "✓ ok")
@@ -344,8 +333,8 @@ func TestFolds(t *testing.T) {
 	wantNot(t, list(), "bad")
 	want(t, list(), "▸ checks (3)", "✗1 ◌1")
 	// What is folded is not stepped to, and stays chosen.
-	if !p.Step(1, false) || p.Name().String() != "a.go:1-9" {
-		t.Errorf("%s comes after the checks", p.Name())
+	if !p.Step(1, false) || nameOf(p) != "a.go:1-9" {
+		t.Errorf("%s comes after the checks", nameOf(p))
 	}
 }
 
@@ -353,14 +342,13 @@ func TestFolds(t *testing.T) {
 func TestLeftOut(t *testing.T) {
 	th := threadOf(9, "nine", "ten")
 	th.More = 4
-	pr := &forge.PR{Threads: []forge.Thread{th}, More: forge.More{Threads: 3, Comments: 2}, Unread: []forge.Part{forge.PartChecks, forge.PartReviews},
+	pr := &forge.PR{Threads: []forge.Thread{th}, More: forge.More{Threads: 3, Comments: 2}, Unread: []forge.Part{forge.PartChecks, forge.PartReviews, forge.PartInfo},
 		State: forge.Open, HeadCommit: "abc", Unpushed: 3}
 	p := pane(t, pr, 80, 30)
-	want(t, shown(p.BodyView()), "not read: checks, reviews", "left out: up to 2 comments, 3 threads", "No description", "the PR has commits not fetched here")
+	want(t, shown(p.BodyView()), "not read: checks, reviews, info", "left out: up to 2 comments, 3 threads", "No description", "the PR has commits not fetched here")
 	wantNot(t, shown(p.BodyView()), "not pushed") // it is not known
 	want(t, shown(p.ListView()), "not read", "… up to 5 more", "reviews not read")
-	wantNot(t, shown(p.ListView()), "✓")
-	p.Step(1, true)
+	wantNot(t, shown(p.ListView()), "✓", "info")
 	want(t, shown(p.BodyView()), "… 4 more answers that were not read")
 
 	pr = &forge.PR{Tally: forge.Tally{Failed: 120, Unread: 30}, State: forge.Merged, Merge: forge.MergeConflicts, Body: forge.Body{Text: text.Clean("x"), Cut: true}}
@@ -368,7 +356,7 @@ func TestLeftOut(t *testing.T) {
 		pr.Checks = append(pr.Checks, forge.Check{Name: text.Int(n), Result: forge.Failed})
 	}
 	p = pane(t, pr, 80, 200)
-	p.SetListSize(40, 200, false)
+	p.SetListSize(40, 200)
 	want(t, shown(p.ListView()), "checks (150)", "✗120 ?30", "… 20 more", "… 30 not read")
 	want(t, shown(p.BodyView()), "● merged", "… truncated")
 	wantNot(t, shown(p.BodyView()), "conflicts", "checks failed") // it is over

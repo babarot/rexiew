@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -110,6 +111,10 @@ func (s *simulation) newPull() *forge.PR {
 	pr := shopPR()
 	pr.Title, pr.HeadCommit, pr.HeadHere = text.Clean(fmt.Sprint("state ", s.pulls)).Line(), commit, s.rnd.IntN(6) > 0
 	pr.Threads = nil
+	pr.Info = s.newInfo(pr.Info)
+	if s.rnd.IntN(5) == 0 {
+		pr.Unread = []forge.Part{forge.PartInfo}
+	}
 	pr.Body = messageOf("Read [this](https://example.com/plan) first, not [that](https://github.com@evil.example/).\n\n" + pr.Body.Text.String())
 	for n := range s.rnd.IntN(6) {
 		path := s.paths[s.rnd.IntN(len(s.paths))]
@@ -121,6 +126,22 @@ func (s *simulation) newPull() *forge.PR {
 	}
 	s.hub.set(false, func() { s.hub.commits[commit] = files })
 	return pr
+}
+
+// newInfo is some of i, and now and then with names that no pane has room for.
+func (s *simulation) newInfo(i forge.Info) forge.Info {
+	i.Reviewers, i.Assignees = i.Reviewers[:s.rnd.IntN(len(i.Reviewers)+1)], i.Assignees[:s.rnd.IntN(2)]
+	i.Labels, i.Closes = i.Labels[:s.rnd.IntN(len(i.Labels)+1)], i.Closes[:s.rnd.IntN(2)]
+	for range s.rnd.IntN(2) * s.rnd.IntN(50) {
+		i.Labels = append(i.Labels, forge.Label{Name: text.Clean(strings.Repeat("長い ", s.rnd.IntN(30))).Line()})
+	}
+	if s.rnd.IntN(3) == 0 {
+		i.Milestone = forge.Milestone{}
+	}
+	if s.rnd.IntN(4) == 0 {
+		i.Size = forge.Size{}
+	}
+	return i
 }
 
 // rightQuotes fails when a comment that was just written quotes what was said of
@@ -184,13 +205,17 @@ func (s *simulation) quietPull() {
 	s.keys("esc")
 	w, h := m.width, m.height
 	s.send(tea.WindowSizeMsg{Width: 200, Height: 60}) // room for all there is to a row
-	if !m.hidden && slices.ContainsFunc(pr.Threads, func(t forge.Thread) bool { return want["thread "+t.Comments[0].URL.String()] && !t.Resolved }) {
-		m.pr.pane.ScrollList(-100)
+	if slices.ContainsFunc(pr.Threads, func(t forge.Thread) bool { return want["thread "+t.Comments[0].URL.String()] && !t.Resolved }) {
+		m.pr.pane.Body().Down(-10000)
 		marked, folded := false, false
-		for range m.pr.pane.Rows() {
-			rows := plain(m.pr.pane.ListView().Lines)
-			marked, folded = marked || strings.Contains(rows, "●"), folded || strings.Contains(rows, "▸ comments")
-			m.pr.pane.ScrollList(1)
+		for last := ""; ; {
+			rows := plain(m.pr.pane.BodyView().Lines)
+			if rows == last {
+				break
+			}
+			last = rows
+			marked, folded = marked || regexp.MustCompile(`● (now|\d)`).MatchString(rows), folded || strings.Contains(rows, "▸ Comments")
+			m.pr.pane.Body().Page(1)
 		}
 		if !marked && !folded {
 			s.t.Errorf("no mark for a quote:\n%s", s.text())

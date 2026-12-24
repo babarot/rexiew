@@ -74,7 +74,8 @@ func (p *Pane) Drag(x, y int) (more bool) {
 }
 
 // Picked takes the text that is chosen, for when the mouse is released, and tells
-// when it was lost because the text changed.
+// when it was lost because the text changed. When the mouse did not move, it was a
+// click: see pressRow.
 func (p *Pane) Picked() (chosen string, lost bool) {
 	b := &p.body
 	if b.picked.Held() {
@@ -83,7 +84,11 @@ func (p *Pane) Picked() (chosen string, lost bool) {
 	}
 	defer p.Unpick()
 	if !b.picked.Any() {
-		return "", b.picked.Lost()
+		lost := b.picked.Lost()
+		if n := b.again; !lost && n >= 0 && n < len(b.lines) && b.lines[n].item == p.chosen {
+			p.openLong(n)
+		}
+		return "", lost
 	}
 	var out pick.Text
 	first, last := b.picked.Span()
@@ -97,14 +102,21 @@ func (p *Pane) Picked() (chosen string, lost bool) {
 }
 
 // Unpick drops the text that is chosen.
-func (p *Pane) Unpick() { p.body.picked.Drop() }
+func (p *Pane) Unpick() {
+	p.body.picked.Drop()
+	p.body.again = -1
+}
 
-// drawn is row n of the text as it is now.
-func (b *body) drawn(pen draw.Pen, n int) draw.Line {
+// drawn is row n of the text as it is now, with the item that is chosen.
+func (b *body) drawn(pen draw.Pen, n, chosen int) draw.Line {
 	l := &b.lines[n]
+	out, at := l.Line, l.at
+	if l.item == chosen && l.lit.Width() > 0 {
+		out, at = l.lit, l.litAt
+	}
 	from, to, ok := b.picked.In(n, 0)
 	if !ok || l.none {
-		return l.Line
+		return out
 	}
-	return l.row.Invert(pen, l.Line, l.at, from, to)
+	return l.row.Invert(pen, out, at, from, to)
 }

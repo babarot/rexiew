@@ -80,7 +80,7 @@ func turnedOnes() []turned {
 			w.keys("z")
 		}},
 		{name: "the text of the pull request", of: []string{"pullTextPlace"}, is: "word 2", goes: page, fits: page, height: 20, open: pull},
-		{name: "the list of the pull request", of: []string{"pullListPlace"}, is: "lint", goes: list, fits: list, narrow: 1, height: 9, open: pull},
+		{name: "what the forge keeps about it", of: []string{"pullInfoPlace"}, is: "Assignees", goes: page, fits: page, narrow: 1, open: pull},
 		{name: "the list of the pull request on a narrow screen", of: []string{"listPopup", "pullList"}, is: "lint", goes: list, fits: list, narrow: 2, open: func(w *world) {
 			pull(w)
 			w.keys("z")
@@ -370,7 +370,8 @@ func (w *world) turnsText(x, y int, tall bool) {
 }
 
 // TestWheelBesideFocus goes from file to file in a list without the focus, past the
-// folders, and leaves the focus where it is.
+// folders, and leaves the focus where it is. In the PR tab it scrolls what is
+// under it.
 func TestWheelBesideFocus(t *testing.T) {
 	t.Parallel()
 	in(t, 170, 40, nil, func(w *world) {
@@ -404,14 +405,16 @@ func TestWheelBesideFocus(t *testing.T) {
 		}
 	})
 	in(t, 170, 40, nil, func(w *world) {
+		// Where the information is, the text and what is chosen in it stay.
 		w.openPR(shopPR())
-		w.keys("tab") // the text
-		x, y := w.at("lint ")
-		for _, want := range []string{"lint", "e2e", "mika", "cart.go:31"} {
-			w.wheel(x, y, 1)
-			if got := w.m.pr.pane.Name().String(); got != want || w.m.pr.inList {
-				t.Fatalf("%q is chosen, not %q; the list has the focus: %v", got, want, w.m.pr.inList)
-			}
+		w.toThread("cart.go:31")
+		w.send(tea.WindowSizeMsg{Width: 170, Height: 12})
+		text := func() string { return plain(w.m.pr.pane.BodyView().Lines) }
+		was := text()
+		x, y := w.at("Assignees")
+		w.wheel(x, y, 1)
+		if _, now := w.at("Assignees"); now != y-wheelRows || text() != was || w.prName() != "cart.go:31" {
+			t.Errorf("it is in row %d and was in %d, and %s is chosen:\n%s", now, y, w.prName(), w.text())
 		}
 	})
 }

@@ -223,7 +223,7 @@ func (p *keysPopup) refresh() {
 // told is what the list of keys is made from.
 func (p *keysPopup) told() keyhelp.Keys {
 	k := keyhelp.Keys{Map: p.m.settings.Keys, Exists: p.m.exists, Problems: p.m.settings.problems,
-		From: p.from, Narrow: p.m.narrow(), Version: p.m.version}
+		From: p.from, Narrow: p.m.narrow(), Pull: p.m.pr.open, Version: p.m.version}
 	k.News, k.How = p.m.newerWords()
 	return k
 }

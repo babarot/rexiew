@@ -1,0 +1,60 @@
+ ● open #42           3 PR ›                  3/3 
+ Add Remove to the cart                          ↑
+ ● open  feat → main  by ken · 3h                █
+ 1 of 5 checks failed                            █
+ conflicts with main                             █
+ 2 commits not pushed                            █
+ not read: info                                  █
+                                                 █
+ ▾ Info                   3 labels, not all read █
+ reviewers  not read                             █
+ assignees  ken                                  █
+ labels      feature   cart   needs docs         █
+ milestone  v1.2 due Jan 9                       │
+ closes     #38 Items cannot be removed          │
+ changes    5 files  +84 -12                     │
+            6 commits                            │
+            updated 30m ago                      │
+ not read   some of this                         │
+                                                 │
+ ▾ Description                                   │
+ │ Adds Remove, which the page of the cart       │
+ │ needs.                                        │
+ │                                               │
+ │ • takes the SKU                               │
+ │ • tells whether it was there                  │
+ │                                               │
+ │ ▸ How it was tested                           │
+                                                 ↓
+ l unfold · o browser · z list · , settings       
+ ? keys · q quit                                  
+ 1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 
+╭ PR #42 ──────────────────────────────────────────────────────────────────────────────────────╮ ╭ info ───────────────────╮
+│ Add Remove to the cart                                                                      ↑│ │ Reviewers               │
+│ ● open  feat → main  by ken · 3h                                                            █│ │ not read                │
+│ 1 of 5 checks failed                                                                        █│ │                         │
+│ conflicts with main                                                                         █│ │ Assignees               │
+│ 2 commits not pushed                                                                        █│ │ ken                     │
+│ not read: info                                                                              █│ │                         │
+│                                                                                             █│ │ Labels                  │
+│ ▾ Description                                                                               █│ │  feature   cart         │
+│ │ Adds Remove, which the page of the cart needs.                                            █│ │  needs docs             │
+│ │                                                                                           █│ │                         │
+│ │ • takes the SKU                                                                           █│ │ Milestone               │
+│ │ • tells whether it was there                                                              █│ │ v1.2          due Jan 9 │
+│ │                                                                                           █│ │                         │
+│ │ ▸ How it was tested                                                                       ││⋮│ Closes                  │
+│                                                                                             ││ │ #38 Items cannot be re… │
+│ ▾ Checks (5)                                                                          ✗1 ◌1 ││ │                         │
+│ ✗ lint in ci                                                                            41s ││ │ Changes                 │
+│   │ cart/cart.go:31:3: ineffectual assignment to sum                                        ││ │ 5 files  +84 -12        │
+│ ◌ e2e                                                                                 2m00s ││ │ 6 commits               │
+│ ▸ 2 passed, 1 skipped                                                                       ││ │ updated 30m ago         │
+│                                                                                             ││ │                         │
+│ ▾ Comments (6)                                                                              ││ │ Not read                │
+│╭ mika ────────────────────────────────────────────────────────────── changes requested 30m ╮││ │ some of this            │
+││   Close, but see the comment on the sum.                                                  │││ │                         │
+│╰───────────────────────────────────────────────────────────────────────────────── browser ─╯││ │                         │
+│                                                                                             ↓│ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ ● 0 unsent comments  n/N comments  l unfold  o browser  z info pane  ↑↓ scroll  , settings  ? all keys  q quit             

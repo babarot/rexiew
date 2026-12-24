@@ -388,3 +388,44 @@ func TestMix(t *testing.T) {
 		t.Errorf("black on white has a contrast of %.2f, want 21", c)
 	}
 }
+
+// TestLabel can read every label in every theme, whatever color the forge gives
+// it, and tell its ground from the background when the color itself can be told.
+func TestLabel(t *testing.T) {
+	themes := builtIn(t)
+	for name, term := range terminals() {
+		for _, mode := range []string{Light, Dark} {
+			th := choose(t, mode, terminalName, terminalName, term)
+			th.Name = name + ", " + mode
+			themes = append(themes, th)
+		}
+	}
+	var colors []color.RGBA
+	for r := 0; r < 256; r += 51 {
+		for g := 0; g < 256; g += 51 {
+			for b := 0; b < 256; b += 51 {
+				colors = append(colors, color.RGBA{uint8(r), uint8(g), uint8(b), 0xff})
+			}
+		}
+	}
+	for i := range themes {
+		th := &themes[i]
+		for _, c := range append(colors, color.RGBA{}) {
+			f := th.Label(c)
+			ground, ink := opaque(f.Ground), opaque(f.Text)
+			if got := contrast(ink, ground); got < 4.5 {
+				t.Errorf("%s: a label of %v has a contrast of %.2f", th.Name, c, got)
+			}
+			if c.A > 0 && distance(c, th.back) > 100 && distance(ground, th.back) < 25 {
+				t.Errorf("%s: the ground of a label of %v is not to be told from the background", th.Name, c)
+			}
+		}
+		none := opaque(th.Label(color.RGBA{}).Ground)
+		if none == th.back {
+			t.Errorf("%s: a label without a color has no ground", th.Name)
+		}
+		if a, b := th.Label(rgb("#d73a4a")), th.Label(rgb("#0e8a16")); distance(a.Ground, b.Ground) < 30 {
+			t.Errorf("%s: a red label looks like a green one", th.Name)
+		}
+	}
+}

@@ -498,7 +498,7 @@ func (s *simulation) releasesRight() {
 func (s *simulation) overList(x, y int) (int, int) {
 	places := slices.DeleteFunc(slices.Clone(s.m.screen().places), func(p draw.Place) bool {
 		switch p.Target.(type) {
-		case listPlace, pullListPlace, popupPlace:
+		case listPlace, pullInfoPlace, popupPlace:
 			return p.W <= 0 || p.H <= 0
 		}
 		return true
@@ -524,8 +524,6 @@ func (s *simulation) turnsWheel(e tea.MouseWheelMsg) {
 			_, lines, _ = m.over.view()
 		case listPlace:
 			lines = m.list.View().Lines
-		case pullListPlace:
-			lines = m.pr.pane.ListView().Lines
 		}
 		return slices.ContainsFunc(lines, func(l draw.Line) bool {
 			return slices.ContainsFunc(l.Runs(), func(r draw.Run) bool { return r.Ground == m.theme.Selected.Ground })
@@ -565,6 +563,7 @@ func (s *simulation) drags() {
 	}
 	p := there[s.rnd.IntN(len(there))]
 	_, gap := p.Target.(gapPlace)
+	gap = gap && len(s.m.held) == 0 // keys that waited are done after the press, and can open a popup
 	x, y := p.X+s.rnd.IntN(p.W), p.Y+s.rnd.IntN(p.H)
 	s.log = append(s.log, fmt.Sprintf("hold %T at %d,%d", p.Target, x, y))
 	s.take(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
