@@ -8,7 +8,6 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
-	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
 // label is text in one color that does a when it is pressed, or nothing when a
@@ -18,22 +17,6 @@ func (m *model) label(t text.Line, ink color.Color, bold bool, a keymap.Action) 
 	if a != "" {
 		l.Target = a
 	}
-	return l
-}
-
-// strip is what the rows above and below the panes are drawn on. On a narrow
-// screen, where the panes have no frame, their ground sets them apart.
-func (m *model) strip() theme.Surface {
-	if m.narrow() {
-		return m.theme.Bar
-	}
-	return m.theme.Plain
-}
-
-// stripLabel is label for those rows.
-func (m *model) stripLabel(t text.Line, ink color.Color, bold bool, a keymap.Action) draw.Label {
-	l := m.label(t, ink, bold, a)
-	l.Ground = m.strip().Ground
 	return l
 }
 
@@ -196,7 +179,7 @@ const leastSubject = 10
 // narrowHeader is where one is, and below it the file on the screen. The pull
 // request is one text, which has no second row.
 func (m *model) narrowHeader(p *picture) {
-	ink := m.strip()
+	ink := m.theme.Plain
 	word, at3, next := text.Const("1 Changes"), text.Const("1/3 "), keymap.TabAllFiles
 	if m.tab == filesTab {
 		word, at3, next = text.Const("2 Files"), text.Const("2/3 "), keymap.TabPR
@@ -204,22 +187,22 @@ func (m *model) narrowHeader(p *picture) {
 	if m.pr.open {
 		word, at3, next = text.Const("3 PR"), text.Const("3/3 "), keymap.TabChanges
 	}
-	name := m.stripLabel(word, m.theme.Selected.Text, true, "")
+	name := m.label(word, m.theme.Selected.Text, true, "")
 	name.Ground = m.theme.Selected.Ground
-	tab, _ := m.pen.Labels(name, m.stripLabel(text.Const(" ›"), ink.Faint, false, ""))
+	tab, _ := m.pen.Labels(name, m.label(text.Const(" ›"), ink.Faint, false, ""))
 	at := max((m.width-tab.Width())/2, 0)
 	word = text.Concat(text.Const(" "), scopeName(m.view.Scope))
-	labels := []draw.Label{m.stripLabel(word, ink.Faint, false, keymap.ScopeNext)}
+	labels := []draw.Label{m.label(word, ink.Faint, false, keymap.ScopeNext)}
 	if which, pick := m.comparedShort(); which != (text.Line{}) {
-		dot := m.stripLabel(text.Const(" · "), ink.Heading, false, "")
+		dot := m.label(text.Const(" · "), ink.Heading, false, "")
 		which = m.cut(which, at-1-m.pen.Width(word)-m.pen.Width(dot.Text))
-		labels = append(labels, dot, m.stripLabel(which, ink.Heading, false, pick))
+		labels = append(labels, dot, m.label(which, ink.Heading, false, pick))
 	}
 	if m.pr.open {
 		labels = m.pullLabels(at-1, false)
 	}
 	scope, scopes := m.pen.Labels(labels...)
-	count, _ := m.pen.Labels(m.stripLabel(at3, ink.Faint, false, ""))
+	count, _ := m.pen.Labels(m.label(at3, ink.Faint, false, ""))
 	left := draw.Join(m.pen.Fit(scope, at, ink.Ground), tab)
 	// With three tabs one way round is enough, and leaves all of the row from the
 	// name on to a finger.
@@ -229,11 +212,7 @@ func (m *model) narrowHeader(p *picture) {
 	}
 
 	if _, blank := m.note(); blank {
-		title := slices.Clone(m.list.Title())
-		for i := range title {
-			title[i].Ground = ink.Ground
-		}
-		p.row(m.pen.Fit(draw.Join(draw.Blank(1, ink.Ground), m.pen.Line(title...)), m.width, ink.Ground), nil)
+		p.row(m.pen.Fit(draw.Join(draw.Blank(1, ink.Ground), m.pen.Line(m.list.Title()...)), m.width, ink.Ground), nil)
 		return
 	}
 	f := m.chosen
@@ -241,11 +220,11 @@ func (m *model) narrowHeader(p *picture) {
 	if n := m.set.Count(m.seen())[f.Path]; n > 0 {
 		noted = text.Concat(text.Const("●"), text.Int(n), text.Const(" "))
 	}
-	counts, _ := m.pen.Labels(m.stripLabel(noted, ink.Comment, true, ""))
+	counts, _ := m.pen.Labels(m.label(noted, ink.Comment, true, ""))
 	if m.tab == changesTab && why(f) == hasLines {
 		changed, _ := m.pen.Labels(
-			m.stripLabel(text.Concat(text.Const("+"), text.Int(f.Added)), ink.Added, false, ""),
-			m.stripLabel(text.Concat(text.Const(" -"), text.Int(f.Deleted), text.Const(" ")), ink.Deleted, false, ""))
+			m.label(text.Concat(text.Const("+"), text.Int(f.Added)), ink.Added, false, ""),
+			m.label(text.Concat(text.Const(" -"), text.Int(f.Deleted), text.Const(" ")), ink.Deleted, false, ""))
 		counts = draw.Join(counts, changed)
 	}
 	line, places := m.between(text.Name(f.Path), m.width-1-counts.Width())
@@ -257,13 +236,13 @@ func (m *model) narrowHeader(p *picture) {
 // opens the list, is not on one of them. The name gives way when there is no room
 // for all.
 func (m *model) between(name text.Line, room int) (draw.Line, draw.Places) {
-	ink := m.strip()
-	apart := m.stripLabel(text.Const("  "), nil, false, "")
-	back := m.stripLabel(text.Const("‹"), ink.Faint, false, keymap.PrevFile)
-	on := m.stripLabel(text.Const("›"), ink.Faint, false, keymap.NextFile)
+	ink := m.theme.Plain
+	apart := m.label(text.Const("  "), nil, false, "")
+	back := m.label(text.Const("‹"), ink.Faint, false, keymap.PrevFile)
+	on := m.label(text.Const("›"), ink.Faint, false, keymap.NextFile)
 	const beside = 1 + 2*(1+2) // the blank before them all, and both ways
-	return m.pen.Labels(m.stripLabel(text.Const(" "), nil, false, ""), back, apart,
-		m.stripLabel(m.cut(name, room-beside), ink.Name, false, keymap.ListHide), apart, on)
+	return m.pen.Labels(m.label(text.Const(" "), nil, false, ""), back, apart,
+		m.label(m.cut(name, room-beside), ink.Name, false, keymap.ListHide), apart, on)
 }
 
 // comparedShort is compared for a narrow screen, and what a tap on it does.
@@ -284,7 +263,7 @@ func (m *model) comparedShort() (text.Line, keymap.Action) {
 // one is cut when they do not both fit, and the right one left out when it
 // takes all there is.
 func (m *model) ends(left, right draw.Line) draw.Line {
-	ground := m.strip().Ground
+	ground := m.theme.Plain.Ground
 	if right.Width() >= m.width {
 		return m.pen.Fit(left, m.width, ground)
 	}

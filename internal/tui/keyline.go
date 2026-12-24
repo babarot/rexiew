@@ -9,7 +9,24 @@ import (
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
+	"github.com/babarot/rexiew/internal/tui/theme"
 )
+
+// strip is what the rows of keys are drawn on. On a narrow screen, where the
+// panes have no frame, their ground tells where the pane ends.
+func (m *model) strip() theme.Surface {
+	if m.narrow() {
+		return m.theme.Bar
+	}
+	return m.theme.Plain
+}
+
+// stripLabel is label for those rows.
+func (m *model) stripLabel(t text.Line, ink color.Color, bold bool, a keymap.Action) draw.Label {
+	l := m.label(t, ink, bold, a)
+	l.Ground = m.strip().Ground
+	return l
+}
 
 // hint tells what a key does, and does it when it is pressed. A mark is not
 // about a key: it tells how things are, in a color of its own.

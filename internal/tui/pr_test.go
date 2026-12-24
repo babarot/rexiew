@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"image/color"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/babarot/rexiew/internal/forge"
 	"github.com/babarot/rexiew/internal/git"
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/draw"
 )
 
 func TestPRScreens(t *testing.T) {
@@ -709,26 +711,30 @@ func TestPRMouse(t *testing.T) {
 	})
 }
 
-// TestStrips has the rows above and below the panes of a narrow screen on a ground
-// of their own, in every tab, and not those of a wide one.
-func TestStrips(t *testing.T) {
+// TestStrip has the rows of keys of a narrow screen on a ground of their own, in
+// every tab, and the header and a wide screen on the plain one.
+func TestStrip(t *testing.T) {
 	for _, width := range []int{50, 124} {
 		in(t, width, 40, nil, func(w *world) {
 			w.openPR(shopPR())
-			for _, key := range []string{"1", "2", "3"} {
-				w.keys(key)
-				l, lines := w.m.layout(), w.m.screen().lines
-				ground := w.m.theme.Plain.Ground
-				if width == 50 {
-					ground = w.m.theme.Bar.Ground
-				}
-				for _, row := range append(lines[:l.header:l.header], lines[len(lines)-l.keys:]...) {
+			has := func(rows []draw.Line, key string, ground color.Color) {
+				for _, row := range rows {
 					for _, r := range row.Runs() {
 						if r.Ground != ground && r.Ground != w.m.theme.Selected.Ground {
 							t.Errorf("%q in tab %s has the ground %v, want %v", r.Text, key, r.Ground, ground)
 						}
 					}
 				}
+			}
+			for _, key := range []string{"1", "2", "3"} {
+				w.keys(key)
+				l, lines := w.m.layout(), w.m.screen().lines
+				ground := w.m.theme.Plain.Ground
+				has(lines[:l.header], key, ground)
+				if width == 50 {
+					ground = w.m.theme.Bar.Ground
+				}
+				has(lines[len(lines)-l.keys:], key, ground)
 			}
 		})
 	}

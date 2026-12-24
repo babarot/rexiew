@@ -263,16 +263,16 @@ func (m *model) pullLabels(room int, long bool) []draw.Label {
 	if st.PR == nil {
 		return nil
 	}
-	word, ink := prpane.StateWord(st.PR.State, m.strip())
+	word, ink := prpane.StateWord(st.PR.State, m.theme.Plain)
 	parts := []draw.Label{
-		m.stripLabel(text.Concat(text.Const(" ● "), word), ink, true, ""),
-		m.stripLabel(text.Concat(text.Const(" #"), text.Int(st.PR.Number)), m.strip().Heading, false, ""),
+		m.label(text.Concat(text.Const(" ● "), word), ink, true, ""),
+		m.label(text.Concat(text.Const(" #"), text.Int(st.PR.Number)), m.theme.Plain.Heading, false, ""),
 	}
 	for _, p := range parts {
 		room -= m.pen.Width(p.Text)
 	}
 	if long && room >= leastSubject {
-		parts = append(parts, m.stripLabel(m.cut(text.Concat(text.Const(" "), st.PR.Title), room), m.strip().Text, false, ""))
+		parts = append(parts, m.label(m.cut(text.Concat(text.Const(" "), st.PR.Title), room), m.theme.Plain.Text, false, ""))
 	}
 	if st.PR.URL != (forge.Link{}) {
 		for i := range parts {
