@@ -1,0 +1,23 @@
+#!/usr/bin/perl
+# Stands in for the pane of the coding agent, which gets the focus after a review
+# is sent: it shows its input, with the text that rexiew did paste. Only the folder
+# of the recording has a shorter name in it. A key ends it.
+use strict;
+use warnings;
+use FindBin;
+use JSON::PP;
+
+open my $in, '<', "$FindBin::Bin/../rex/pasted" or die "nothing was sent: $!\n";
+my $text = decode_json(do { local $/; <$in> })->{event}{payload}{text};
+$text =~ s{^Worktree: \K.*(?=/shop$)}{~}m;
+$text =~ s/\t/    /g;
+$text =~ s/\n/\n  /g;
+
+binmode STDOUT, ':encoding(UTF-8)';
+$| = 1;
+my $rule = "\e[2m" . ("\x{2500}" x ((split ' ', `stty size </dev/tty`)[1] || 80)) . "\e[0m\n";
+print "\e[H\e[2J\n\e[1mclaude\e[0m\e[2m  the pane of the agent\e[0m\n\n$rule> $text\n$rule";
+print "\e[?25l";
+system 'stty -echo -icanon min 1 </dev/tty';
+sysread STDIN, my $key, 1;
+system 'stty sane </dev/tty';

@@ -23,7 +23,7 @@ What the Changes tab compares is the scope. `shift+tab` goes to the next one:
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="demo/scopes-light.gif">
-  <img src="demo/scopes-dark.gif" alt="From what is not committed to all of the branch, and then to one commit from the list">
+  <img src="demo/scopes-dark.gif" alt="The files of the whole branch, then one commit from the list, and then what is not committed">
 </picture>
 
 The diff is read again by itself when files change. `r` reads it at once.
@@ -61,7 +61,7 @@ In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="demo/comment-light.gif">
-  <img src="demo/comment-dark.gif" alt="A comment on four lines, another one, and the way back to the first through the list">
+  <img src="demo/comment-dark.gif" alt="The list of all comments, the way to one of them, and a new comment on several lines">
 </picture>
 
 A comment stays at its lines while the file around them changes. When the lines themselves are changed it stays in their place and is marked as stale, for the agent as well.

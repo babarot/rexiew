@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Make what a demo is recorded in, in a folder that is there and empty: the
-# rexiew that is given, the stand-ins for rex and gh, a home, and a made-up
-# repository. Its branch has two commits and a pull request, and a coding agent
-# has just added coupons on top. The program start in it runs a command in that
-# repository, with nothing of the real home and environment.
+# rexiew that is given, the stand-ins for rex, gh and the agent, a home, and a
+# made-up repository. Its branch has two commits and a pull request, and a coding
+# agent has just added coupons on top. The program start in it runs a command in
+# that repository, with nothing of the real home and environment.
 #
 # Usage: setup.sh DIR REXIEW
 set -euo pipefail
@@ -17,6 +17,7 @@ cp "$2" "$dir/bin/rexiew"
 ln -s "$(command -v git)" "$dir/bin/git"
 cp "$root/demo/rex" "$dir/rex/rex"
 cp "$root/demo/gh" "$dir/bin/gh"
+cp "$root/demo/agent" "$dir/bin/agent"
 
 cat >"$dir/start" <<EOF2
 #!/bin/sh

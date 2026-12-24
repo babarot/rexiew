@@ -1,9 +1,9 @@
 # Search all files, and open a line.
 
-Show
-Sleep 800ms
 Type "/"
-Sleep 700ms
+Sleep 500ms
+Show
+Sleep 1s
 Type "shipping"
 Sleep 1.8s
 Tab

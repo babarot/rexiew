@@ -12,15 +12,13 @@
   <img src="docs/demo/review-dark.gif" alt="A diff in rexiew: a comment is written on a line and sent to the agent, and the diff shows what the agent changed about it">
 </picture>
 
-Rex is a terminal, and rexiew runs in a pane of it, next to the agent:
+## Why
 
-- The diff follows the files while the agent works. Look at all that is not committed, the whole branch, some commits, or only the last turn of the agent.
-- Comment on a line or on several. All comments go into the input of the agent at once, each with its place and its code.
-- Comments that are not sent are still there the next time, at their lines, also when the files changed meanwhile.
-- Read the pull request of the branch, and pass a comment of a reviewer on to the agent.
-- Use it with the keys or the mouse, on a wide screen or on a phone.
+An agent changes many files in one go, and you read them before you keep them. What you have to say is about certain lines, but the agent only has one input for it: you type the name of the file, the number of the line and what is wrong there, once for each thing.
 
-It runs on macOS and Linux and needs `git`. Outside of Rex it works as well: `y` copies the comments, for you to paste.
+rexiew runs in a pane next to the agent. You write each comment at the line it is about, and all of them go into the input of the agent at once, each with its place and its code. Then you look at what the agent did about them.
+
+It runs on macOS and Linux and needs `git`.
 
 ## Install
 
@@ -56,33 +54,73 @@ That sets the key `shift+cmd+r`, which opens rexiew beside the pane you are in, 
 
 A released build asks GitHub once a day for a newer version, and tells you once when there is one. [docs/install.md](docs/install.md#new-versions) tells how to stop that.
 
-## A review
+## How it works
 
-1. Press `shift+cmd+r` in the pane of the agent. The changes that are not committed show. `shift+tab` goes on to those of the branch, and then to those of the last turn of the agent.
-2. Go through the changes with `]` and `[`, and through the files with `f` and `F`.
-3. Press `c` to comment on a line, or `v` first to choose several. `enter` saves the comment, and `shift+enter` starts a new line in it.
-4. Press `s` to send all comments. They are pasted into the input of the agent, and its pane gets the focus. Read them over there and press `enter`.
-5. The diff follows what the agent does. Its last turn is a scope of its own, so you can look at only what it did about your comments.
+### 1. Look at what changed
 
-Comments that are not sent are kept when you quit, and are back the next time. [docs/usage.md](docs/usage.md) has more on each step, on reading the pull request, and on using rexiew outside of Rex.
+`shift+cmd+r` in the pane of the agent opens rexiew beside it. The diff follows the files while the agent works. `shift+tab` goes from what is not committed to all of the branch, and to only the last turn of the agent. `G` chooses one commit or several.
 
-## The pull request
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/demo/scopes-light.gif">
+  <img src="docs/demo/scopes-dark.gif" alt="The files of the whole branch, then one commit from the list, and then what is not committed">
+</picture>
 
-`3` shows the pull request of the branch: its description, checks and comments in one text, and its reviewers, labels and milestone beside it. `enter` on a comment goes to its line, and `c` begins a comment for the agent that quotes it. GitHub is read with `gh`, and GitLab with `glab`.
+### 2. Comment, and send it all
+
+`c` comments on a line, and `v` chooses several first. `s` pastes all comments into the input of the agent and goes there, for you to read them and press `enter`. Comments that are not sent are kept when you quit, and stay at their lines when the files change.
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/demo/send-light.gif">
+  <img src="docs/demo/send-dark.gif" alt="A comment on four lines and one on another, and both in the input of the agent after they are sent">
+</picture>
+
+The changes of the agent show as it makes them. Its last turn is a scope of its own, so you can look at only what it did about your comments.
+
+### 3. Pass on what reviewers say
+
+`3` shows the pull request of the branch: its description, checks and comments, and beside them its reviewers, labels and milestone. `enter` on a comment goes to its line, and `c` quotes it in a comment for the agent. GitHub is read with `gh`, and GitLab with `glab`.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/pull-request-light.gif">
   <img src="docs/demo/pull-request-dark.gif" alt="The pull request in rexiew: a comment of a reviewer is opened at its line, and quoted in a comment for the agent">
 </picture>
 
-## On a phone
+[docs/usage.md](docs/usage.md) has more on each step.
 
-In less than 80 columns rexiew shows one thing at a time. The names of the tabs and the buttons can be tapped.
+## And more
 
-<picture>
-  <source media="(prefers-color-scheme: light)" srcset="docs/demo/phone-light.gif">
-  <img src="docs/demo/phone-dark.gif" width="360" alt="rexiew in a narrow terminal: a file is chosen from the list, and the pull request is scrolled and a comment quoted">
-</picture>
+<table>
+  <tr>
+    <td rowspan="2" width="42%" valign="top">
+      <b>On a phone</b><br>
+      In less than 80 columns there is one thing at a time, with buttons to tap.<br><br>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/demo/phone-light.gif">
+        <img src="docs/demo/phone-dark.gif" alt="rexiew in a narrow terminal: a file is chosen from the list, and a comment of the pull request is quoted">
+      </picture>
+    </td>
+    <td valign="top">
+      <b>Search</b><br>
+      <code>/</code> finds a file by its name, or a line by what is in it.<br><br>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/demo/search-light.gif">
+        <img src="docs/demo/search-dark.gif" alt="A search by name and then in the code, and the line that was found is opened">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <b>All your comments</b><br>
+      <code>C</code> lists the comments of all files, and goes to the one you choose.<br><br>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/demo/comment-light.gif">
+        <img src="docs/demo/comment-dark.gif" alt="The list of all comments, the way to one of them, and a new comment on several lines">
+      </picture>
+    </td>
+  </tr>
+</table>
+
+rexiew works outside of Rex as well: `y` copies the comments, for you to paste.
 
 ## Keys
 
@@ -106,12 +144,14 @@ The mouse works as well: a double click comments on a line, and a drag over the 
 
 ## Settings
 
-`,` opens the settings one changes most. A value applies at once, and `s` saves it to `~/.config/rexiew/config.toml`. The others, and the keys, are set in that file. rexiew runs without it, and takes a change of it without a restart.
+`,` opens the settings one changes most. A value applies at once, and `s` saves it.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/settings-light.gif">
   <img src="docs/demo/settings-dark.gif" alt="The settings of rexiew: the theme and the place of the list of files change at once, and are saved">
 </picture>
+
+They are saved to `~/.config/rexiew/config.toml`, which has the other settings and the keys too. rexiew runs without that file, and takes a change of it without a restart.
 
 ```toml
 [diff]
@@ -121,9 +161,7 @@ view = "split"
 send = ["s", "ctrl+s"]
 ```
 
-[docs/settings.md](docs/settings.md) lists all settings, and `rexiew config reference` prints them.
-
-rexiew does not press enter in the input of the agent, so that you can read the review there first. `agent.submit_after_send = true` has it do so, for Claude Code. [Read when it does](docs/usage.md#pressing-enter-for-you) before you turn it on.
+[docs/settings.md](docs/settings.md) lists all settings, and `rexiew config reference` prints them. One of them has rexiew press `enter` in the input of the agent for you; [read when it does](docs/usage.md#pressing-enter-for-you) before you turn it on.
 
 ## Development
 

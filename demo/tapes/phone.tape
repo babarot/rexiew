@@ -1,7 +1,8 @@
 # A narrow screen, as on a phone: one thing at a time, and the pull request as
-# one text.
-Set Width 520
-Set Height 700
+# one text. It has the shape of the screen of an iPhone.
+Set FontSize 20
+Set Width 560
+Set Height 1216
 
 Show
 Sleep 1.2s
