@@ -63,6 +63,7 @@ type model struct {
 	searching
 	editing
 	looking looking
+	steady  steady
 	news    news
 	out     outgoing
 	message message
@@ -162,6 +163,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	m.arrange()
+	m.endSteady()
 	return m, cmd
 }
 
@@ -171,6 +173,10 @@ func (m *model) goOn() tea.Cmd {
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
+	switch msg.(type) {
+	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseClickMsg, tea.MouseWheelMsg, tea.WindowSizeMsg:
+		m.steady.on = false // what it does is to be seen
+	}
 	switch msg.(type) {
 	case tea.KeyPressMsg, tea.PasteMsg:
 		m.touched++
@@ -359,7 +365,7 @@ func (m *model) View() tea.View {
 	defer logPanic(m.log)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	p := m.screen()
+	p := m.drawn()
 	v := tea.NewView(p.String())
 	if p.cursor != nil {
 		v.Cursor = tea.NewCursor(p.cursor.X, p.cursor.Y)

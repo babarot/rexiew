@@ -130,9 +130,10 @@ func (m *model) toScope(s comment.Scope) tea.Cmd {
 	return m.askBase()
 }
 
-// look has the changes of another view read and shown. What is on the screen
-// goes at once: lines of one scope below the name of another would be taken for
-// what they are not. Its comments stay, wherever they are shown.
+// look has the changes of another view read and shown. What was there goes at
+// once: lines of one scope below the name of another would be taken for what they
+// are not. Only the picture of it stays for a moment, see steady. Its comments
+// stay, wherever they are shown.
 //
 // In the Files tab it is done beside the screen, which stays as it is.
 func (m *model) look(v comment.View) tea.Cmd {
@@ -193,7 +194,7 @@ func (m *model) lookAt(v comment.View) tea.Cmd {
 	m.spin.step = 0
 	m.showNote()
 	m.countComments()
-	return tea.Batch(next, m.waitForSpinner())
+	return tea.Batch(next, m.waitForSpinner(), m.keepPicture())
 }
 
 // askBase asks what the branch scope is to compare with: what was chosen in this
