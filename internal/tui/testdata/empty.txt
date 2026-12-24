@@ -1,12 +1,12 @@
  1 Changes  2 Files  3 PR  │ ‹ uncommitted ›                             send → claude · cart-total 
-╭───────────────────────────────────────────────────────────────────────────╮ ╭ Changes (0) ───────╮
-│                                                                           │ │                    │
-│                          No uncommitted changes                           │ │                    │
-│                                                                           │ │                    │
-│                   The files are as in the last commit:                    │ │                    │
-│                         8d0e4b7 cart: add Remove                          │⋮│                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-╰───────────────────────────────────────────────────────────────────────────╯ ╰────────────────────╯
+╭─────────────────────────────────────────────────────────────────────────╮ ╭ Changes (0) ─────────╮
+│                                                                         │ │                      │
+│                         No uncommitted changes                          │ │                      │
+│                                                                         │ │                      │
+│                  The files are as in the last commit:                   │ │                      │
+│                        8d0e4b7 cart: add Remove                         │⋮│                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+╰─────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────╯
  ● 0 unsent comments  ⇧tab scope  2 all files  , settings  ? all keys  q quit                       

@@ -78,7 +78,7 @@ func TestDragCopies(t *testing.T) {
 		w.wantCopied("sum", "sum := 0")
 		w.keys("esc")
 	})
-	in(t, 60, 40, nil, func(w *world) {
+	in(t, 50, 40, nil, func(w *world) {
 		w.files(shop()...)
 		x, y := w.at("sum := 0")
 		w.send(mouseDown(x, y), mouseTo(x+2, y), mouseUp(x+2, y))

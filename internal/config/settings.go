@@ -236,7 +236,7 @@ func All() []Setting {
 			Does:  "The side of the diff the list of files is on.",
 			field: func(s *Settings) any { return &s.FileList.Position }},
 		{Name: "file_list.width", Kind: Int, Min: MinListWidth, Optional: true,
-			Does:  "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 40 at most.",
+			Does:  "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 24 at least and 40 at most.",
 			field: func(s *Settings) any { return &s.FileList.Width }},
 
 		{Name: "start.scope", Kind: Choice, Values: []string{ScopeUncommitted, ScopeBranch, ScopeLastTurn},

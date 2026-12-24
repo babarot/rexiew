@@ -93,7 +93,7 @@ The changes of the agent show as it makes them. Its last turn is a scope of its 
   <tr>
     <td rowspan="2" width="42%" valign="top">
       <b>On a phone</b><br>
-      In less than 80 columns there is one thing at a time, with buttons to tap.<br><br>
+      In less than 72 columns there is one thing at a time, with buttons to tap.<br><br>
       <picture>
         <source media="(prefers-color-scheme: light)" srcset="docs/demo/phone-light.gif">
         <img src="docs/demo/phone-dark.gif" alt="rexiew in a narrow terminal: a file is chosen from the list, and a comment of the pull request is quoted">
