@@ -183,32 +183,32 @@ func TestScroll(t *testing.T) {
 	p := tree(t, shop(), 40, 6)
 	p.Scroll(4)
 	want(t, p, "the wheel", ".github/workflows/test.yml", ".github/workflows/test.yml")
-	if p.top != 4 {
-		t.Errorf("the wheel scrolled to %d", p.top)
+	if p.sight.Top != 4 {
+		t.Errorf("the wheel scrolled to %d", p.sight.Top)
 	}
 	p.SetFiles(shop()[:10]) // the cursor stays out of sight
 	p.SetFiles(shop())
-	if p.top != 4 {
-		t.Errorf("a new list scrolled to %d", p.top)
+	if p.sight.Top != 4 {
+		t.Errorf("a new list scrolled to %d", p.sight.Top)
 	}
 	p.Down(1)
-	if p.top > 2 {
-		t.Errorf("a key left the cursor out of sight, at %d", p.top)
+	if p.sight.Top > 2 {
+		t.Errorf("a key left the cursor out of sight, at %d", p.sight.Top)
 	}
 	p.Scroll(99)
-	if want := len(p.rows) - 6; p.top != want {
-		t.Errorf("scrolled to %d, past %d", p.top, want)
+	if want := len(p.rows) - 6; p.sight.Top != want {
+		t.Errorf("scrolled to %d, past %d", p.sight.Top, want)
 	}
 
 	bar := func(y int) { p.Press(p.View().Places.At(39, y)) }
 	bar(0)
-	if want := len(p.rows) - 7; p.top != want {
-		t.Errorf("the arrow scrolled to %d, want %d", p.top, want)
+	if want := len(p.rows) - 7; p.sight.Top != want {
+		t.Errorf("the arrow scrolled to %d, want %d", p.sight.Top, want)
 	}
 	cursor := at(p)
 	bar(1)
-	if p.top != 0 || at(p) != cursor {
-		t.Errorf("the track scrolled to %d, with the cursor on %s", p.top, at(p))
+	if p.sight.Top != 0 || at(p) != cursor {
+		t.Errorf("the track scrolled to %d, with the cursor on %s", p.sight.Top, at(p))
 	}
 }
 

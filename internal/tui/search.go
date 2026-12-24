@@ -72,8 +72,8 @@ type searchPopup struct {
 
 	looks latest // for the words as they are now
 
-	at int
-	window
+	at    int
+	sight draw.Sight
 	// want is the row to choose once it is there, and going that enter was
 	// pressed before there was any.
 	want  int
@@ -343,7 +343,7 @@ func (p *searchPopup) switchTo(code bool) tea.Cmd {
 	if p.code == code {
 		return nil
 	}
-	p.code, p.at, p.top, p.want, p.going = code, 0, 0, -1, false
+	p.code, p.at, p.sight.Top, p.want, p.going = code, 0, 0, -1, false
 	p.clicks.stop()
 	return p.see()
 }

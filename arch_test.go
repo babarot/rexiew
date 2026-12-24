@@ -39,7 +39,7 @@ var layers = []layer{
 	{"internal/xdg", 0, nil, nil, "Where rexiew keeps its files, from the environment it is given"},
 	{"internal/comment", 1, []string{"internal/diff", "internal/flock"}, nil, "The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in"},
 	{"internal/markdown", 1, []string{"internal/diff", "internal/text"}, []string{"github.com/yuin/goldmark/v2"}, "Markdown as blocks that know their lines in the source: the rows of each as text that says what it is, and what changed in it"},
-	{"internal/tui/draw", 1, []string{"internal/text", "internal/tui/theme"}, []string{"github.com/charmbracelet/x/ansi"}, "What every pane draws with: lines of styled text cut by cells, frames, the scrollbar and the places to press"},
+	{"internal/tui/draw", 1, []string{"internal/text", "internal/tui/theme"}, []string{"github.com/charmbracelet/x/ansi"}, "What every pane draws with: lines of styled text cut by cells, frames, which rows of a list are in sight, the scrollbar and the places to press"},
 	{"internal/tui/keymap", 1, []string{"internal/near"}, nil, "The actions, their keys, and which action a key press is in each pane"},
 	{"internal/run", 1, []string{"internal/xdg"}, nil, "Running other programs: the PATH, time limits, stopping them and their errors"},
 	{"internal/config", 2, []string{"internal/editor", "internal/flock", "internal/tui/keymap", "internal/near"}, []string{"github.com/pelletier/go-toml/v2"}, "The settings: their table, what is told of them, and the config file: its mistakes, saving to it and reading it again when it changed"},

@@ -23,7 +23,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
 | 1 | `internal/comment` | The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in | `internal/diff`, `internal/flock` | - |
 | 1 | `internal/markdown` | Markdown as blocks that know their lines in the source: the rows of each as text that says what it is, and what changed in it | `internal/diff`, `internal/text` | `github.com/yuin/goldmark/v2` |
-| 1 | `internal/tui/draw` | What every pane draws with: lines of styled text cut by cells, frames, the scrollbar and the places to press | `internal/text`, `internal/tui/theme` | `github.com/charmbracelet/x/ansi` |
+| 1 | `internal/tui/draw` | What every pane draws with: lines of styled text cut by cells, frames, which rows of a list are in sight, the scrollbar and the places to press | `internal/text`, `internal/tui/theme` | `github.com/charmbracelet/x/ansi` |
 | 1 | `internal/tui/keymap` | The actions, their keys, and which action a key press is in each pane | `internal/near` | - |
 | 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | - |
 | 2 | `internal/config` | The settings: their table, what is told of them, and the config file: its mistakes, saving to it and reading it again when it changed | `internal/editor`, `internal/flock`, `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |

@@ -15,7 +15,7 @@ func (p *Pane) View() draw.View {
 		return p.pen.Rows(p.bar(), p.width, p.theme, barTarget{}, p.row)
 	}
 	return p.pen.Rows(p.bar(), p.width, p.theme, nil, func(n, w int) (draw.Line, any) {
-		if n < p.top+p.inSight() {
+		if n < p.sight.Top+p.inSight() {
 			return p.row(n, w)
 		}
 		more := text.Concat(text.Const("  … "), draw.Grouped(len(p.rows)-n), text.Const(" more"))

@@ -13,7 +13,7 @@ func (p *Pane) marked() int {
 
 // hasMore reports whether the last row in sight is taken to tell how many
 // files are below it. Only the flat form does, which has no scrollbar.
-func (p *Pane) hasMore() bool { return p.flat && p.height >= 3 && p.top+p.height < len(p.rows) }
+func (p *Pane) hasMore() bool { return p.flat && p.height >= 3 && p.sight.Top+p.height < len(p.rows) }
 
 // inSight is how many rows of the list there is room for.
 func (p *Pane) inSight() int {
@@ -23,30 +23,25 @@ func (p *Pane) inSight() int {
 	return p.height
 }
 
-func (p *Pane) bar() draw.Bar { return draw.Bar{Top: p.top, Room: p.height, Total: len(p.rows)} }
+func (p *Pane) bar() draw.Bar { return p.sight.Bar(len(p.rows), p.height) }
 
-func (p *Pane) scrollTo(top int) { p.top = p.bar().To(top) }
+// scrollTo is for the hand that moves the rows.
+func (p *Pane) scrollTo(top int) { p.sight.Move(len(p.rows), p.height, top) }
 
 // follow scrolls just enough to have the marked row in sight, unless the rows
 // were scrolled by hand.
 func (p *Pane) follow() {
-	p.scrollTo(p.top)
-	if p.free || p.height == 0 {
-		return
-	}
-	at := p.marked()
-	if at < p.top {
-		p.scrollTo(at)
-	}
-	for at >= p.top+p.inSight() { // twice, when a row is taken at the end
-		p.scrollTo(at - p.inSight() + 1)
+	n, at := len(p.rows), p.marked()
+	if p.sight.Keep(n, p.height, at) && p.hasMore() && at == p.sight.Top+p.height-1 { // what tells of more is on it
+		p.sight.Top++
 	}
 }
 
 // moved is after a key: a file the cursor is on is shown, but in the flat
 // form, where it is to be chosen first.
 func (p *Pane) moved() {
-	p.free, p.waiting = false, ""
+	p.waiting = ""
+	p.sight.Choose()
 	if !p.flat && !p.OnFolder() {
 		p.shown = p.rows[p.cursor]
 	}
@@ -102,7 +97,8 @@ func (p *Pane) stepFile(d int) bool {
 // ToShown puts the cursor on the file that is shown, and that in sight. It is
 // for opening the popup of a narrow screen, too.
 func (p *Pane) ToShown() {
-	p.free, p.waiting = false, ""
+	p.waiting = ""
+	p.sight.Choose()
 	if len(p.files) > 0 {
 		p.cursor = p.rowOf[p.shown]
 	}
@@ -182,8 +178,7 @@ func (p *Pane) enter() Did {
 // Scroll moves the rows n down, or up when n is below 0, and nothing else.
 // The next key brings the cursor back in sight.
 func (p *Pane) Scroll(n int) {
-	p.free = true
-	p.scrollTo(p.top + n)
+	p.scrollTo(p.sight.Top + n)
 }
 
 // What the places of the list are. Only the list makes them. A row is known by
@@ -206,7 +201,6 @@ func (p *Pane) Press(h draw.Hit) Did {
 	row := -1
 	switch t := h.Target.(type) {
 	case barTarget:
-		p.free = true
 		p.scrollTo(p.bar().Press(h))
 		return Scrolled
 	case fileTarget:
@@ -225,13 +219,14 @@ func (p *Pane) Press(h draw.Hit) Did {
 	if row < 0 {
 		return Nothing
 	}
-	p.cursor, p.free = row, false
+	p.cursor = row
+	p.sight.Choose()
 	if path := p.pathOf(row); p.flat && first != path {
 		p.waiting = path
 		return Waits
 	}
 	did := p.enter()
-	p.scrollTo(p.top)
+	p.sight.Top = p.bar().To(p.sight.Top)
 	return did
 }
 

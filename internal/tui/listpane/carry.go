@@ -34,9 +34,9 @@ func (p *Pane) memory() memory {
 	if len(p.files) == 0 {
 		return p.left
 	}
-	m := memory{known: true, shown: p.files[p.shown], cursor: p.spot(p.cursor), first: p.spot(p.top)}
-	if at := p.marked(); at >= p.top && at < p.top+p.inSight() {
-		m.first, m.below = p.spot(at), at-p.top
+	m := memory{known: true, shown: p.files[p.shown], cursor: p.spot(p.cursor), first: p.spot(p.sight.Top)}
+	if at := p.marked(); at >= p.sight.Top && at < p.sight.Top+p.inSight() {
+		m.first, m.below = p.spot(at), at-p.sight.Top
 	}
 	return m
 }
@@ -50,7 +50,7 @@ func (p *Pane) recall(m memory, to finder) {
 		// was the one shown.
 		p.cursor = p.rowOf[p.shown]
 	}
-	p.top = p.rowOfSpot(m.first, to) - m.below
+	p.sight.Top = p.rowOfSpot(m.first, to) - m.below
 	p.follow()
 }
 

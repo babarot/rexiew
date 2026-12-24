@@ -83,7 +83,11 @@ func (p *searchPopup) shown(rows int) int {
 func (p *searchPopup) fit() {
 	rows := p.rows()
 	at := max(slices.Index(rows, searchRow{n: p.at}), 0)
-	p.window.fit(len(rows), p.shown(len(rows)), at, at > 0 && rows[at-1].head)
+	head := at
+	if at > 0 && rows[at-1].head {
+		head--
+	}
+	p.sight.KeepBoth(len(rows), p.shown(len(rows)), head, at)
 }
 
 // chips are the two kinds of search with what each found.
@@ -156,8 +160,8 @@ func (p *searchPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 // list draws the rows in sight, and blank ones up to where the file begins.
 func (p *searchPopup) list() (lines []draw.Line, places draw.Places) {
 	rows := p.rows()
-	end := min(p.top+p.shown(len(rows)), len(rows))
-	for _, r := range rows[min(p.top, end):end] {
+	end := min(p.sight.Top+p.shown(len(rows)), len(rows))
+	for _, r := range rows[min(p.sight.Top, end):end] {
 		var l draw.Line
 		switch {
 		case r.head:

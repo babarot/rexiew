@@ -32,7 +32,7 @@ type commentsPopup struct {
 	// clicks are those on a comment, by its ID. The second one goes to it.
 	clicks twice[string]
 
-	window
+	sight         draw.Sight
 	width, height int
 }
 
@@ -222,7 +222,11 @@ func (p *commentsPopup) arrange(w, h int) {
 func (p *commentsPopup) fit() {
 	rows := p.rows()
 	at := slices.Index(rows, listedRow{n: p.at})
-	p.window.fit(len(rows), p.height, at, at > 0 && rows[at-1].kind != chooseRow)
+	head := at
+	if at > 0 && rows[at-1].kind != chooseRow {
+		head--
+	}
+	p.sight.KeepBoth(len(rows), p.height, head, at)
 }
 
 // listedRow is a row of the list.
@@ -277,9 +281,9 @@ func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 	rows := p.rows()
 	var lines []draw.Line
 	var places draw.Places
-	for y := 0; y < p.height && p.top+y < len(rows); y++ {
+	for y := 0; y < p.height && p.sight.Top+y < len(rows); y++ {
 		var target any
-		switch r := rows[p.top+y]; {
+		switch r := rows[p.sight.Top+y]; {
 		case r.kind == fileRow:
 			lines = append(lines, p.file(p.items[r.n].Place.Path))
 		case r.kind == blankRow:

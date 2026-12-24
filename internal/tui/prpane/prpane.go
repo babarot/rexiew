@@ -46,7 +46,7 @@ func New(t *theme.Theme) *Pane {
 
 func (p *Pane) reset() {
 	p.chosen = 0
-	p.list.cursor, p.list.top, p.list.free, p.list.waiting = 0, 0, false, ""
+	p.list.cursor, p.list.sight, p.list.waiting = 0, draw.Sight{}, ""
 	p.list.folded = map[fold]bool{passed: true, resolved: true}
 	p.body.open, p.body.left = map[string]bool{}, map[string]anchor{}
 }

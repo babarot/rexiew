@@ -95,10 +95,7 @@ type Pane struct {
 
 	shown  int // the file that is shown
 	cursor int // a row; in the tree it is a folder or the file that is shown
-	top    int // the first row in sight
-	// free is set while the wheel or the scrollbar has moved the rows, so that
-	// nothing brings the cursor back in sight until a key does.
-	free bool
+	sight  draw.Sight
 	// waiting is the path of the file pressed once in the flat form.
 	waiting string
 	asked   Folder // for Asked
@@ -325,7 +322,7 @@ func (p *Pane) replace(r *Prepared) {
 	}
 	if len(p.files) == 0 {
 		p.layout()
-		p.shown, p.cursor, p.top = 0, 0, 0
+		p.shown, p.cursor, p.sight.Top = 0, 0, 0
 		return
 	}
 	p.foldRenamed(old, oldFolders, r.finder)

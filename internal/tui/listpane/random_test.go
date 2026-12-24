@@ -118,10 +118,10 @@ func exercise(t *testing.T, pick panetest.Pick, steps int) {
 		case 9, 10, 11:
 			if hits := p.View().Places; len(hits) > 0 {
 				at := hits[pick(len(hits))]
-				top := p.top
+				top := p.sight.Top
 				h := hits.At(at.X+pick(max(at.W, 1)), at.Y+pick(max(at.H, 1)))
-				if got := p.Press(h); got == Showed && p.top != top {
-					t.Fatalf("a press on a file scrolled from %d to %d", top, p.top)
+				if got := p.Press(h); got == Showed && p.sight.Top != top {
+					t.Fatalf("a press on a file scrolled from %d to %d", top, p.sight.Top)
 				} else if got == Nothing {
 					t.Fatalf("a press on %#v did nothing", h.Target)
 				}
@@ -172,13 +172,13 @@ func check(t *testing.T, p *Pane, n int, moved bool) {
 			rows++
 		}
 	}
-	if len(p.files) != n || p.top < 0 || p.top > max(len(p.rows)-p.height, 0) {
-		t.Fatalf("%d of %d files, and the top is %d of %d rows, %d in sight", len(p.files), n, p.top, len(p.rows), p.height)
+	if len(p.files) != n || p.sight.Top < 0 || p.sight.Top > max(len(p.rows)-p.height, 0) {
+		t.Fatalf("%d of %d files, and the top is %d of %d rows, %d in sight", len(p.files), n, p.sight.Top, len(p.rows), p.height)
 	}
 	if n == 0 {
 		return
 	}
-	if want := min(len(p.rows)-p.top, p.inSight()); (p.width > 1 || p.flat && p.width > 0) && rows != want {
+	if want := min(len(p.rows)-p.sight.Top, p.inSight()); (p.width > 1 || p.flat && p.width > 0) && rows != want {
 		t.Fatalf("%d of %d rows can be pressed", rows, want)
 	}
 	if !p.flat && !p.OnFolder() && p.rows[p.cursor] != p.shown {
@@ -192,8 +192,8 @@ func check(t *testing.T, p *Pane, n int, moved bool) {
 			t.Fatalf("file %d is on the row of %d", i, at)
 		}
 	}
-	if m := p.marked(); moved && p.height > 0 && (m < p.top || m >= p.top+p.inSight()) {
-		t.Fatalf("the row %d that is marked is out of sight, from %d\n%s", m, p.top, strings.Join(lines, "\n"))
+	if m := p.marked(); moved && p.height > 0 && (m < p.sight.Top || m >= p.sight.Top+p.inSight()) {
+		t.Fatalf("the row %d that is marked is out of sight, from %d\n%s", m, p.sight.Top, strings.Join(lines, "\n"))
 	}
 }
 

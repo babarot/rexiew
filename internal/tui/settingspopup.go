@@ -298,7 +298,7 @@ func (p *settingsPopup) rowsInSight(y int) ([]draw.Line, draw.Places) {
 	var steps draw.Places
 	lines, places := p.m.viewPicks(&p.pickList, p.width, y, func(n int) draw.Line {
 		l, at := p.row(all[n], n)
-		steps = append(steps, at.Move(0, y+n-p.pickList.top)...)
+		steps = append(steps, at.Move(0, y+n-p.pickList.sight.Top)...)
 		return l
 	}, p.m.faintRow)
 	return lines, append(places, steps...) // the values are over their rows

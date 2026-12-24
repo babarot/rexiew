@@ -47,10 +47,7 @@ type list struct {
 	folded map[fold]bool
 	last   *Ready // the pull request shown last, also while there is none
 	cursor int
-	top    int
-	// free is set while the wheel or the scrollbar has moved the rows, so that
-	// nothing brings the cursor back in sight until a key does.
-	free bool
+	sight  draw.Sight
 	// waiting is the item pressed once in the flat form.
 	waiting string
 }
@@ -159,7 +156,7 @@ type rowPlace struct {
 // rowAt is the row of the cursor.
 func (p *Pane) rowAt() (at rowPlace) {
 	l := &p.list
-	at.n, at.of, at.below = l.cursor, l.last, l.cursor-l.top
+	at.n, at.of, at.below = l.cursor, l.last, l.cursor-l.sight.Top
 	if l.cursor < len(l.rows) {
 		at.row = l.rows[l.cursor]
 	} else {
@@ -188,7 +185,7 @@ func (p *Pane) toRow(at rowPlace) {
 	default:
 		l.cursor = min(at.n, len(l.rows)-1)
 	}
-	l.top = l.cursor - at.below
+	l.sight.Top = l.cursor - at.below
 	p.followCursor()
 }
 
@@ -230,21 +227,20 @@ func (p *Pane) marked() int {
 	return p.rowOf(p.chosen)
 }
 
-func (l *list) bar() draw.Bar { return draw.Bar{Top: l.top, Room: l.height, Total: len(l.rows)} }
+func (l *list) bar() draw.Bar { return l.sight.Bar(len(l.rows), l.height) }
 
-func (l *list) scrollTo(top int) { l.top = l.bar().To(top) }
+// scrollTo is for the hand that moves the rows.
+func (l *list) scrollTo(top int) { l.sight.Move(len(l.rows), l.height, top) }
 
 func (p *Pane) followCursor() {
 	l := &p.list
-	l.scrollTo(l.top)
-	if !l.free && l.height > 0 {
-		l.top = l.bar().Reach(p.marked())
-	}
+	l.sight.Keep(len(l.rows), l.height, p.marked())
 }
 
 // ToChosen puts the cursor on the chosen item, for opening the popup.
 func (p *Pane) ToChosen() {
-	p.list.free, p.list.waiting = false, ""
+	p.list.waiting = ""
+	p.list.sight.Choose()
 	if p.ready != nil {
 		p.list.cursor = p.rowOf(p.chosen)
 	}
@@ -280,7 +276,8 @@ func (l List) HalfPage(n int) { l.Down(n * max((l.p.list.height+1)/2, 1)) }
 
 func (p *Pane) moved() {
 	l := &p.list
-	l.free, l.waiting = false, ""
+	l.waiting = ""
+	l.sight.Choose()
 	if r := l.rows[l.cursor]; r.item >= 0 && !l.flat {
 		p.choose(r.item)
 	}
@@ -358,7 +355,8 @@ func (p *Pane) Enter() Did {
 	if l.cursor >= len(l.rows) {
 		return Nothing
 	}
-	l.free, l.waiting = false, ""
+	l.waiting = ""
+	l.sight.Choose()
 	r := l.rows[l.cursor]
 	switch {
 	case r.head != noFold:
@@ -374,8 +372,7 @@ func (p *Pane) Enter() Did {
 
 // ScrollList moves the rows of the list n down, and nothing else.
 func (p *Pane) ScrollList(n int) {
-	p.list.free = true
-	p.list.scrollTo(p.list.top + n)
+	p.list.scrollTo(p.list.sight.Top + n)
 }
 
 // What the places of the list are. An item is known by its ID, so that a press
@@ -392,15 +389,15 @@ func (p *Pane) PressList(h draw.Hit) Did {
 	l.waiting = ""
 	switch t := h.Target.(type) {
 	case barTarget:
-		l.free = true
 		l.scrollTo(l.bar().Press(h))
 		return Scrolled
 	case foldTarget:
 		for i, r := range l.rows {
 			if r.head == t.f {
-				l.cursor, l.free = i, false
+				l.cursor = i
+				l.sight.Choose()
 				p.toggle(t.f)
-				l.scrollTo(l.top)
+				l.sight.Top = l.bar().To(l.sight.Top)
 				return Toggled
 			}
 		}
@@ -409,7 +406,8 @@ func (p *Pane) PressList(h draw.Hit) Did {
 			if r.item < 0 || p.ready.items[r.item].ID != t.id {
 				continue
 			}
-			l.cursor, l.free = i, false
+			l.cursor = i
+			l.sight.Choose()
 			if l.flat && first != t.id {
 				l.waiting = t.id
 				return Waits

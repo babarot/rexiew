@@ -12,26 +12,12 @@ import (
 // which are in sight. When not all are, the last row tells how many more there
 // are.
 type pickList struct {
-	window
-	n    int // how many there are
-	at   int
-	room int // the rows of the screen
+	sight draw.Sight
+	n     int // how many there are
+	at    int
+	room  int // the rows of the screen
 	// clicks are those on a row. The second one uses it.
 	clicks twice[int]
-}
-
-// window is which rows of a list are in sight.
-type window struct{ top int }
-
-// fit keeps the window within n rows, of which it has room for some, and row at,
-// that is chosen, in sight. With head the row above that is its heading, which
-// comes with it from the top.
-func (w *window) fit(n, room, at int, head bool) {
-	if head && at-1 < w.top {
-		w.top = at - 1
-	}
-	w.top = max(min(w.top, at), at-room+1)
-	w.top = max(min(w.top, n-room), 0)
 }
 
 // twice tells the second click on a row from the first.
@@ -83,7 +69,7 @@ func (l *pickList) rows() int {
 	return max(l.room, 0)
 }
 
-func (l *pickList) fit() { l.window.fit(l.n, l.rows(), l.at, false) }
+func (l *pickList) fit() { l.sight.Keep(l.n, l.rows(), l.at) }
 
 // scroll is the wheel, which goes through the rows one by one. So it does the
 // same in a list that is all in sight.
@@ -108,8 +94,8 @@ func (l *pickList) tap(n int) (cmd tea.Cmd, second bool) {
 // viewPicks draws the rows in sight, the first of them at row y of the popup, and
 // with note how many more there are.
 func (m *model) viewPicks(l *pickList, w, y int, row func(n int) draw.Line, note func(t text.Line) draw.Line) (lines []draw.Line, places draw.Places) {
-	end := min(l.top+l.rows(), l.n)
-	for n := l.top; n < end; n++ {
+	end := min(l.sight.Top+l.rows(), l.n)
+	for n := l.sight.Top; n < end; n++ {
 		places = append(places, draw.Place{Y: y + len(lines), W: w, H: 1, Target: pickTarget{n}})
 		lines = append(lines, row(n))
 	}

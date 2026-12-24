@@ -230,7 +230,7 @@ func (p *commitsPopup) authors() int {
 	if p.m.narrow() {
 		return 0
 	}
-	for n := p.top; n < min(p.top+p.rows(), p.n); n++ {
+	for n := p.sight.Top; n < min(p.sight.Top+p.rows(), p.n); n++ {
 		w = max(w, p.m.pen.Width(text.Clean(p.history.Commits[n].Author).Line()))
 	}
 	return min(w, authorMost)
