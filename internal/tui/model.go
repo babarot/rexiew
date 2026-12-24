@@ -67,6 +67,7 @@ type model struct {
 	out     outgoing
 	message message
 	drag    drag
+	turning turning
 	dragOn  timer     // for what a drag does by itself, and ends with it
 	pressed time.Time // when the diff was pressed last
 

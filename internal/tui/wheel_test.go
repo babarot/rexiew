@@ -517,6 +517,7 @@ func TestWheelEndsWait(t *testing.T) {
 		w.keys("d")
 		w.want("d again to delete", "Comments (2)")
 		w.keys("esc", "esc")
+		w.pass(wheelPause)
 
 		w.clickOn("s send to agent")
 		w.want("tap again")
@@ -568,5 +569,41 @@ func TestWheelEndsWait(t *testing.T) {
 		w.wheel(x, y, 1)
 		w.click(x, y)
 		w.want("search ─")
+	})
+}
+
+// TestWheelRunsOut has a wheel that goes on by itself once a popup is closed, or
+// opened. It is not for what comes in sight then, until it was still for a moment.
+func TestWheelRunsOut(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.comments("sum := 0", "SKU ==")
+		list, y := w.at("cart_test.go")
+		w.keys("C")
+		w.wheel(list, y, -1)
+		w.keys("enter")
+		w.want("cart/cart.go  +")
+		at := w.text()
+		for range 5 {
+			w.pass(wheelPause / 2)
+			if got := w.wheel(list, y, 1); got != at {
+				t.Fatalf("the wheel that runs out goes on in the list of files:\n%s", got)
+			}
+		}
+		w.pass(wheelPause)
+		w.wheel(list, y, 1)
+		w.want("cart/cart_test.go  +")
+
+		// The other way round it does not move what is chosen in the popup.
+		w.keys("C")
+		was := w.text()
+		if got := w.wheel(list, y, 1); got != was {
+			t.Errorf("the wheel that runs out goes on in the popup:\n%s", got)
+		}
+		w.pass(wheelPause)
+		if got := w.wheel(list, y, 1); got == was {
+			t.Error("the wheel does nothing in the popup")
+		}
 	})
 }

@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/tui/draw"
@@ -8,6 +10,29 @@ import (
 
 // wheelRows is how far a step of the wheel scrolls a text.
 const wheelRows = 3
+
+// wheelPause is how long nothing has to come from the wheel for the next step to be
+// a new turn of it. A trackpad and a finger go on for a while by themselves, with
+// more and more time between the steps.
+const wheelPause = 300 * time.Millisecond
+
+// turning is the turn of the wheel that came last.
+type turning struct {
+	at   time.Time
+	over popup // the popup it began in, or nil
+}
+
+// goesOn reports whether a step is of a turn that began before a popup opened or
+// closed. It was for what was there then.
+func (t *turning) goesOn(over popup) bool {
+	now := time.Now()
+	rest := now.Sub(t.at) < wheelPause && t.over != over
+	t.at = now
+	if !rest {
+		t.over = over
+	}
+	return rest
+}
 
 // wheeled is what the wheel turns: a list or a text, and nothing else. Whatever is
 // under the mouse says which of the two it is, a pane by the type of its places and
@@ -49,6 +74,9 @@ type panePlace interface{ wheel(m *model) wheeled }
 func (m *model) onWheel(e tea.Mouse) tea.Cmd {
 	if m.holdsGap() { // its release was lost, and nothing else may come to tell
 		return tea.Batch(m.lostRelease(), m.onWheel(e))
+	}
+	if m.turning.goesOn(m.over) {
+		return nil
 	}
 	if m.asking.what == askQuit {
 		m.unask()
