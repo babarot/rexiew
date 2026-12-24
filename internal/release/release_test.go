@@ -523,7 +523,11 @@ func TestManyAtOnce(t *testing.T) {
 			var wg sync.WaitGroup
 			for i := range panes {
 				wg.Go(func() {
-					b, err := exec.CommandContext(t.Context(), os.Args[0], "child", what, dir, h.URL+"/babarot/rexiew").CombinedOutput()
+					c := exec.CommandContext(t.Context(), os.Args[0], "child", what, dir, h.URL+"/babarot/rexiew")
+					// Go names the file of the coverage after the time, so two that
+					// begin at once can take the same one and write of it.
+					c.Env = append(os.Environ(), "GOCOVERDIR="+t.TempDir())
+					b, err := c.CombinedOutput()
 					if err != nil {
 						b = append(b, err.Error()...)
 					}
