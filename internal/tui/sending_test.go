@@ -359,7 +359,7 @@ func TestWriteDuringSend(t *testing.T) {
 		w.files(shop()...)
 		w.writes("Remove(sku string)", "first")
 		w.writes("Total()", "second")
-		w.rex.pasting = time.Minute
+		w.rex.pasting = pasteLimit / 2
 		w.keys("s", "s")
 		w.want("a send runs")
 		if !w.m.out.running {
@@ -378,7 +378,7 @@ func TestWriteDuringSend(t *testing.T) {
 		w.toLine("return false")
 		w.keys("c")
 		w.types("half")
-		w.pass(time.Minute)
+		w.pass(pasteLimit)
 		w.want("sent 2 comments", "half")
 		if len(w.rex.focused) != 0 {
 			t.Error("the focus left while a comment was written")
