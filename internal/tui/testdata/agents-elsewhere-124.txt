@@ -6,18 +6,18 @@
 │   23  23   // line 23                                                                       █│ │ M go.mod          +1 -1 │
 │   24     - // Total adds up the prices of the items.                                        █│ │ M README.md     +60 -45 │
 │       24 + // Total adds up the price times the quantity of each item.                      █│ │                         │
-│▎  25  25   func (c *Cart╭ send 1 comment to which agent? ──────────────────────────────────────╮                         │
-│    ╭─ comment · cart.go:│ No agent works in this repository. These are the others in this      │                         │
-│    │ again              │ session.                                                             │                         │
-│    ╰────────────────────│                                                                      │                         │
-│   26  26       if len(c.│ ▎1  claude  idle · remote  folder unknown                            │                         │
-│   27  27           retur│  2  claude  idle · docs                                              │                         │
-│   28  28       }        ╰──────────────────────────────────────────────────────────────────────╯                         │
-│   29  29       sum := 0                                                                     █│ │                         │
-│   30  30       for _, it := range c.items {                                                 █│ │                         │
-│   31     -         sum += it.Price                                                          █│⋮│                         │
-│       31 +         sum += it.Price * it.Qty                                                 █│ │                         │
-│   32  32       }                                                                            █│ │                         │
+│▎  25  25   func (c *Cart) Total() (int, error) {                                            █│ │                         │
+│    ╭─ comment · cart.go:25 ─────────────────────────────────────────────── edit · delete ─╮ █│ │                         │
+│    │ again                                                                                │ █│ │                         │
+│    ╰──────────────────────────────────────────────────────────────────────────────────────╯ █│ │                         │
+│   26  26       if len(c.items) == 0 {                                                       █│ │                         │
+│   27  27           retur╭ send 1 comment to which agent? ──────────────────────────────────────╮                         │
+│   28  28       }        │ No agent works in this repository. These are the others in this      │                         │
+│   29  29       sum := 0 │ session.                                                             │                         │
+│   30  30       for _, it│                                                                      │                         │
+│   31     -         sum +│ ▎1  claude  idle · remote  folder unknown                            │                         │
+│       31 +         sum +│  2  claude  idle · docs                                              │                         │
+│   32  32       }        ╰──────────────────────────────────────────────────────────────────────╯                         │
 │   33  33       return sum, nil                                                              █│ │                         │
 │   34  34   }                                                                                █│ │                         │
 │       35 +                                                                                  █│ │                         │

@@ -6,17 +6,17 @@
 │   23  23   // line 23                                                                                                           █│ │ M go.mod                    +1 -1 │
 │   24     - // Total adds up the prices of the items.                                                                            █│ │ M README.md               +60 -45 │
 │       24 + // Total adds up the price times the quantity of each item.                                                          █│ │                                   │
-│▎  25  25   func (c *Cart) Total() (int, error) ╭ send 1 comment to which agent? ──────────────────────────────────────╮         █│ │                                   │
-│    ╭─ comment · cart.go:25 ────────────────────│ ▎1  claude  idle · cart-total  last used                             │elete ─╮ █│ │                                   │
-│    │ again                                     │  2  tests  codex · at a prompt · flaky  opened beside                │       │ █│ │                                   │
-│    ╰───────────────────────────────────────────│  3  review bot  claude · idle · x                                    │───────╯ █│ │                                   │
-│   26  26       if len(c.items) == 0 {          │  4  claude  idle · remote  folder unknown                            │         █│ │                                   │
-│   27  27           return 0, ErrEmpty          ╰──────────────────────────────────────────────────────────────────────╯         █│ │                                   │
-│   28  28       }                                                                                                                █│ │                                   │
-│   29  29       sum := 0                                                                                                         █│ │                                   │
-│   30  30       for _, it := range c.items {                                                                                     █│ │                                   │
-│   31     -         sum += it.Price                                                                                              █│⋮│                                   │
-│       31 +         sum += it.Price * it.Qty                                                                                     █│ │                                   │
+│▎  25  25   func (c *Cart) Total() (int, error) {                                                                                █│ │                                   │
+│    ╭─ comment · cart.go:25 ─────────────────────────────────────────────────────────────────────────────────── edit · delete ─╮ █│ │                                   │
+│    │ again                                                                                                                    │ █│ │                                   │
+│    ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ █│ │                                   │
+│   26  26       if len(c.items) == 0 {                                                                                           █│ │                                   │
+│   27  27           return 0, ErrEmpty          ╭ send 1 comment to which agent? ──────────────────────────────────────╮         █│ │                                   │
+│   28  28       }                               │ ▎1  claude  idle · cart-total  last used                             │         █│ │                                   │
+│   29  29       sum := 0                        │  2  tests  codex · at a prompt · flaky  opened beside                │         █│ │                                   │
+│   30  30       for _, it := range c.items {    │  3  review bot  claude · idle · x                                    │         █│ │                                   │
+│   31     -         sum += it.Price             │  4  claude  idle · remote  folder unknown                            │         █│⋮│                                   │
+│       31 +         sum += it.Price * it.Qty    ╰──────────────────────────────────────────────────────────────────────╯         █│ │                                   │
 │   32  32       }                                                                                                                █│ │                                   │
 │   33  33       return sum, nil                                                                                                  █│ │                                   │
 │   34  34   }                                                                                                                    █│ │                                   │

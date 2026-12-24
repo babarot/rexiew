@@ -204,16 +204,8 @@ func (p *commentsPopup) wheel(any) wheeled {
 	})
 }
 
-// place is a fifth down the screen.
 func (p *commentsPopup) place(rows int) area {
-	need := max(min(len(p.rows()), rows-6), 1) + 2
-	if p.m.narrow() {
-		return area{0, 2, p.m.width, max(min(need, rows-2), 0)}
-	}
-	w := min(listedWidth, p.m.width-8)
-	y := max(rows/5, 1)
-	y = max(min(y, rows-need), 0)
-	return area{(p.m.width - w) / 2, y, w, min(need, rows-y)}
+	return p.m.centered(rows, listedWidth, max(min(len(p.rows()), rows-6), 1))
 }
 
 func (p *commentsPopup) arrange(w, h int) {

@@ -174,7 +174,7 @@ func (p *commitsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 }
 
 func (p *commitsPopup) place(rows int) area {
-	return p.m.quarter(rows, commitsWidth, max(p.n, 1))
+	return p.m.centered(rows, commitsWidth, max(p.n, 1))
 }
 
 func (p *commitsPopup) arrange(w, h int) {

@@ -140,14 +140,19 @@ func (m *model) popupTitle(t text.Line) []draw.Run {
 	return []draw.Run{{Text: t, Style: draw.Style{Ink: in.Frame, Ground: in.Ground, Bold: true}}}
 }
 
-// quarter is the place of a popup with need rows inside, which is w wide: a
-// quarter down the screen, or on a narrow one across it, below the header.
-func (m *model) quarter(rows, w, need int) area {
+// leastPopup is how high a popup may be on any screen that has the rows for it.
+const leastPopup = 10
+
+// centered is the place of a popup with need rows inside, which is w wide: in the
+// middle of the screen, with a sixth of it left free above and below however much
+// there is to show. On a narrow screen it goes across, below the header.
+func (m *model) centered(rows, w, need int) area {
 	need += 2
 	if m.narrow() {
 		return area{0, min(2, rows), m.width, max(min(need, rows-2), 0)}
 	}
 	w = min(w, m.width-8)
-	y := max(min(rows/4, rows-need), min(1, rows))
-	return area{(m.width - w) / 2, y, w, min(need, rows-y)}
+	free := (rows + 3) / 6
+	h := max(min(need, max(rows-2*free, leastPopup), rows-1), 0)
+	return area{(m.width - w) / 2, max((rows-h)/2, min(1, rows)), w, h}
 }

@@ -1,0 +1,72 @@
+package tui
+
+import "testing"
+
+// TestCentered has a popup in the middle of the screen until it comes to a sixth of
+// the screen from its edges, where it grows no more.
+func TestCentered(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		width, rows, need int
+		want              area
+	}{
+		"one row":             {146, 41, 1, area{29, 19, 88, 3}},
+		"some":                {146, 41, 12, area{29, 13, 88, 14}},
+		"as many as fit":      {146, 41, 25, area{29, 7, 88, 27}},
+		"one too many":        {146, 41, 26, area{29, 7, 88, 27}},
+		"far too many":        {146, 41, 500, area{29, 7, 88, 27}},
+		"a low screen":        {146, 12, 500, area{29, 1, 88, 10}},
+		"hardly any rows":     {146, 5, 500, area{29, 1, 88, 4}},
+		"one row of a screen": {146, 1, 500, area{29, 1, 88, 0}},
+		"no rows":             {146, 0, 500, area{29, 0, 88, 0}},
+		"not as wide":         {90, 41, 1, area{4, 19, 82, 3}},
+		"narrow":              {50, 41, 1, area{0, 2, 50, 3}},
+		"narrow, too many":    {50, 41, 500, area{0, 2, 50, 39}},
+	} {
+		if got := (&model{width: tt.width}).centered(tt.rows, commitsWidth, tt.need); got != tt.want {
+			t.Errorf("%s: at %v, not at %v", name, got, tt.want)
+		}
+	}
+}
+
+// TestPopupsInTheMiddle has each list in the middle of the screen.
+func TestPopupsInTheMiddle(t *testing.T) {
+	t.Parallel()
+	in(t, 146, 24, nil, func(w *world) {
+		scoped(w)
+		w.comments("sum := 0", "SKU ==")
+		for _, key := range []string{"G", "B", "C", "S"} {
+			w.keys(key)
+			if w.m.over == nil {
+				t.Fatalf("%s opens nothing", key)
+			}
+			rows := w.m.popupRows()
+			at := w.m.framedPopup()
+			if below := rows - at.y - at.h; at.y < 4 || below < 4 || below-at.y > 1 || below < at.y {
+				t.Errorf("%s: %d rows above the popup and %d below it", key, at.y, below)
+			}
+			w.keys("esc")
+		}
+	})
+}
+
+// TestBasesStay has the box of the branches stay where it is while one types, also
+// when the base in use is no branch and has a row of its own.
+func TestBasesStay(t *testing.T) {
+	t.Parallel()
+	for _, height := range []int{30, 31} {
+		for _, base := range []string{"main", "0a9d3f5"} {
+			in(t, 146, height, nil, func(w *world) {
+				scoped(w)
+				w.m.base = base
+				w.keys("B")
+				w.want("base branch (6)")
+				was := w.m.framedPopup()
+				w.types("m")
+				if at := w.m.framedPopup(); at != was {
+					t.Errorf("with %s in %d rows the box went from %v to %v", base, height, was, at)
+				}
+			})
+		}
+	}
+}

@@ -146,14 +146,19 @@ func (p *basesPopup) list(q string) {
 		}
 		p.rows = append(p.rows, baseRow{name: b.Name, b: b})
 	}
-	if q == "" && p.err == nil && p.m.base != "" && !slices.ContainsFunc(p.rows, func(r baseRow) bool { return r.name == p.m.base }) {
-		// What was typed the last time is in no list, and is still in use.
+	if q == "" && p.typedBase() {
 		p.rows = slices.Insert(p.rows, 0, baseRow{name: p.m.base})
 	}
 	if p.rev.ID != "" {
 		p.rows = append(p.rows, baseRow{name: q, id: p.rev.ID})
 	}
 	p.set(len(p.rows), at)
+}
+
+// typedBase reports whether the base in use is no branch but was typed the last
+// time, and so has a row of its own while there is no filter.
+func (p *basesPopup) typedBase() bool {
+	return p.known && p.err == nil && p.m.base != "" && !slices.ContainsFunc(p.names, func(b git.Branch) bool { return b.Name == p.m.base })
 }
 
 func (m *model) onRevision(msg revisionMsg) {
@@ -240,10 +245,10 @@ func (p *basesPopup) press(h draw.Hit) (tea.Cmd, bool) {
 // goes smaller with each letter is hard to follow.
 func (p *basesPopup) place(rows int) area {
 	n := len(p.names)
-	if p.filter.Text() == "" {
-		n = len(p.rows) // with a base that is no branch
+	if p.typedBase() {
+		n++
 	}
-	return p.m.quarter(rows, basesWidth, filterRows+max(n, 1))
+	return p.m.centered(rows, basesWidth, filterRows+max(n, 1))
 }
 
 func (p *basesPopup) arrange(w, h int) {
