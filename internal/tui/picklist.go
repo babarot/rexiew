@@ -21,21 +21,16 @@ type pickList struct {
 }
 
 // window is which rows of a list are in sight.
-type window struct {
-	top  int
-	free bool // the wheel moved them, so what is chosen can be out of sight
-}
+type window struct{ top int }
 
 // fit keeps the window within n rows, of which it has room for some, and row at,
 // that is chosen, in sight. With head the row above that is its heading, which
 // comes with it from the top.
 func (w *window) fit(n, room, at int, head bool) {
-	if !w.free {
-		if head && at-1 < w.top {
-			w.top = at - 1
-		}
-		w.top = max(min(w.top, at), at-room+1)
+	if head && at-1 < w.top {
+		w.top = at - 1
 	}
+	w.top = max(min(w.top, at), at-room+1)
 	w.top = max(min(w.top, n-room), 0)
 }
 
@@ -69,7 +64,7 @@ func (l *pickList) Page(n int) { l.Down(n * max(l.rows()-1, 1)) }
 func (l *pickList) HalfPage(n int) { l.Down(n * max(l.rows()/2, 1)) }
 
 func (l *pickList) goTo(at int) {
-	l.at, l.free = max(min(at, l.n-1), 0), false
+	l.at = max(min(at, l.n-1), 0)
 	l.fit()
 }
 
@@ -90,10 +85,11 @@ func (l *pickList) rows() int {
 
 func (l *pickList) fit() { l.window.fit(l.n, l.rows(), l.at, false) }
 
+// scroll is the wheel, which goes through the rows one by one. So it does the
+// same in a list that is all in sight.
 func (l *pickList) scroll(n int) {
-	l.free = true
-	l.top += n
-	l.fit()
+	l.clicks.stop()
+	l.Down(n / wheelRows)
 }
 
 func (l *pickList) size(rows int) {

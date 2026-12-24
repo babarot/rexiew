@@ -70,7 +70,6 @@ func (p *agentsPopup) hints() []hint {
 
 func (p *agentsPopup) do(a keymap.Action) tea.Cmd {
 	p.clicks.stop()
-	p.free = false
 	switch a {
 	case keymap.Escape, keymap.Quit:
 		p.m.closePopup()
@@ -123,6 +122,14 @@ func (m *model) sendTo(a send.Agent) tea.Cmd {
 func (p *agentsPopup) Page(n int) { p.Down(n * max(p.height-1, 1)) }
 
 func (p *agentsPopup) HalfPage(n int) { p.Down(n * max(p.height/2, 1)) }
+
+// scroll leaves the agent that is chosen while the list is new: a wheel that
+// still runs was for what is below.
+func (p *agentsPopup) scroll(n int) {
+	if p.known && !p.early() {
+		p.pickList.scroll(n)
+	}
+}
 
 func (p *agentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	t, ok := h.Target.(pickTarget)

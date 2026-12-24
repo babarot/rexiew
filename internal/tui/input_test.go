@@ -431,3 +431,55 @@ func TestView(t *testing.T) {
 		w.pass(time.Second)
 	})
 }
+
+// TestWheelInPopups has the wheel do what the arrows do in the lists of the
+// popups, also when all of a list is in sight.
+func TestWheelInPopups(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct{ key, row string }{
+		"settings": {",", "diff.wrap"},
+		"commits":  {"G", "8d0e4b7"},
+		"bases":    {"B", "develop"},
+		"comments": {"C", "cart.go"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, width := range widths {
+				in(t, width, 40, nil, func(w *world) {
+					scoped(w)
+					w.comments("sum := 0", "SKU ==")
+					w.keys(tt.key, "up", "up", "up", "up")
+					x, y := w.at(tt.row)
+					turn := func(b tea.MouseButton) string {
+						w.send(tea.MouseWheelMsg{X: x, Y: y, Button: b})
+						return w.text()
+					}
+					first := w.text()
+					if turn(tea.MouseWheelUp) != first {
+						t.Errorf("at %d the wheel goes past the first row:\n%s", width, w.text())
+					}
+					w.keys("down")
+					second := w.text()
+					w.keys("up")
+					if got := turn(tea.MouseWheelDown); got != second || got == first {
+						t.Errorf("at %d the wheel does not choose the next row:\n%s", width, got)
+					}
+					if turn(tea.MouseWheelUp) != first {
+						t.Errorf("at %d the wheel does not go back:\n%s", width, w.text())
+					}
+				})
+			}
+		})
+	}
+	// What waits for a second press was asked of the comment from before.
+	in(t, 170, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.comments("sum := 0", "SKU ==")
+		w.keys("C", "d")
+		w.want("d again to delete")
+		x, y := w.at("note 1")
+		w.send(tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelUp})
+		w.wantNot("again to delete")
+		w.keys("d")
+		w.want("d again to delete", "Comments (2)")
+	})
+}

@@ -278,15 +278,21 @@ func TestManyAgents(t *testing.T) {
 		w.writes("Total()", "here")
 		w.keys("s")
 		w.want("tab 0.", " more")
+		x, y := w.at("tab 1.")
+		w.send(tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelDown}) // it ran on from the diff
+		w.want("▎1  claude")
 		w.pass(lookFirst)
 		w.keys(strings.Split(strings.Repeat("j", 40), "")...)
 		w.want("tab 29.")
 		w.wantNot("tab 0.", " more")
-		x, y := w.at("tab 29.")
+		// The wheel goes through them too, and a press that waits for its second
+		// one was for the agent from before.
+		w.clickOn("enter send")
+		w.want("tap again to send")
 		w.send(tea.MouseWheelMsg{X: x, Y: y, Button: tea.MouseWheelUp})
-		w.wantNot("tab 29.")
+		w.wantNot("tap again to send")
 		w.keys("enter")
-		w.wantSent("29", []string{"here"})
+		w.wantSent("28", []string{"here"})
 	})
 }
 

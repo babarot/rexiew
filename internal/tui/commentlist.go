@@ -130,7 +130,6 @@ func (p *commentsPopup) hints() []hint {
 func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 	asked := p.m.asking
 	p.m.unask()
-	p.free = false
 	p.clicks.stop()
 	it, _ := p.item()
 	id := it.ID
@@ -198,9 +197,8 @@ func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 }
 
 func (p *commentsPopup) scroll(n int) {
-	p.free = true
-	p.top += n
-	p.fit()
+	p.clicks.stop()
+	p.Down(n / wheelRows)
 }
 
 // place is a fifth down the screen.

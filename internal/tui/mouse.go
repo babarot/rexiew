@@ -369,6 +369,9 @@ func (m *model) onWheel(e tea.Mouse) tea.Cmd {
 		return p.wheel(at, n)
 	}
 	if m.over != nil {
+		if a := m.asking.what; a == askSend || a == askListed {
+			m.unask() // it was about the row that was chosen
+		}
 		m.over.scroll(n)
 		return nil
 	}
