@@ -140,7 +140,9 @@ func decode(b []byte, known map[string]record, format int) (*document, error) {
 	d := &document{texts: f.Texts, records: make([]record, len(f.Comments))}
 	plain, before := map[string]string{}, map[string]*Code{}
 	for _, r := range known {
-		before[r.comment.ID] = r.comment.Code
+		if format == formatSent { // where a reply changes a comment, but not its lines
+			before[r.comment.ID] = r.comment.Code
+		}
 		plain[r.old], plain[r.new] = r.comment.Code.Old, r.comment.Code.New
 	}
 	ids := map[string]bool{}

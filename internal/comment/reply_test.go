@@ -167,8 +167,11 @@ func TestReplyRefused(t *testing.T) {
 		"no ID":          {ref: "", want: ErrNoRecord},
 		"another pane":   {block: "block:2", want: ErrOtherAgent},
 		"no pane":        {block: "none", want: ErrOtherAgent},
-		"too long":       {says: strings.Repeat("x", MaxReplyBytes+1), want: ErrLongReply},
-		"too old":        {at: sentAt.Add(keepFor + time.Second), want: ErrNoRecord},
+		"no pane is known": {block: "none", want: ErrOtherAgent, before: func(t *testing.T, _ string, st *Store) {
+			edit(t, st, `,"block":"block:1"`, ``)
+		}},
+		"too long": {says: strings.Repeat("x", MaxReplyBytes+1), want: ErrLongReply},
+		"too old":  {at: sentAt.Add(keepFor + time.Second), want: ErrNoRecord},
 		"dismissed": {want: ErrNoRecord, before: func(t *testing.T, _ string, st *Store) {
 			set := load(t, st)
 			set.Delete(set.List(nil)[0].ID)
@@ -366,6 +369,20 @@ func TestWriteBackKeepsReplies(t *testing.T) {
 	if len(shared.Replies) != 1 {
 		t.Error("what the screen has was changed in its place")
 	}
+}
+
+// What two rexiew know of the replies of one comment is put in the order they
+// were given in, as the last one is what a repeated reply is told by.
+func TestRepliesInOrder(t *testing.T) {
+	at := func(n int, says string) Reply {
+		return Reply{Text: says, At: sentAt.Add(time.Duration(n) * time.Second)}
+	}
+	one := Comment{Sent: &Sent{Replies: []Reply{at(1, "a"), at(4, "d")}}}
+	var got []string
+	for _, r := range one.with([]Reply{at(1, "a"), at(2, "b"), at(3, "a")}).Sent.Replies {
+		got = append(got, r.Text)
+	}
+	wants(t, strings.Join(got, ""), "abad")
 }
 
 func next(t *testing.T, st *Store) Result {
