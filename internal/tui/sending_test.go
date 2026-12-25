@@ -186,6 +186,32 @@ func TestSubmitStops(t *testing.T) {
 	})
 }
 
+// TestSavedDuringSend rewrites one of two comments while the agent begins with
+// them. What is in the file then tells of the send before the send itself does.
+func TestSavedDuringSend(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, submits, func(w *world) {
+		s := simulation{world: w, sent: map[string]bool{}, deleted: map[string]bool{}}
+		w.guard = s.nothingLost
+		w.files(shop()...)
+		w.writes("Total()", "here")
+		w.writes("SKU ==", "there")
+		w.rex.submitting = 20 * time.Second
+		w.keys("s")
+		w.wantTexts("here", "there")
+		w.writes("SKU ==", " as well")
+		if !w.m.out.running {
+			t.Fatal("the send is over: this tests nothing")
+		}
+		w.wantTexts("there as well")
+		w.pass(time.Minute)
+		w.wantKept("there as well")
+		if len(s.sent) != 2 || len(s.early) > 0 {
+			t.Errorf("%d comments were sent, and %d are gone without", len(s.sent), len(s.early))
+		}
+	})
+}
+
 // TestSendReadsAnew has a file change that the screen does not know of yet.
 func TestSendReadsAnew(t *testing.T) {
 	t.Parallel()

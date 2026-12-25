@@ -47,12 +47,17 @@ type itself struct {
 	out bytes.Buffer
 }
 
-func runItself(t *testing.T, test string, rows uint16, env string) *itself {
+// runItself is not for a parallel test, and Setenv sees to that. Until the new
+// process runs its program it has the open files of this one, and so keeps the
+// lock of a file that another test closes meanwhile. A test in a bubble would
+// wait for that lock by a fake clock, and be past its limit in no time.
+func runItself(t *testing.T, test string, rows uint16, env, value string) *itself {
 	t.Helper()
+	t.Setenv(env, value)
 	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(stop)
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+test+"$")
-	cmd.Env = append(os.Environ(), env, "TERM=xterm-256color")
+	cmd.Env = append(os.Environ(), "TERM=xterm-256color")
 	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 100, Rows: rows})
 	if err != nil {
 		t.Fatal(err)
@@ -89,7 +94,8 @@ func (i *itself) ends() string {
 // TestPanic runs this test once more in a terminal of its own, where the
 // program panics: the terminal is given back, and Run returns.
 func TestPanic(t *testing.T) {
-	t.Parallel()
+	// Not parallel: the process it starts would keep locks from the tests that go
+	// by a fake clock, as runItself tells.
 	if path := os.Getenv(panicEnv); path != "" {
 		log, err := os.Create(path)
 		if err != nil {
@@ -106,7 +112,7 @@ func TestPanic(t *testing.T) {
 		return
 	}
 	path := filepath.Join(t.TempDir(), "log")
-	i := runItself(t, "TestPanic", 20, panicEnv+"="+path)
+	i := runItself(t, "TestPanic", 20, panicEnv, path)
 	// The screen is there, and the terminal was asked for all that is to be
 	// taken back. The colors are asked for apart from the screen.
 	i.until("rexiew", askScheme)
@@ -158,7 +164,8 @@ func (p panicsLater) Next(context.Context) (changes.Update, error) {
 // TestPanicKeepsDraft runs this test once more in a terminal of its own, where
 // the program panics while a comment is written.
 func TestPanicKeepsDraft(t *testing.T) {
-	t.Parallel()
+	// Not parallel: the process it starts would keep locks from the tests that go
+	// by a fake clock, as runItself tells.
 	log := slog.New(slog.DiscardHandler)
 	if dir := os.Getenv(draftEnv); dir != "" {
 		err := Run(t.Context(), Options{Settings: config.Default(), Config: newConf(t, config.Default(), nil), Changes: panicsLater{&reader{}, dir, new(bool)}, Refs: newRefs(), PRs: newHub(func() time.Duration { return 0 }), Releases: newShelf(t, t.TempDir(), func() time.Duration { return 0 }),
@@ -170,7 +177,7 @@ func TestPanicKeepsDraft(t *testing.T) {
 		return
 	}
 	dir := t.TempDir()
-	i := runItself(t, "TestPanicKeepsDraft", 30, draftEnv+"="+dir)
+	i := runItself(t, "TestPanicKeepsDraft", 30, draftEnv, dir)
 	i.until("README.md")
 	_, _ = io.WriteString(i.pty, "c")
 	i.until("newline")
