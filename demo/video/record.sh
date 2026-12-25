@@ -166,7 +166,7 @@ EOF2
 # The comment to reply to is in the folder of rexiew, and not in that of the agent.
 cat >"$box/bin/rexiew" <<EOF2
 #!/bin/sh
-cd '$all/rexiew/shop' && HOME='$all/rexiew/home' REX_BLOCK=agent exec '$all/rexiew.bin' "\$@"
+cd '$all/rexiew/shop' && HOME='$all/rexiew/home' REX_BLOCK=agent '$all/rexiew.bin' "\$@" && touch '$box/replied'
 EOF2
 cat >"$box/start" <<EOF2
 #!/bin/sh
@@ -211,6 +211,10 @@ tape agent
 stop
 if ! grep -q '^end ' "$box/marks"; then
 	echo "the agent did not get to the end of what it is to do" >&2
+	exit 1
+fi
+if [ ! -e "$box/replied" ]; then
+	echo "the reply of the agent was not saved, and the video would show that" >&2
 	exit 1
 fi
 

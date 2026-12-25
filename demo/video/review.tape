@@ -24,7 +24,7 @@ Sleep 1.1s
 
 # It goes to the agent, which works for some seconds
 Type "s"
-Sleep 7.2s
+Sleep 7s
 
 # The agent replied: to the row of the comment, and open it
 Type "n"
