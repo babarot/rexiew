@@ -18,6 +18,14 @@ func (c Comment) MarshalText() ([]byte, error) { return []byte(c.String()), nil 
 // LogValue leaves the text out.
 func (c Comment) LogValue() slog.Value { return slog.StringValue(c.String()) }
 
+func (r Reply) String() string { return "a reply" }
+
+// MarshalText leaves the text out.
+func (r Reply) MarshalText() ([]byte, error) { return []byte(r.String()), nil }
+
+// LogValue leaves the text out.
+func (r Reply) LogValue() slog.Value { return slog.StringValue(r.String()) }
+
 func (d Draft) String() string {
 	if d.ID == "" {
 		return "a new comment"

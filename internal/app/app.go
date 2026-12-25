@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"os"
 
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/text"
@@ -95,6 +96,9 @@ func (b build) run(args, env []string, stdout, stderr io.Writer) int {
 			return runInstall(args, env, programPath, stdout, stderr)
 		case "uninstall":
 			return runUninstall(args, env, stdout, stderr)
+		case "reply":
+			// It is not in the usage while no review tells an agent of it.
+			return runReply(args, env, ".", os.Stdin, stdout, stderr)
 		}
 		fmt.Fprintf(stderr, "rexiew: unknown command %q\n", fs.Arg(0))
 		return exitUsage

@@ -30,6 +30,11 @@ type Sent struct {
 	At   time.Time
 	// To is the agent as it was called then.
 	To string
+	// Number is the one the comment had in the text of the send, from 1, and 1
+	// when it was alone. Block is the ID of the block the text went to. An older
+	// rexiew kept neither.
+	Number int
+	Block  string
 	// Origin is the ID the comment had before. It is not that of the record, as
 	// a comment that is rewritten during a send is sent in one text and stays
 	// unsent in the other.
@@ -37,6 +42,9 @@ type Sent struct {
 	// Based tells that the Code is the lines and the file as they were sent, so
 	// that what changed since can be told.
 	Based bool
+	// Replies are what the agent said to it, from the oldest on. Like all of a
+	// Sent they are not changed once made.
+	Replies []Reply
 }
 
 // Change is what became of the lines of a comment since it was sent. It tells
@@ -81,7 +89,8 @@ func (t *track) change(l Lines) Change {
 }
 
 // Records are items as they are to be kept once they are sent, each with an ID
-// of its own. by is what is the same for all. nows are what the items were
+// of its own, and with the number of its place among them. by is what is the same
+// for all. nows are what the items were
 // followed to: the lines and the file as they are there are what later changes
 // are told from.
 func Records(items []Item, by Sent, nows ...Now) []Comment {
@@ -90,7 +99,7 @@ func Records(items []Item, by Sent, nows ...Now) []Comment {
 	out := make([]Comment, len(items))
 	for n, i := range items {
 		c, s := i.Comment, by
-		s.Origin = c.ID
+		s.Origin, s.Number = c.ID, n+1
 		c.ID, c.Quote = rand.Text(), ""
 		if code := i.asSent(sights); code != nil {
 			c.Code, s.Based = code, true

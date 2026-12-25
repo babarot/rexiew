@@ -186,7 +186,10 @@ func Run(ctx context.Context, j Job) (Done, error) {
 	}
 	set.Move(places)
 
-	items := set.List(nil)
+	// The ID comes before the text and not with the record, so that the text can
+	// tell what to name a comment by: a comment.Ref of it, and the number that
+	// the comment has in both.
+	id, items := rand.Text(), set.List(nil)
 	t, err := Review{Prefix: j.Prefix, Worktree: j.Worktree, Items: items, Now: now}.Text(ctx)
 	if err != nil {
 		return d, err
@@ -199,7 +202,7 @@ func Run(ctx context.Context, j Job) (Done, error) {
 		return d, err
 	}
 
-	id, at := rand.Text(), j.Clock()
+	at := j.Clock()
 	sent := newSent(id, at, j.To, items, t)
 	d.Sent = &sent
 	for _, i := range items {
@@ -211,7 +214,7 @@ func Run(ctx context.Context, j Job) (Done, error) {
 	defer done()
 	r, d.Left = j.Store.Save(toEnd, unsaved)
 	take(r)
-	by := comment.Sent{Send: id, At: at, To: j.To.Title().String()}
+	by := comment.Sent{Send: id, At: at, To: j.To.Title().String(), Block: j.To.ID}
 	d.Records = comment.Records(items, by, now...)
 	records := comment.NewSet(j.Clock)
 	for _, c := range d.Records {
