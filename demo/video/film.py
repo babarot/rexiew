@@ -1,7 +1,7 @@
 """Makes a film of the frames of a recording, and tells when the keys were pressed in
 that of rexiew.
 
-Usage: film.py DIR FPS, which makes that of rexiew and fails when the recording is no
+Usage: film.py DIR LOOK FPS, which makes that of rexiew and fails when the recording is no
 good, with the folder of record.sh and the frames in a second"""
 
 import os
@@ -11,6 +11,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEY = 0.045  # seconds for a key that is typed in rexiew
+GROUNDS = {"dark": "0x1e1e2e", "light": "0xeff1f5"}  # of the themes of record.sh
 SIZES = {"rexiew": "2400x1520", "agent": "3524x1520"}
 
 # Lossless, with all of the colors, and told what they are: a browser guesses wrong.
@@ -23,7 +24,7 @@ def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
 
 
-def film(folder, name, fps):
+def film(folder, name, look, fps):
     """Puts the frames of VHS together, which has the cursor apart from the text."""
     size = SIZES[name]
     frames = f"{folder}/{name}/frames"
@@ -37,7 +38,7 @@ def film(folder, name, fps):
         "-f",
         "lavfi",
         "-i",
-        f"color=0x1e1e2e:s={size}:r={fps},format=rgb24",
+        f"color={GROUNDS[look]}:s={size}:r={fps},format=rgb24",
         "-filter_complex",
         f"[0][1]overlay=format=rgb[t];[2][t]overlay=(W-w)/2:(H-h)/2:format=rgb:shortest=1,{COLOR}",
         *ENCODE,
@@ -95,5 +96,5 @@ def presses(folder):
 
 
 if __name__ == "__main__":
-    film(sys.argv[1], "rexiew", int(sys.argv[2]))
+    film(sys.argv[1], "rexiew", sys.argv[2], int(sys.argv[3]))
     presses(sys.argv[1])

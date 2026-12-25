@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Make docs/demo/review.webp, the video at the top of the README: the coding agent
-# and rexiew side by side, from the prompt to the fix that a review led to.
+# Make docs/demo/review-dark.webp and review-light.webp, the video at the top of the
+# README: the coding agent and rexiew side by side, from the prompt to the fix that a
+# review led to.
 #
 # Both are recorded with VHS while they run for real. rexiew runs in the made-up
 # repository of ../setup.sh. The agent is the Claude Code of this machine, with a
@@ -14,11 +15,26 @@
 #
 # It takes some minutes. Needed are claude, go, node, python3, jq, vhs and ffmpeg.
 #
-# Usage: record.sh [DIR], a folder to leave everything in, to look into it
+# Usage: record.sh [dark|light [DIR]], both when none is named, and a folder to leave
+# everything in, to look into it
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd -P)"
 root="$(cd "$here/../.." && pwd -P)"
+case "${1-}" in
+"")
+	"$0" dark
+	exec "$0" light
+	;;
+dark) theme="Catppuccin Mocha" ;;
+light) theme="Catppuccin Latte" ;;
+*)
+	echo "$1 is neither dark nor light" >&2
+	exit 1
+	;;
+esac
+look=$1
+keep=${2-}
 hyperframes=hyperframes@0.10.68
 fps=20 # of the video
 gsap=gsap@3.15.0
@@ -41,9 +57,9 @@ done
 claude="$(type -ap claude | grep -v '/mise/shims/' | head -1 || true)"
 [ -n "$claude" ] || { echo "claude is needed for the video" >&2; exit 1; }
 
-if [ $# -gt 0 ]; then
-	mkdir -p "$1"
-	all="$(cd "$1" && pwd -P)"
+if [ -n "$keep" ]; then
+	mkdir -p "$keep"
+	all="$(cd "$keep" && pwd -P)"
 	[ -z "$(ls -A "$all")" ] || { echo "$all is not empty" >&2; exit 1; }
 else
 	all="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/rexiew-video.XXXXXX")" && pwd -P)"
@@ -68,14 +84,14 @@ tape() {
 # times SECONDS SLOW is a sleep of the tape as it is recorded.
 times() { awk -v s="$1" -v by="$2" 'BEGIN { printf "%dms", s * by * 1000 }'; }
 
-echo "recording rexiew"
+echo "recording rexiew ($look)"
 (cd "$root" && CGO_ENABLED=0 go build -trimpath -o "$all/rexiew.bin" .)
 rexiew() {
 "$root/demo/setup.sh" "$all/rexiew" "$all/rexiew.bin"
 {
 	cat <<TAPE
 Output frames/
-Set Theme "Catppuccin Mocha"
+Set Theme "$theme"
 Set Shell "bash"
 Set FontSize 32
 Set Width 2400
@@ -98,14 +114,14 @@ if ! grep -q 'pay out' "$all/rexiew/rex/pasted"; then
 	exit 1
 fi
 }
-# rexiew has to tell that it reads when the machine is busy, and most times it is
-# not the next time.
-for try in 1 2 3 4; do
+# rexiew has to tell that it reads when the machine is busy, and sooner or later it is
+# not.
+for try in {1..10}; do
 	rm -rf "$all/rexiew"
 	mkdir "$all/rexiew"
 	rexiew
-	if python3 "$here/film.py" "$all" $((rexiew_slow * rexiew_fps)); then break; fi
-	[ "$try" != 4 ] || exit 1
+	if python3 "$here/film.py" "$all" "$look" $((rexiew_slow * rexiew_fps)); then break; fi
+	[ "$try" != 10 ] || exit 1
 	echo "recording rexiew again"
 done
 
@@ -124,13 +140,13 @@ jq -r .event.payload.text "$all/rexiew/rex/pasted" |
 python3 "$here/model.py" "$box" "$agent_slow" &
 model=$!
 stop() { kill "$model" 2>/dev/null || true; }
-if [ $# -gt 0 ]; then trap stop EXIT; else trap 'stop; chmod -R u+w "$all"; rm -rf "$all"' EXIT; fi
+if [ -n "$keep" ]; then trap stop EXIT; else trap 'stop; chmod -R u+w "$all"; rm -rf "$all"' EXIT; fi
 for _ in $(seq 50); do [ -s "$box/port" ] && break; sleep 0.1; done
 
 key=sk-ant-api03-not-a-real-key-for-a-recording-only
-jq -n --arg shop "$box/shop" --arg key "${key: -20}" '{
+jq -n --arg look "$look" --arg shop "$box/shop" --arg key "${key: -20}" '{
 	hasCompletedOnboarding: true, lastOnboardingVersion: "99.0.0", numStartups: 50,
-	theme: "dark", diffSidebarOpen: false,
+	theme: $look, diffSidebarOpen: false,
 	customApiKeyResponses: {approved: [$key], rejected: []},
 	projects: {($shop): {hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true,
 		exampleFiles: ["cart.go"], exampleFilesGeneratedAt: (now * 1000 | floor)}}
@@ -154,7 +170,7 @@ chmod +x "$box/bin/claude" "$box/start"
 # pixels. Else the black behind the mascot shows as a line above each eye.
 cat >"$box/agent.tape" <<TAPE
 Output frames/
-Set Theme "Catppuccin Mocha"
+Set Theme "$theme"
 Set Shell "bash"
 Set FontSize 30
 Set LetterSpacing 0
@@ -193,7 +209,7 @@ cp "$all/gsap/package/dist/gsap.min.js" "$all/page/assets/"
 echo '{"name": "review", "private": true, "type": "module"}' >"$all/page/package.json"
 echo '{"id": "review", "name": "review"}' >"$all/page/meta.json"
 echo '{"paths": {"assets": "assets"}}' >"$all/page/hyperframes.json"
-python3 "$here/build.py" "$all" "$rexiew_slow" "$agent_slow" "$agent_fps"
+python3 "$here/build.py" "$all" "$look" "$rexiew_slow" "$agent_slow" "$agent_fps"
 (
 	cd "$all/page"
 	for what in "check" "render --format png-sequence --video-frame-format png --resolution 1440p --fps $fps -o frames"; do
@@ -202,5 +218,5 @@ python3 "$here/build.py" "$all" "$rexiew_slow" "$agent_slow" "$agent_fps"
 	done
 )
 python3 "$here/webp.py" "$all/page/frames" "$fps" "$all/review.webp"
-cp "$all/review.webp" "$root/docs/demo/review.webp"
-ls -lh "$root/docs/demo/review.webp"
+cp "$all/review.webp" "$root/docs/demo/review-$look.webp"
+ls -lh "$root/docs/demo/review-$look.webp"
