@@ -88,6 +88,7 @@
 │   left right      settings: change the value                             │
 │   s               settings: save                                         │
 │   r               settings: drop what is not saved                       │
+│   l h             comments: open a reply, fold it                        │
 │   D               comments: dismiss all that were sent                   │
 │   type            base branch: filter, or a revision                     │
 │   esc             close                                                  │

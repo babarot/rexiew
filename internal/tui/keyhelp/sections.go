@@ -85,6 +85,7 @@ func (k Keys) sections() []section {
 			k.fixed(k.first(keymap.InSettings, keymap.ScrollLeft, keymap.ScrollRight), part{"settings: change the value", keymap.Settings}),
 			k.fixed([]string{"s"}, part{"settings: save", keymap.Settings}),
 			k.fixed([]string{"r"}, part{"settings: drop what is not saved", keymap.Settings}),
+			k.fixed(k.first(keymap.InComments, keymap.ScrollRight, keymap.ScrollLeft), part{"comments: open a reply, fold it", keymap.Comments}),
 			k.fixed([]string{"D"}, part{"comments: dismiss all that were sent", keymap.Comments}),
 			k.fixed([]string{"type"}, part{"base branch: filter, or a revision", keymap.BasePick}),
 			k.fixed([]string{"esc"}, part{"close", ""}))},

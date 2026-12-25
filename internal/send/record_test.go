@@ -163,7 +163,7 @@ func TestRecordNumbers(t *testing.T) {
 		t.Helper()
 		d, err := p.send(t.Context())
 		must(t, err)
-		if got := numbered(t, d.Sent.Text.String()); !maps.Equal(got, want) {
+		if got := numbered(t, p.pasted); !maps.Equal(got, want) {
 			t.Errorf("the agent was told %v, want %v", got, want)
 		}
 		for _, c := range d.Records {

@@ -1,12 +1,15 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -278,6 +281,53 @@ func TestSend(t *testing.T) {
 	}
 }
 
+// TestReplyAsPasted has the agent reply with the command as it is in the review,
+// run by a shell, and the open rexiew show what it said.
+func TestReplyAsPasted(t *testing.T) {
+	t.Parallel()
+	dir, home := repository(t), t.TempDir()
+	s := newSession(t, 1)
+	s.agent("b1", dir)
+	p := s.start(dir, home, "--debug")
+	p.comments("which morning")
+	p.types("s")
+	p.wants("sent 1 comment to claude")
+	p.noneUnsent()
+
+	var paste struct {
+		Event struct{ Payload struct{ Text string } }
+	}
+	if err := json.Unmarshal([]byte(s.read("paste.1")), &paste); err != nil {
+		t.Fatal(err)
+	}
+	review := paste.Event.Payload.Text
+	_, command, _ := strings.Cut(review, "\n\nrexiew reply ")
+	command, _, _ = strings.Cut(command, "\n\n")
+	id := regexp.MustCompile(`(?m)^Reply ID: (.+)$`).FindStringSubmatch(review)
+	if id == nil {
+		t.Fatalf("there is no ID in\n%s", review)
+	}
+	const says = "`word` is \"$HOME\", it's $(date) \\n of the 朝"
+	command = strings.NewReplacer("<reply ID>", id[1], "your reply", says).Replace("rexiew reply " + command)
+	if err := os.Symlink(binary, filepath.Join(s.dir, "rexiew")); err != nil {
+		t.Fatal(err)
+	}
+	sh := exec.Command("/bin/sh", "-c", command)
+	sh.Dir = dir
+	sh.Env = append(slices.Clone(p.cmd.Env), "REX_BLOCK=b1")
+	if out, err := sh.CombinedOutput(); err != nil || !strings.Contains(string(out), "saved the reply to "+id[1]) {
+		t.Fatalf("%s\ngave %v: %s", command, err, out)
+	}
+	p.wants("replied  which morning")
+	p.types("Cjjl")
+	p.wants(says)
+	p.types("qq")
+	p.ends()
+	if l := p.log(); strings.Contains(l, "word") || strings.Contains(l, "朝") {
+		t.Errorf("the reply is in the log:\n%s", l)
+	}
+}
+
 // TestSubmit has the agent begin with what it was sent.
 func TestSubmit(t *testing.T) {
 	t.Parallel()
@@ -326,10 +376,10 @@ func TestSendBeside(t *testing.T) {
 	s.agent("b2", dir)
 	p := s.start(dir, t.TempDir(), "--agent", "b2")
 	p.wants("send → claude · tab b2")
-	p.comments("here")
+	p.comments("which morning")
 	p.types("s")
 	p.wants("sent 1 comment")
-	s.wantPasted("b2", "here")
+	s.wantPasted("b2", "which morning")
 	p.types("q")
 	p.ends()
 }

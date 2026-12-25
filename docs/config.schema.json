@@ -15,7 +15,7 @@
         },
         "review_prefix": {
           "default": "These are review comments on your changes. Answer the questions, and change only what a comment asks for.",
-          "description": "What the agent is told before the comments. Empty, it is left out. It arrives as pasted text, so a /command in it is not run.",
+          "description": "What the agent is told before the comments. Empty, it is left out. How to reply to them is told apart from it. It arrives as pasted text, so a /command in it is not run.",
           "type": "string"
         },
         "submit_after_send": {

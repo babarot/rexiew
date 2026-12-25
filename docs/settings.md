@@ -42,7 +42,7 @@ A mistake never keeps rexiew from starting. The setting with the mistake has its
 | `pr_info.position` | `"right"` | `,` | where the info pane of the PR tab is, with the reviewers, labels and so on: `right`, `left`, `top` or `bottom`. It has the size of the list of files. |
 | `start.scope` | `"uncommitted"` | `,` | the scope shown first: `uncommitted`, `branch` or `last-turn` |
 | `start.markdown` | `"source"` | `,` | whether a Markdown file is shown as its `source` or `rendered` |
-| `agent.review_prefix` | `"These are review comments on your changes. Answer the questions, and change only what a comment asks for."` | | what the agent is told before the comments. Empty, it is left out. |
+| `agent.review_prefix` | `"These are review comments on your changes. Answer the questions, and change only what a comment asks for."` | | what the agent is told before the comments. Empty, it is left out. How to reply to them is told apart from it. |
 | `agent.focus_after_send` | `true` | `,` | go to the pane of the agent after sending |
 | `agent.submit_after_send` | `false` | `,` | press enter there, so that it begins at once. Read [what that can do](usage.md#pressing-enter-for-you) first. |
 | `open.editor` | `""` | | the command that opens a file at a line, such as `code -g {file}:{line}`. Empty, it is `$VISUAL`, `$EDITOR` or the `core.editor` of Git. |

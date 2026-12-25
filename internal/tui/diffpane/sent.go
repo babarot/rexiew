@@ -5,6 +5,7 @@ import (
 
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/field"
 )
 
 // Sent is what the pane shows of a comment that was sent. It is folded to one
@@ -23,7 +24,27 @@ type Sent struct {
 	// Was is what is shown above the text, such as the lines as they were. It
 	// is empty or ends with a line break.
 	Was string
+	// Replies are what the agent said to it, from the oldest on.
+	Replies []Reply
 }
+
+// Reply is what the agent said to a comment.
+type Reply struct {
+	// At is when that was, in words.
+	At text.Line
+	// Text is what it says, whatever is in it.
+	Text string
+}
+
+// reply is a Reply broken to the width of its box.
+type reply struct {
+	at   text.Line
+	rows []field.Row
+}
+
+// Replied is the word for a comment with a reply. It does not tell that the
+// comment is dealt with, which is for the user to see.
+var Replied = text.Const("replied")
 
 // Weight is how much a word stands out.
 type Weight uint8
@@ -105,9 +126,25 @@ func (p *Pane) sentRow(b *box) (draw.Line, draw.Places) {
 	if on {
 		arrow.Ink, says = p.theme.Arrow, in.Text
 	}
-	runs := []draw.Run{arrow, run(b.Sent.words(), in.Faint)}
+	parts := []draw.Run{run(b.Sent.words(), in.Faint)}
 	if b.Sent.Change.String() != "" {
-		runs = append(runs, run(text.Const(dot), in.Faint), draw.Run{Text: b.Sent.Change, Style: p.changeStyle(b.Sent)})
+		parts = append(parts, draw.Run{Text: b.Sent.Change, Style: p.changeStyle(b.Sent)})
+	}
+	if len(b.Sent.Replies) > 0 {
+		word := run(Replied, in.Text)
+		word.Bold = true
+		if p.narrow { // there is no room for the time as well
+			parts[0] = word
+		} else {
+			parts = append(parts, word)
+		}
+	}
+	runs := []draw.Run{arrow}
+	for i, part := range parts {
+		if i > 0 {
+			runs = append(runs, run(text.Const(dot), in.Faint))
+		}
+		runs = append(runs, part)
 	}
 	apart := text.Const("  ")
 	if p.narrow {

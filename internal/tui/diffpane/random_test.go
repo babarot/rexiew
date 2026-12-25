@@ -77,6 +77,9 @@ func madeUpComments(pick panetest.Pick, c Content) []Comment {
 		if c := &out[len(out)-1]; pick(3) == 0 {
 			c.Stale, c.Sent = false, &Sent{At: text.Const("14:20"), Change: text.Code(pieces[pick(len(pieces))]), Weight: Weight(pick(3)),
 				First: text.Clean(pieces[pick(len(pieces))]).Line(), Was: strings.Repeat("> "+pieces[pick(len(pieces))]+"\n", pick(3))}
+			for range pick(3) {
+				c.Sent.Replies = append(c.Sent.Replies, Reply{At: text.Const("14:23"), Text: strings.Repeat(pieces[pick(len(pieces))]+"\n", pick(30))})
+			}
 		}
 	}
 	return out

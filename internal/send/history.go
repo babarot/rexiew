@@ -17,7 +17,8 @@ type Sent struct {
 	// To is the agent as it was called then.
 	To       text.Line
 	Comments []SentComment
-	// Text is all the agent got.
+	// Text is what the agent got, but for how to reply: a copy is for another
+	// agent, and only the first one can.
 	Text text.Prose
 }
 
@@ -40,7 +41,7 @@ func newSent(id string, at time.Time, to Agent, items []comment.Item, t text.Pro
 	return s
 }
 
-// History is what was sent since rexiew started, as the agents got it. It is only
+// History is what was sent since rexiew started. It is only
 // in memory: that text is in the conversation of the agent too, and the comments
 // are kept on their own. The zero History is empty.
 type History struct{ sent []Sent }

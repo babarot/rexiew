@@ -123,7 +123,9 @@ func (j Job) LogValue() slog.Value { return j.Comments.LogValue() }
 //  2. Save what the screen has not saved yet, which reads the file again: what
 //     another rexiew sent, deleted or wrote is known from here on.
 //  3. Read the files again, and follow the comments to where they are now.
-//  4. Make the text, and refuse one that is too large.
+//  4. Make the text, and refuse one that is too large. The one to copy again is
+//     made here too: later the end of ctx would keep it from being made, and what
+//     was sent from being taken out.
 //  5. Paste it.
 //  6. Take the comments that were sent out of the file, except those that were
 //     rewritten since step 2.
@@ -190,7 +192,13 @@ func Run(ctx context.Context, j Job) (Done, error) {
 	// tell what to name a comment by: a comment.Ref of it, and the number that
 	// the comment has in both.
 	id, items := rand.Text(), set.List(nil)
-	t, err := Review{Prefix: j.Prefix, Worktree: j.Worktree, Items: items, Now: now}.Text(ctx)
+	review := Review{Prefix: j.Prefix, Worktree: j.Worktree, Items: items, Now: now}
+	again, err := review.Text(ctx)
+	if err != nil {
+		return d, err
+	}
+	review.Send = id
+	t, err := review.Text(ctx)
 	if err != nil {
 		return d, err
 	}
@@ -203,7 +211,7 @@ func Run(ctx context.Context, j Job) (Done, error) {
 	}
 
 	at := j.Clock()
-	sent := newSent(id, at, j.To, items, t)
+	sent := newSent(id, at, j.To, items, again)
 	d.Sent = &sent
 	for _, i := range items {
 		d.Comments = append(d.Comments, i.Comment)

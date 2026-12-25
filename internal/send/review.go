@@ -25,13 +25,30 @@ type Review struct {
 	Items []comment.Item
 	// Now is what Items were followed to.
 	Now []comment.Now
+	// Send is the ID of the send that the text is for. With it the agent is
+	// told how to reply, which only the one that gets the send can. A text to
+	// copy has none.
+	Send string
 }
+
+// howToReply tells the agent to reply, apart from the prefix, as the user can
+// have changed that. The end of the text is quoted, so that the shell leaves what
+// is in it alone. A command that fails, as in a sandbox, would do so for each
+// comment.
+const howToReply = `When you are done with a comment, reply to it with this command, in a few sentences: ` +
+	`what you did, or your answer. Run it in the worktree. The user reads the reply below the comment. ` +
+	`If it fails for a reason you cannot fix, answer here, and do not run it for the other comments.
+
+rexiew reply <reply ID> <<'EOF'
+your reply
+EOF`
 
 // LogValue leaves the text out.
 func (r Review) LogValue() slog.Value { return slog.IntValue(len(r.Items)) }
 
-// Text is the review as an agent gets it: the prefix, the worktree, and each
-// comment with its place, its code and what it says:
+// Text is the review as an agent gets it: the prefix, how to reply, the worktree,
+// and each comment with its place, the ID to reply to, its code and what it says.
+// Without a Send it is:
 //
 //	Worktree: /Users/you/src/shop
 //
@@ -71,6 +88,9 @@ func (r Review) Text(ctx context.Context) (text.Prose, error) {
 	if p := strings.TrimRightFunc(text.CleanAll(r.Prefix).String(), unicode.IsSpace); p != "" {
 		b.WriteString(p + "\n\n")
 	}
+	if r.Send != "" {
+		b.WriteString(howToReply + "\n\n")
+	}
 	b.WriteString("Worktree: " + text.Name(r.Worktree).String())
 	for n, i := range r.Items {
 		if ctx.Err() != nil {
@@ -82,7 +102,11 @@ func (r Review) Text(ctx context.Context) (text.Prose, error) {
 		}
 		indent := strings.Repeat(" ", len(number))
 		b.WriteString("\n\n" + number + place(i).String())
-		for _, l := range slices.Concat(fenced(r.lines(i, code[n])), said(i.Comment)) {
+		var id []string
+		if r.Send != "" {
+			id = []string{"Reply ID: " + comment.Ref(r.Send, n+1)}
+		}
+		for _, l := range slices.Concat(id, fenced(r.lines(i, code[n])), said(i.Comment)) {
 			b.WriteString("\n")
 			if l != "" {
 				b.WriteString(indent + l)

@@ -13,6 +13,7 @@ import (
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/field"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 )
 
@@ -24,6 +25,10 @@ const (
 	// changeWide is for what became of its lines.
 	sentWide, sentNarrow = 17, 10
 	changeWide           = 14
+	// repliedWide is for whether it has a reply, once any has. openIndent is
+	// how far the text of one that is open stands from the left.
+	repliedWide = 7
+	openIndent  = 5
 )
 
 // commentsPopup is the list of all comments, file by file, and below them those
@@ -37,6 +42,12 @@ type commentsPopup struct {
 	// asked are the comments that a second press dismisses. Those that another
 	// rexiew sends meanwhile were not in the number the user was told.
 	asked []string
+	// open are the comments that are shown with their replies, by ID, and broken
+	// is what is shown of them, for the width it was broken to.
+	open   map[string]bool
+	broken map[string]unfolded
+	// replied tells that any comment has a reply.
+	replied bool
 	// clicks are those on a comment, by its ID. The second one goes to it.
 	clicks twice[string]
 
@@ -51,6 +62,18 @@ type listedPick struct {
 	send bool
 	of   int // for a send, how many of its comments there are
 	comment.Item
+}
+
+// unfolded is a comment that was sent, and its replies, in rows.
+type unfolded struct {
+	of    *comment.Sent // another one once there is a new reply
+	width int
+	rows  []openedRow
+}
+
+type openedRow struct {
+	text text.Line
+	head bool
 }
 
 // listedTarget is a comment or a send in the list.
@@ -93,7 +116,7 @@ func (p *commentsPopup) choose(id string) bool {
 
 // reload takes the comments as they are now, and reports whether there are any.
 func (p *commentsPopup) reload() bool {
-	was, unsent := p.pick(), p.at < p.unsent
+	was, unsent, top := p.pick(), p.at < p.unsent, p.topRow()
 	p.picks = nil
 	for _, i := range p.m.set.List(p.m.list.Paths()) {
 		p.picks = append(p.picks, listedPick{id: i.ID, Item: i})
@@ -101,6 +124,7 @@ func (p *commentsPopup) reload() bool {
 	p.unsent = len(p.picks)
 	items := p.m.sentItems()
 	p.sent = len(items)
+	p.replied = slices.ContainsFunc(items, func(i comment.Item) bool { return len(i.Sent.Replies) > 0 })
 	// By send, the latest first, and each as the others are.
 	slices.SortStableFunc(items, func(a, b comment.Item) int {
 		return cmp.Or(b.Sent.At.Compare(a.Sent.At), strings.Compare(a.Sent.Send, b.Sent.Send))
@@ -120,8 +144,39 @@ func (p *commentsPopup) reload() bool {
 	}
 	if !p.choose(was.id) {
 		p.at = max(min(p.at, last), 0)
+		p.sight.Choose() // a key may be meant for it, so it has to be in sight
+	}
+	// What one reads stays where it is when a reply comes in above it.
+	if top.id != "" {
+		if i := slices.IndexFunc(p.rows(), func(r listedRow) bool { return p.keyOf(r) == top }); i >= 0 {
+			p.sight.Top = i
+		}
 	}
 	return len(p.picks) > 0
+}
+
+// rowKey is a row of the list as it is found again when there are other rows.
+type rowKey struct {
+	id   string
+	kind rowKind
+	line int
+}
+
+func (p *commentsPopup) keyOf(r listedRow) rowKey {
+	if r.n >= len(p.picks) {
+		return rowKey{}
+	}
+	return rowKey{p.picks[r.n].id, r.kind, r.line}
+}
+
+// topRow is the first row in sight, and nothing at the top of the list, which
+// stays there.
+func (p *commentsPopup) topRow() rowKey {
+	rows := p.rows()
+	if p.sight.Top <= 0 || p.sight.Top >= len(rows) {
+		return rowKey{}
+	}
+	return p.keyOf(rows[p.sight.Top])
 }
 
 // pick is what is chosen.
@@ -160,7 +215,14 @@ func (p *commentsPopup) hints() []hint {
 		}
 		return []hint{again, all, leave}
 	case on.Sent != nil:
-		return []hint{h(keymap.Enter, text.Const("jump")), h(keymap.Delete, text.Const("dismiss")), all, leave}
+		var reply hint
+		switch {
+		case p.isOpen(on):
+			reply = h(keymap.ScrollLeft, text.Const("fold"))
+		case len(on.Sent.Replies) > 0:
+			reply = h(keymap.ScrollRight, text.Const("open"))
+		}
+		return []hint{h(keymap.Enter, text.Const("jump")), reply, h(keymap.Delete, text.Const("dismiss")), all, leave}
 	}
 	return []hint{h(keymap.Enter, text.Const("jump")), h(keymap.Edit, text.Const("edit")),
 		h(keymap.Delete, text.Const("delete")), send, h(keymap.Copy, text.Const("copy")), all, leave}
@@ -248,22 +310,73 @@ func (p *commentsPopup) doSent(on listedPick, a keymap.Action) (tea.Cmd, bool) {
 		return p.m.say(text.Const("sent before rexiew was started: it cannot be copied again")), true
 	case keymap.Edit:
 		return p.m.say(text.Const("sent: it cannot be changed")), true
-	case keymap.Enter, keymap.Delete:
+	case keymap.ScrollLeft:
+		delete(p.open, on.id)
+		p.sight.Choose()
+		return nil, true
+	case keymap.Enter, keymap.Delete, keymap.ScrollRight:
 		if on.send {
 			return p.m.say(text.Const("choose one of its comments")), true
 		}
 		if a == keymap.Delete {
 			return p.m.dismiss(on.id), true
 		}
+		if a == keymap.ScrollRight {
+			if len(on.Sent.Replies) == 0 {
+				return p.m.say(text.Const("no reply yet")), true
+			}
+			if p.open == nil {
+				p.open = map[string]bool{}
+			}
+			p.open[on.id] = true
+			p.sight.Choose()
+			return nil, true
+		}
 	}
 	return nil, false
 }
 
-func (p *commentsPopup) Down(n int) { p.at = min(max(p.at+n, 0), len(p.picks)-1) }
+func (p *commentsPopup) Down(n int) {
+	p.at = min(max(p.at+n, 0), len(p.picks)-1)
+	p.sight.Choose()
+}
 
-func (p *commentsPopup) Page(n int) { p.Down(n * max(p.height-1, 1)) }
+func (p *commentsPopup) Page(n int) { p.turn(n * max(p.height-1, 1)) }
 
-func (p *commentsPopup) HalfPage(n int) { p.Down(n * max(p.height/2, 1)) }
+func (p *commentsPopup) HalfPage(n int) { p.turn(n * max(p.height/2, 1)) }
+
+// turn goes n rows on in what is chosen when that is open and goes on out of
+// sight, and else to another.
+func (p *commentsPopup) turn(n int) {
+	if p.isOpen(p.pick()) {
+		rows := p.rows()
+		first, last := p.extent(rows)
+		top := p.sight.Top
+		if below := last - (top + p.height - 1); n > 0 && below > 0 {
+			p.sight.Move(len(rows), p.height, top+min(n, below))
+			return
+		}
+		if above := top - first; n < 0 && above > 0 {
+			p.sight.Move(len(rows), p.height, top-min(-n, above))
+			return
+		}
+	}
+	p.Down(n)
+}
+
+// isOpen reports whether a comment is shown with its replies.
+func (p *commentsPopup) isOpen(l listedPick) bool {
+	return !l.send && l.Sent != nil && p.open[l.id] && len(l.Sent.Replies) > 0
+}
+
+// extent is the first and the last row of what is chosen.
+func (p *commentsPopup) extent(rows []listedRow) (first, last int) {
+	first = slices.Index(rows, listedRow{n: p.at})
+	for last = first; last+1 < len(rows) && rows[last+1].kind == openRow; {
+		last++
+	}
+	return first, last
+}
 
 func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	p.m.unask()
@@ -286,12 +399,13 @@ func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 func (p *commentsPopup) wheel(any) wheeled {
 	return listWheel(func(by int) tea.Cmd {
 		p.clicks.stop()
-		p.Down(by)
+		p.turn(by)
 		return nil
 	})
 }
 
 func (p *commentsPopup) place(rows int) area {
+	p.width = max(p.m.centered(rows, listedWidth, 1).w-2, 0) // what is open is broken to it
 	return p.m.centered(rows, listedWidth, max(min(len(p.rows()), rows-6), 1))
 }
 
@@ -308,7 +422,12 @@ func (p *commentsPopup) fit() {
 	if at > 0 && rows[at-1].kind != chooseRow {
 		head--
 	}
-	p.sight.KeepBoth(len(rows), p.height, head, at)
+	if !p.sight.KeepBoth(len(rows), p.height, head, at) {
+		return
+	}
+	if _, last := p.extent(rows); last >= p.sight.Top+p.height { // as much of what is open as there is room for
+		p.sight.Top = min(last-p.height+1, at)
+	}
 }
 
 // listedRow is a row of the list.
@@ -317,6 +436,8 @@ type listedRow struct {
 	// n is what is chosen on the row, or for a fileRow the first comment of the
 	// file.
 	n int
+	// line is that of the text, for an openRow.
+	line int
 }
 
 type rowKind uint8
@@ -326,6 +447,7 @@ const (
 	fileRow
 	blankRow
 	sentHead
+	openRow // a row of a comment that is open, below its own
 )
 
 // rows are the comments below their files, and below those the ones that were
@@ -343,8 +465,38 @@ func (p *commentsPopup) rows() []listedRow {
 			out = append(out, listedRow{kind: fileRow, n: i})
 		}
 		out = append(out, listedRow{n: i})
+		if p.isOpen(it) {
+			for line := range p.opened(it) {
+				out = append(out, listedRow{kind: openRow, n: i, line: line})
+			}
+		}
 	}
 	return out
+}
+
+// opened is what is shown below a comment that is open: all it says, and its
+// replies.
+func (p *commentsPopup) opened(it listedPick) []openedRow {
+	if o, ok := p.broken[it.id]; ok && o.of == it.Sent && o.width == p.width {
+		return o.rows
+	}
+	o := unfolded{of: it.Sent, width: p.width}
+	add := func(s string) {
+		for _, r := range field.Wrap(p.m.pen, s, p.width-2-openIndent) {
+			o.rows = append(o.rows, openedRow{text: r.Text})
+		}
+	}
+	add(it.Text)
+	for _, r := range it.Sent.Replies {
+		o.rows = append(o.rows, openedRow{text.Concat(text.Const("reply "), sentAt(r.At)), true})
+		add(r.Text)
+	}
+	o.rows = append(o.rows, openedRow{})
+	if p.broken == nil {
+		p.broken = map[string]unfolded{}
+	}
+	p.broken[it.id] = o
+	return o.rows
 }
 
 func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
@@ -363,6 +515,9 @@ func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 			lines = append(lines, draw.Line{})
 		case sentHead:
 			lines = append(lines, p.m.noteRow(text.Const("sent  for 30 days, or until you dismiss them")))
+		case openRow:
+			lines = append(lines, p.openedRow(r))
+			places = append(places, draw.Place{Y: y, W: p.width, H: 1, Target: listedTarget{p.picks[r.n].id}})
 		default:
 			on := p.picks[r.n]
 			switch {
@@ -377,6 +532,20 @@ func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 		}
 	}
 	return p.m.popupTitle(words), lines, places
+}
+
+// openedRow is a row of a comment that is open.
+func (p *commentsPopup) openedRow(r listedRow) draw.Line {
+	in, row := p.m.theme.Plain, p.opened(p.picks[r.n])[r.line]
+	mark, says := text.Const(" "), draw.Style{Ink: p.m.theme.Arrow, Ground: in.Ground}
+	if r.n == p.at {
+		mark, says.Ink = text.Const("▎"), in.Text
+	}
+	if row.head {
+		says.Ink, says.Bold = in.Faint, true
+	}
+	return p.m.fullRow(in, p.width, draw.Run{Text: mark, Style: draw.Style{Ink: in.Frame, Ground: in.Ground, Bold: true}},
+		draw.Run{Text: text.Const(" ").Repeat(openIndent - 1), Style: draw.Style{Ground: in.Ground}}, draw.Run{Text: row.text, Style: says})
 }
 
 // send is the row of a send.
@@ -414,11 +583,23 @@ func (p *commentsPopup) sentRow(n int) draw.Line {
 	if weight != diffpane.Faint {
 		inked = draw.Style{Ink: on.Modified, Bold: weight == diffpane.Strong}
 	}
-	switch {
-	case !narrow:
+	var replied text.Line
+	if len(it.Sent.Replies) > 0 {
+		replied = diffpane.Replied
+	}
+	word := draw.Style{Ink: on.Text, Bold: true}
+	if narrow {
+		if change.String() != "" {
+			runs = append(runs, run(change, inked), run(text.Const(" · "), faint))
+		}
+		if replied.String() != "" {
+			runs = append(runs, run(replied, word), run(text.Const(" · "), faint))
+		}
+	} else {
 		runs = append(runs, run(padded(change, changeWide), inked), run(text.Const(" "), faint))
-	case change.String() != "":
-		runs = append(runs, run(change, inked), run(text.Const(" · "), faint))
+		if p.replied {
+			runs = append(runs, run(padded(replied, repliedWide), word), run(text.Const(" "), faint))
+		}
 	}
 	if at := p.m.elsewhere(it); at != (text.Line{}) {
 		italic := faint

@@ -86,7 +86,7 @@ func (d Def) own(in Place) bool {
 	case InKeyList:
 		return d.InKeyList
 	case InComments:
-		return d.Action == Edit || d.Action == Delete
+		return d.Action == Edit || d.Action == Delete || d.Action == ScrollLeft || d.Action == ScrollRight
 	case InCommits:
 		return d.Action == Select
 	case InSettings:

@@ -265,7 +265,7 @@ func All() []Setting {
 			field: func(s *Settings) any { return &s.Start.Markdown }},
 
 		{Name: "agent.review_prefix", Kind: Text,
-			Does:  "What the agent is told before the comments. Empty, it is left out. It arrives as pasted text, so a /command in it is not run.",
+			Does:  "What the agent is told before the comments. Empty, it is left out. How to reply to them is told apart from it. It arrives as pasted text, so a /command in it is not run.",
 			field: func(s *Settings) any { return &s.Agent.ReviewPrefix }},
 		{Name: "agent.focus_after_send", Kind: Bool,
 			Does:  "Go to the agent's pane after sending.",
