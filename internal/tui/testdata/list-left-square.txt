@@ -27,4 +27,4 @@
 │                      │ │       41 +             c.items = append(c.items[:i], c.items[i+1:]...) ││
 │                      │ │       42 +             return true                                     ↓│
 └──────────────────────┘ └─────────────────────────────────────────────────────────────────────────┘
- ● 0 unsent comments  tab list pane  ⇧tab scope  c comment  ↑↓ move  , settings  ? all keys  q quit 
+ tab list pane  ⇧tab scope  c comment  ↑↓ move  , settings  ? all keys  q quit                      

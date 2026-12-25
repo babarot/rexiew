@@ -37,4 +37,4 @@
 │ ✓ sora                          approved                                                                                ││
 │ ◌ aoi                          commented                                                                                ↓│
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- ● 0 unsent comments  n/N comments  l unfold  o browser  z info pane  ↑↓ scroll  , settings  ? all keys  q quit             
+ n/N comments  l unfold  o browser  z info pane  ↑↓ scroll  , settings  ? all keys  q quit                                  

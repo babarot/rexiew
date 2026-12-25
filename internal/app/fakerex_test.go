@@ -226,11 +226,21 @@ func (s *session) waitsFor(name string) {
 // comments writes one on the first line.
 func (p *program) comments(says string) {
 	p.t.Helper()
-	p.wants("good morning", "● 0 unsent")
+	p.wants("good morning")
 	p.types("c")
 	p.wants("enter save")
 	p.types(says + "\r")
 	p.wants("● 1 unsent comment")
+}
+
+// noneUnsent waits until the last row tells of no comment. A message stands in
+// place of that row, also while a send still runs, so the row has to be there.
+func (p *program) noneUnsent() {
+	p.t.Helper()
+	p.until("no unsent comment", func() bool {
+		s := p.screen()
+		return strings.Contains(s, "q quit") && !strings.Contains(s, "unsent comment")
+	})
 }
 
 // TestSend writes a comment, sends it, and has nothing left.
@@ -243,7 +253,8 @@ func TestSend(t *testing.T) {
 	p.wants("send → claude · tab b1")
 	p.comments("which morning")
 	p.types("s")
-	p.wants("sent 1 comment to claude", "● 0 unsent")
+	p.wants("sent 1 comment to claude")
+	p.noneUnsent()
 	s.wantPasted("b1", "which morning")
 	s.waitsFor("focus")
 	if got := s.read("focus"); got != "b1\n" {
@@ -293,7 +304,8 @@ mv "$D/full.1" "$D/format.b1"
 	p.wants("send + enter → claude")
 	p.comments("begin at once")
 	p.types("s")
-	p.wants("sent 1 comment · claude-code is working", "● 0 unsent")
+	p.wants("sent 1 comment · claude-code is working")
+	p.noneUnsent()
 	s.wantPasted("b1", "begin at once")
 	if got := s.read("keys"); got != "--block=b1 enter\n" {
 		t.Errorf("the keys are %q", got)
@@ -335,8 +347,8 @@ func TestTwoSend(t *testing.T) {
 	b.wants("● 1 unsent comment")
 	a.types("s")
 	b.types("s")
-	a.wants("● 0 unsent")
-	b.wants("● 0 unsent")
+	a.noneUnsent()
+	b.noneUnsent()
 	s.wantPasted("b1", "just once")
 	a.types("s")
 	b.types("s")
@@ -383,7 +395,7 @@ func TestNotOfThisWorktree(t *testing.T) {
 				s := newSession(t, 1)
 				s.agent("b1", folder(dir))
 				p := s.start(dir, t.TempDir(), "--agent", beside)
-				p.wants("send → pick one of 1", "greeting.go", "● 0 unsent")
+				p.wants("send → pick one of 1", "greeting.go")
 				p.types("c")
 				p.wants("enter save")
 				p.types("not for you\r")

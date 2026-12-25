@@ -27,4 +27,4 @@
 ││   日本語でもよいですか。                                                                  │││ │                         │
 │╰───────────────────────────────────────────────────────────────────────────────── browser ─╯↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- ● 0 unsent comments  n/N comments  o browser  z info pane  ↑↓ scroll  , settings  ? all keys  q quit                       
+ n/N comments  o browser  z info pane  ↑↓ scroll  , settings  ? all keys  q quit                                            
