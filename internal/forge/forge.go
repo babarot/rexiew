@@ -140,7 +140,7 @@ func (c *Client) Read(ctx context.Context, p Place) (*PR, error) {
 // leaveOut notes that a part of pr could not be read. The rest is worth
 // showing.
 func (c *Client) leaveOut(pr *PR, part Part, err error) {
-	c.log.Warn("a part of the pull request is left out", "part", string(part),
+	c.log.Warn("a part of the pull request is left out", logging.KeyPart, string(part),
 		logging.KeyError, err, logging.KeyStderr, run.Stderr(err))
 	if !slices.Contains(pr.Unread, part) {
 		pr.Unread = append(pr.Unread, part)

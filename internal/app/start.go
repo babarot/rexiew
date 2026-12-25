@@ -55,8 +55,8 @@ func (b build) start(environ []string, flags startFlags, out io.Writer) (err err
 	}
 	defer func() { _ = closer.Close() }()
 	log = log.With(logging.KeyRun, logging.NewID())
-	log.Info("start", logging.KeyVersion, version.String(), "agent", flags.agent)
-	defer func() { log.Info("end", "failed", err != nil) }()
+	log.Info("start", logging.KeyVersion, version.String(), logging.KeyAgent, flags.agent)
+	defer func() { log.Info("end", logging.KeyFailed, err != nil) }()
 
 	// What ends the program from outside ends this context, and everything
 	// stops by it: a closed pane sends a hangup.

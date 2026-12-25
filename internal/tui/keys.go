@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/keyhelp"
@@ -246,7 +247,7 @@ func (m *model) pressKey(k heldKey) tea.Cmd {
 
 // do does an action, whether a key or a press on its hint asked for it.
 func (m *model) do(a keymap.Action) tea.Cmd {
-	m.log.Debug("action", "action", string(a))
+	m.log.Debug("action", logging.KeyAction, string(a))
 	if a == keymap.Interrupt {
 		return tea.Quit
 	}

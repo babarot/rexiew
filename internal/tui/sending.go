@@ -288,7 +288,7 @@ func (m *model) onSent() tea.Cmd {
 		m.log.Warn("not sent", logging.KeyError, s.err)
 		return tea.Batch(append(cmds, m.say(m.notSent(s.to, s.err)))...)
 	}
-	m.log.Info("sent", "comments", len(s.done.Comments))
+	m.log.Info("sent", logging.KeyComments, len(s.done.Comments))
 	words := m.sentWords(s)
 	if s.done.Left != nil {
 		m.log.Warn("the comments that were sent are still in the file", logging.KeyError, s.done.Left)

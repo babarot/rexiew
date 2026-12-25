@@ -72,7 +72,7 @@ func (m *model) takeRecords(r comment.Result) tea.Cmd {
 	if r.Bad == "" {
 		return m.tellReplies(was)
 	}
-	m.log.Warn("the comments that were sent could not be read and were set aside", "file", r.Bad)
+	m.log.Warn("the comments that were sent could not be read and were set aside", logging.KeyFile, r.Bad)
 	return m.say(text.Concat(text.Const("the sent comments could not be read: kept as "), text.Name(r.Bad)))
 }
 
@@ -97,7 +97,7 @@ func (m *model) tellReplies(was map[string]int) tea.Cmd {
 		}
 	}
 	if n+back > 0 {
-		m.log.Info("replies came in", "replies", n, "kept", back)
+		m.log.Info("replies came in", logging.KeyReplies, n, logging.KeyKept, back)
 	}
 	switch {
 	case back == 1:

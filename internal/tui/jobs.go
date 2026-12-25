@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/babarot/rexiew/internal/logging"
 )
 
 // jobs are the calls that run beside the screen. Bubble Tea does not wait for
@@ -58,7 +60,7 @@ func logPanic(log *slog.Logger) {
 	if err, ok := r.(runtime.Error); ok {
 		what = err.Error()
 	}
-	log.Error("panic", "what", what, "stack", string(debug.Stack()))
+	log.Error("panic", logging.KeyWhat, what, logging.KeyStack, string(debug.Stack()))
 	panic(r)
 }
 
