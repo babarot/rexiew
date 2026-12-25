@@ -33,6 +33,9 @@ type records struct {
 	dismissed map[string]int
 	// news is what was last said of replies, which may give way to the next.
 	news text.Line
+	// loaded tells that the file was read. What was in it then is no news.
+	loaded    bool
+	unnoticed unnoticed
 }
 
 type (
@@ -62,6 +65,12 @@ func (m *model) nextSent() tea.Cmd {
 	})
 }
 
+func (m *model) onLoadedSent(msg sentLoadedMsg) tea.Cmd {
+	took := m.takeRecords(msg.result)
+	m.sent.loaded = m.sent.loaded || msg.err == nil
+	return tea.Batch(took, m.tellSent(msg.err, sentUnread), m.saveSent(), m.nextSent())
+}
+
 // takeRecords is takeComments for those that were sent.
 func (m *model) takeRecords(r comment.Result) tea.Cmd {
 	was := map[string]int{}
@@ -69,8 +78,9 @@ func (m *model) takeRecords(r comment.Result) tea.Cmd {
 		was[i.ID] = len(i.Sent.Replies)
 	}
 	m.takeInto(m.sent.set, func() { m.sent.set.Take(r) })
+	told := m.tellReplies(was)
 	if r.Bad == "" {
-		return m.tellReplies(was)
+		return told
 	}
 	m.log.Warn("the comments that were sent could not be read and were set aside", logging.KeyFile, r.Bad)
 	return m.say(text.Concat(text.Const("the sent comments could not be read: kept as "), text.Name(r.Bad)))
@@ -81,29 +91,33 @@ func (m *model) takeRecords(r comment.Result) tea.Cmd {
 // when a comment was first read is no news.
 func (m *model) tellReplies(was map[string]int) tea.Cmd {
 	var got []comment.Item
-	n, back := 0, 0
+	var ids, back []string
+	n := 0
 	for _, i := range m.sent.set.List(m.list.Paths()) {
 		has := len(i.Sent.Replies)
 		if seen, ok := m.sent.dismissed[i.ID]; ok {
 			delete(m.sent.dismissed, i.ID)
 			if has > seen {
-				back++
+				m.sent.unnoticed.add(i.ID)
+				back = append(back, i.ID)
 			}
 			continue
 		}
-		if had, ok := was[i.ID]; ok && has > had {
-			got = append(got, i)
+		had, ok := was[i.ID]
+		if has > had && (ok || m.sent.loaded) {
+			m.sent.unnoticed.add(i.ID)
+		}
+		if ok && has > had {
+			got, ids = append(got, i), append(ids, i.ID)
 			n += has - had
 		}
 	}
-	if n+back > 0 {
-		m.log.Info("replies came in", logging.KeyReplies, n, logging.KeyKept, back)
+	if n+len(back) > 0 {
+		m.log.Info("replies came in", logging.KeyReplies, n, logging.KeyKept, len(back))
 	}
 	switch {
-	case back == 1:
-		return m.say(text.Const("kept the comment: a reply came in meanwhile"))
-	case back > 1:
-		return m.say(text.Concat(text.Const("kept "), m.count(back), text.Const(": replies came in meanwhile")))
+	case len(back) > 0:
+		return m.tellKept(back)
 	case n == 0 || !m.mayTell():
 		return nil
 	}
@@ -116,13 +130,13 @@ func (m *model) tellReplies(was map[string]int) tea.Cmd {
 		words = text.Concat(words, text.Const(" · "), text.Clean(key).Line(), them)
 	}
 	m.sent.news = words
-	return m.say(words)
+	return m.sayOf(words, ids, false)
 }
 
 // mayTell reports whether a reply can be told of in the last row: not where one
 // writes or is asked something, nor in the place of what else is said there.
 func (m *model) mayTell() bool {
-	return !m.writing() && m.bar == nil && m.typesInto() == nil && m.asking == question{} && !m.diff.AsksDelete() && !m.out.busy() &&
+	return !m.writing() && m.bar == nil && m.typesInto() == nil && m.asking == question{} && !m.diff.AsksDelete() && !m.out.busy() && !m.opening &&
 		(!m.message.shown() || m.message.news || m.message.text == m.sent.news)
 }
 
@@ -318,12 +332,18 @@ func sentAt(t time.Time) text.Line {
 	return clock(t)
 }
 
-// dismiss forgets comments that were sent.
+// dismiss forgets comments that were sent, but for those with a reply that the
+// user did not notice.
 func (m *model) dismiss(ids ...string) tea.Cmd {
 	m.unask()
 	n := 0
+	var kept []string
 	for _, id := range ids {
-		i, _ := m.sent.set.Get(id)
+		i, there := m.sent.set.Get(id)
+		if there && m.sent.unnoticed.has(id) {
+			kept = append(kept, id)
+			continue
+		}
 		if m.sent.set.Delete(id) {
 			if m.sent.dismissed == nil {
 				m.sent.dismissed = map[string]int{}
@@ -332,10 +352,15 @@ func (m *model) dismiss(ids ...string) tea.Cmd {
 			n++
 		}
 	}
-	if n == 0 {
+	if n > 0 {
+		m.showComments()
+	}
+	switch {
+	case len(kept) > 0:
+		return tea.Batch(m.tellKept(kept), m.saveSent())
+	case n == 0:
 		return nil
 	}
-	m.showComments()
 	said := text.Const("dismissed the comment")
 	if n > 1 {
 		said = text.Concat(text.Const("dismissed "), m.count(n))
