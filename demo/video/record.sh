@@ -7,8 +7,10 @@
 # repository of ../setup.sh. The agent is the Claude Code of this machine, with a
 # config folder of its own, and model.py on localhost answers it in place of a
 # model, so that it always does the same and nothing leaves the machine. It is
-# given what rexiew pasted. build.py then puts the recordings into page.html, at
-# the times that were taken down meanwhile, and HyperFrames makes a video of it.
+# given what rexiew pasted, and its reply goes to the comment in the recording of
+# rexiew, where the stand-in for Rex has given the same one before. build.py then puts
+# the recordings into page.html, at the times that were taken down meanwhile, and
+# HyperFrames makes a video of it.
 #
 # Nothing is lossy on the way there, and webp.py is only where it does not show:
 # text that is compressed as a film is gets rough edges.
@@ -113,6 +115,11 @@ if ! grep -q 'pay out' "$all/rexiew/rex/pasted"; then
 	echo "the review did not get to the agent, so the video would not show it" >&2
 	exit 1
 fi
+if ! grep -q '^replied ' "$all/rexiew/rex/marks"; then
+	cat "$all/rexiew/rex/replied" >&2 || true
+	echo "the reply was not saved, so the video would not show it" >&2
+	exit 1
+fi
 }
 # rexiew has to tell that it reads when the machine is busy, and sooner or later it is
 # not.
@@ -151,10 +158,15 @@ jq -n --arg look "$look" --arg shop "$box/shop" --arg key "${key: -20}" '{
 	projects: {($shop): {hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true,
 		exampleFiles: ["cart.go"], exampleFilesGeneratedAt: (now * 1000 | floor)}}
 }' >"$box/config/.claude.json"
-echo '{"tui": "fullscreen", "spinnerTipsEnabled": false}' >"$box/config/settings.json"
+echo '{"tui": "fullscreen", "spinnerTipsEnabled": false, "showTurnDuration": false}' >"$box/config/settings.json"
 cat >"$box/bin/claude" <<EOF2
 #!/bin/sh
-exec python3 '$here/drive.py' '$box' $agent_slow '$claude' --permission-mode auto --allowedTools 'Bash(go test:*)'
+exec python3 '$here/drive.py' '$box' $agent_slow '$claude' --permission-mode auto --allowedTools 'Bash(go test:*)' 'Bash(rexiew reply:*)'
+EOF2
+# The comment to reply to is in the folder of rexiew, and not in that of the agent.
+cat >"$box/bin/rexiew" <<EOF2
+#!/bin/sh
+cd '$all/rexiew/shop' && HOME='$all/rexiew/home' REX_BLOCK=agent exec '$all/rexiew.bin' "\$@"
 EOF2
 cat >"$box/start" <<EOF2
 #!/bin/sh
@@ -165,7 +177,7 @@ cd '$box/shop' && exec env -i HOME='$box' TMPDIR='$box/tmp' USER=dev SHELL=/bin/
 	CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1 \\
 	TERM=xterm-256color COLORTERM=truecolor LANG=en_US.UTF-8 PS1='\\W \\$ ' /bin/bash --noprofile --norc
 EOF2
-chmod +x "$box/bin/claude" "$box/start"
+chmod +x "$box/bin/claude" "$box/bin/rexiew" "$box/start"
 # At this size and with no space between them the letters are as wide as whole
 # pixels. Else the black behind the mascot shows as a line above each eye.
 cat >"$box/agent.tape" <<TAPE
@@ -192,7 +204,7 @@ Sleep $(times 0.5 $agent_slow)
 Type "claude"
 Sleep $(times 0.3 $agent_slow)
 Enter
-Sleep $(times 21 $agent_slow)
+Sleep $(times 23 $agent_slow)
 Hide
 TAPE
 tape agent

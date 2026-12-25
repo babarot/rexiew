@@ -50,15 +50,20 @@ t = dict(
     comment=seen["c"][0],
     sent=sent,
     fixed=sent + (fixing["fixed"] - fixing["pasted"]) / REXIEW_SLOW,
+    replied=sent + (fixing["replied"] - fixing["pasted"]) / REXIEW_SLOW,
+    find=seen["n"][0],
+    read=seen["Enter"][1],
     turn=seen["Shift+Tab"][0],
     turned=seen["Shift+Tab"][1],
-    end=seen["Shift+Tab"][1] + 3.4,
+    end=seen["Shift+Tab"][1] + 3.0,
 )
 t = {name: round(at, 2) for name, at in t.items()}
 edit = paste + clip("step5") - clip("pasted")
-print(t, f"and the agent makes its edit at {edit:.2f}")
-if abs(edit - t["fixed"]) > 0.6:
-    sys.exit("rexiew does not show the fix when the agent makes it: change the seconds in ../rex or model.py")
+reply = paste + clip("step7") - clip("pasted")
+print(t, f"and the agent makes its edit at {edit:.2f} and replies at {reply:.2f}")
+for what, by_agent, shown in ("fix", edit, t["fixed"]), ("reply", reply, t["replied"]):
+    if abs(by_agent - shown) > 0.6:
+        sys.exit(f"rexiew does not show the {what} when the agent makes it: change the seconds in ../rex or model.py")
 
 
 # The agent waits after its answer until the review gets to it, for as long as
@@ -90,7 +95,9 @@ captions = [
     caption("jump", t["jump"] - 0.2, t["comment"] - 0.7, ["]"], "Jump to the next change"),
     caption("comment", t["comment"] - 0.2, t["comment"] + 2.4, ["c"], "Comment on a line"),
     caption("send", sent - 0.4, sent + 1.3, ["s"], "Send it to the agent"),
-    caption("reload", t["fixed"] - 0.1, t["turn"] - 0.6, [], "The diff updates by itself"),
+    caption("reload", t["fixed"] - 0.1, t["replied"] - 0.05, [], "The diff updates by itself"),
+    caption("replied", t["replied"] + 0.1, t["find"] - 0.25, [], "The agent replies"),
+    caption("reply", t["find"] - 0.2, t["read"] + 2.4, ["n", "⏎"], "Read the reply at the line"),
     caption("turn", t["turn"] - 0.2, t["turned"] + 2.6, ["⇧Tab", "⇧Tab"], "See only the last turn"),
 ]
 with open(f"{HERE}/page.html") as f:

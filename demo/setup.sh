@@ -16,6 +16,7 @@ mkdir -p "$dir/bin" "$dir/rex" "$dir/home" "$dir/tmp" "$repo/cart"
 cp "$2" "$dir/bin/rexiew"
 ln -s "$(command -v git)" "$dir/bin/git"
 cp "$root/demo/rex" "$dir/rex/rex"
+cp "$root/demo/reply" "$dir/rex/reply"
 cp "$root/demo/gh" "$dir/bin/gh"
 cp "$root/demo/agent" "$dir/bin/agent"
 
@@ -186,7 +187,7 @@ func TestRedeem(t *testing.T) {
 EOF2
 
 # What the stand-in for rex has: where the agent works, how it is, and the file
-# as the agent leaves it after the review.
+# as the agent leaves it after the review. What it replies is there already.
 printf '%s' "$repo" >"$dir/rex/repository"
 echo idle >"$dir/rex/state"
 : >"$dir/rex/events"

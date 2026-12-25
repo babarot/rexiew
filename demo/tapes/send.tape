@@ -27,7 +27,7 @@ Sleep 1.2s
 
 # Both go to the agent, and Rex shows its pane
 Type "s"
-Sleep 1.2s
+Sleep 1.8s
 Hide
 Type "q"
 Sleep 500ms
@@ -35,4 +35,4 @@ Type "agent"
 Enter
 Sleep 700ms
 Show
-Sleep 4s
+Sleep 5s
