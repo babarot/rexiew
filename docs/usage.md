@@ -44,7 +44,7 @@ In a diff:
 | `e` | open the file at this line in your editor |
 | `z` `p` | hide the list of files; move it to another side. In the PR tab they do so with the info pane. |
 
-In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request has buttons at each comment, and its reviewers, labels and so on are in the folded `Info`.
+In less than 72 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request has buttons at each comment, and its reviewers, labels and so on are in the folded `Info`.
 
 `/` searches the names of the files first. `tab` goes on to what is in them:
 

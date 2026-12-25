@@ -133,7 +133,7 @@ rexiew works outside of Rex as well: `y` copies the comments, for you to paste.
 | `]` `[` | next and previous change |
 | `f` `F` | next and previous file |
 | `tab` | go to the list of files and back |
-| `shift+tab` | next scope: uncommitted, branch, last turn |
+| `shift+tab` | next scope: uncommitted, branch, last turn, and commits once you chose some |
 | `1` `2` `3` | the changes, all files, the pull request |
 | `c` | comment on the line, or on the lines chosen with `v` |
 | `s` `S` | send the comments; choose the agent first |
