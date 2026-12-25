@@ -104,7 +104,7 @@ func TestSaveAndLoad(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f, err := decodeFile(b)
+		f, err := decodeFile(b, format)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -728,6 +728,21 @@ func TestClean(t *testing.T) {
 		aged(gone+"4", 90, ""), // the one that is open
 	}
 	drop := aged(gone+"5", 31, "")
+	// What was sent goes and stays by the same rule, in the form it has.
+	for n, days := range map[string]int{"6": 31, "7": 29} {
+		set := NewSet(clock())
+		add(set, "cart.go", 1, "one")
+		sent, _ := sendAll(t, set, "s1", now, shop("cart.go"))
+		st := OpenSent(dir, gone+n, func() time.Time { return now })
+		save(t, sent, st)
+		at := now.Add(-time.Duration(days) * 24 * time.Hour)
+		if err := os.Chtimes(st.path(), at, at); err != nil {
+			t.Fatal(err)
+		}
+		if days < 30 {
+			keep = append(keep, st.name)
+		}
+	}
 	st := Open(dir, gone+"4")
 	if err := st.Clean(t.Context(), now); err != nil {
 		t.Fatal(err)

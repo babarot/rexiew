@@ -31,6 +31,9 @@ func (p *Pane) boxInside() int {
 }
 
 func (p *Pane) boxHeight(b *box) int {
+	if b.folded {
+		return 1
+	}
 	rows := len(b.rows)
 	if b.draft {
 		rows = p.draft.field.Height()
@@ -48,13 +51,16 @@ type label struct {
 	hot  bool // it waits to be pressed again
 }
 
-func (p *Pane) buttons(b *box) [2]label {
+func (p *Pane) buttons(b *box) []label {
+	if b.Sent != nil {
+		return []label{{what: dismissButton, text: text.Const("dismiss")}}
+	}
 	if b.draft {
 		cancel := label{what: cancelButton, text: text.Const("cancel")}
 		if p.asking.what == cancelButton {
 			cancel.text, cancel.hot = text.Const("click again to drop"), true
 		}
-		return [2]label{{what: saveButton, text: text.Const("save")}, cancel}
+		return []label{{what: saveButton, text: text.Const("save")}, cancel}
 	}
 	del := label{what: deleteButton, text: text.Const("delete")}
 	if p.asking.what == deleteButton && p.asking.id == b.ID {
@@ -63,7 +69,7 @@ func (p *Pane) buttons(b *box) [2]label {
 			del.text = text.Concat(key, text.Const(" again to delete"))
 		}
 	}
-	return [2]label{{what: editButton, text: text.Const("edit")}, del}
+	return []label{{what: editButton, text: text.Const("edit")}, del}
 }
 
 const dot = " · " // between two buttons
@@ -73,10 +79,10 @@ const dot = " · " // between two buttons
 func (p *Pane) buttonRows(b *box) [][]label {
 	all := p.buttons(b)
 	_, w := p.boxRoom()
-	if p.pen.Width(all[0].text)+len(dot)-1+p.pen.Width(all[1].text) > w-6 {
+	if len(all) > 1 && p.pen.Width(all[0].text)+len(dot)-1+p.pen.Width(all[1].text) > w-6 {
 		return [][]label{all[:1], all[1:]}
 	}
-	return [][]label{all[:]}
+	return [][]label{all}
 }
 
 // drawButtons draws buttons one after another, and their places.
@@ -102,12 +108,19 @@ func (p *Pane) drawButtons(b *box, lit bool, labels []label) (draw.Line, draw.Pl
 // drawBox draws the rows of a box from one up to another. cursor is where the
 // cursor of the terminal is, when that is in one of them.
 func (p *Pane) drawBox(b *box, from, to int) (rows []draw.Line, at draw.Places, cursor *draw.Point) {
+	if b.folded {
+		l, at := p.sentRow(b)
+		return []draw.Line{l}, at, nil
+	}
 	x, w := p.boxRoom()
 	on := !b.draft && p.on != "" && p.on == b.ID
 	lit := on || b.draft
 	in := p.theme.Plain
 	edge := draw.Style{Ink: p.theme.RangeSaved, Ground: in.Ground}
-	if lit {
+	switch {
+	case b.Sent != nil:
+		edge.Ink = p.sentEdge(on)
+	case lit:
 		edge.Ink = p.theme.Range
 	}
 	line := func(s string) draw.Line { return p.pen.Line(draw.Run{Text: text.Code(s), Style: edge}) }
@@ -180,13 +193,24 @@ func (p *Pane) boxTop(b *box, w int, lit bool, edge draw.Style) (draw.Line, draw
 		word = text.Const("edit")
 	}
 	name := style(in.Faint, true)
-	if lit {
+	switch {
+	case b.Sent != nil:
+		word = b.Sent.words()
+		if lit {
+			name.Ink = in.Text
+		}
+	case lit:
 		name.Ink = edge.Ink
 	}
 	faint := style(in.Faint, false)
 
 	head := []draw.Run{{Text: text.Const("╭─ "), Style: edge}, {Text: word, Style: name}}
 	var after []draw.Run
+	if b.Sent != nil && b.Sent.Change.String() != "" {
+		change := p.changeStyle(b.Sent)
+		change.Bold = true
+		after = append(after, draw.Run{Text: text.Const(dot), Style: faint}, draw.Run{Text: b.Sent.Change, Style: change})
+	}
 	if b.Stale {
 		after = append(after, draw.Run{Text: text.Const(dot), Style: faint}, draw.Run{Text: text.Const("stale"), Style: style(in.Modified, true)})
 	}
@@ -200,7 +224,7 @@ func (p *Pane) boxTop(b *box, w int, lit bool, edge draw.Style) (draw.Line, draw
 	end, places := p.pen.Line(draw.Run{Text: text.Const("─╮"), Style: edge}), draw.Places(nil)
 	if !p.narrow {
 		all := p.buttons(b)
-		l, ps := p.drawButtons(b, lit, all[:])
+		l, ps := p.drawButtons(b, lit, all)
 		if full := draw.Join(draw.Blank(1, in.Ground), l, draw.Blank(1, in.Ground), end); full.Width()+20 <= w {
 			end, places = full, ps.Move(1, 0)
 		}
@@ -238,6 +262,9 @@ func (p *Pane) bodyOf(b *box, from, to int) []draw.Line {
 	out := make([]draw.Line, 0, to-from)
 	for _, r := range rows[from:to] {
 		s := draw.Style{Ink: in.Text, Ground: in.Ground}
+		if b.Sent != nil && p.on != b.ID {
+			s.Ink = p.theme.Arrow
+		}
 		if quoted(r.Line) {
 			s.Ink = in.Faint
 		}
@@ -293,6 +320,7 @@ type zone struct {
 
 // zones are the ranges that reach into the items from one to another. Those
 // being chosen and written come first, as they are seen where ranges overlap.
+// Comments that were sent have none.
 func (p *Pane) zones(from, to int) []zone {
 	var out []zone
 	if a, b, ok := p.chosen(); ok {
@@ -301,7 +329,7 @@ func (p *Pane) zones(from, to int) []zone {
 	}
 	for i := range p.boxes {
 		b := &p.boxes[i]
-		if b.first > to || b.last < from {
+		if b.Sent != nil || b.first > to || b.last < from {
 			continue
 		}
 		m := zone{b.From, b.To, b.first, b.last, b.draft}

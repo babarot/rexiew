@@ -24,6 +24,8 @@ type Comment struct {
 	Text string
 	// Stale tells that its lines were rewritten since.
 	Stale bool
+	// Sent is set for a comment that was sent already.
+	Sent *Sent
 }
 
 // MaxComment is the most bytes a comment can be written with. It is far more
@@ -34,7 +36,9 @@ const MaxComment = 64 << 10
 type box struct {
 	Comment
 	draft bool // it is being written: its text is in the field
-	rows  []field.Row
+	// folded is for one that was sent and takes a single row.
+	folded bool
+	rows   []field.Row
 	// above and below are the first and the last line it is on, in lines, and
 	// first and last the same in items. item is its own.
 	above, below      int
@@ -135,8 +139,14 @@ func (p *Pane) makeBoxes() {
 			// What is written stands in its place.
 			add(box{Comment: d.Comment, draft: true})
 			d = nil
+		case c.Sent != nil && !p.unfolded[c.ID]:
+			add(box{Comment: c, folded: true})
 		default:
-			add(box{Comment: c, rows: field.Wrap(p.pen, c.Text, max(p.boxInside()-1, 1))})
+			says := c.Text
+			if c.Sent != nil {
+				says = c.Sent.Was + says
+			}
+			add(box{Comment: c, rows: field.Wrap(p.pen, says, max(p.boxInside()-1, 1))})
 		}
 	}
 	if d != nil {
@@ -342,13 +352,15 @@ func (p *Pane) toBox(n int) bool {
 
 // Here is the comment that rewriting and deleting are for: the one whose box
 // the cursor is on, else the first on the cursor's line. It is false where
-// there is none, and while lines are chosen.
+// there is none, and while lines are chosen. One that was sent is never here:
+// see OnSent.
 func (p *Pane) Here() (id string, ok bool) {
 	if !p.free() || p.choice.how != ByCursor {
 		return "", false
 	}
 	if p.on != "" {
-		return p.on, true
+		_, sent := p.OnSent()
+		return p.on, !sent
 	}
 	it := p.items[p.itemOf[p.cursor]]
 	if it.kind == foldItem {
@@ -356,13 +368,16 @@ func (p *Pane) Here() (id string, ok bool) {
 	}
 	if it.kind == blockItem {
 		at := int(p.itemOf[p.cursor])
-		i := slices.IndexFunc(p.boxes, func(b box) bool { return b.first <= at && at <= b.last })
+		i := slices.IndexFunc(p.boxes, func(b box) bool { return b.Sent == nil && b.first <= at && at <= b.last })
 		if i < 0 {
 			return "", false
 		}
 		return p.boxes[i].ID, true
 	}
 	for _, b := range p.boxes {
+		if b.Sent != nil {
+			continue
+		}
 		if b.has(int(it.a)) || it.b >= 0 && b.has(int(it.b)) {
 			return b.ID, true
 		}
@@ -381,6 +396,7 @@ const (
 	deleteButton
 	saveButton
 	cancelButton
+	dismissButton
 	// These are below a line.
 	commentButton
 	selectButton

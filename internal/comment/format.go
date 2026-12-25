@@ -21,8 +21,13 @@ import (
 // to it, and read the ones before: a rexiew leaves a file with a higher number
 // alone, while one that only did not know a field would drop it.
 //
-// 2 added the quote of a comment.
-const format = 2
+// 2 added the quote of a comment, and 3 what is kept of its sending. Only the
+// file of those that were sent has 3: the other one is as it was, so that a
+// rexiew from before can still send what is in it.
+const (
+	format     = 2
+	formatSent = 3
+)
 
 // errBroken is a file that cannot be understood. What is wrong with it is not
 // told: the errors of the JSON package quote what they found, which can be the
@@ -64,6 +69,15 @@ type commentJSON struct {
 	Old     string    `json:"old_text,omitempty"`
 	New     string    `json:"new_text,omitempty"`
 	Quote   anyText   `json:"quote,omitempty"`
+	Sent    *sentJSON `json:"sent,omitempty"`
+}
+
+type sentJSON struct {
+	Send   string    `json:"send"`
+	At     time.Time `json:"at"`
+	To     anyText   `json:"to"`
+	Origin string    `json:"comment"`
+	Based  bool      `json:"based,omitempty"`
 }
 
 type viewJSON struct {
@@ -108,9 +122,9 @@ func (t *anyText) UnmarshalJSON(b []byte) error {
 }
 
 // decode reads a file. Comments that known has, by how they are written, are
-// taken from there.
-func decode(b []byte, known map[string]record) (*document, error) {
-	f, err := decodeFile(b)
+// taken from there. format is the highest that is understood.
+func decode(b []byte, known map[string]record, format int) (*document, error) {
+	f, err := decodeFile(b, format)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +141,7 @@ func decode(b []byte, known map[string]record) (*document, error) {
 				return nil, err
 			}
 		}
-		if ids[r.comment.ID] {
+		if ids[r.comment.ID] || (format == formatSent) != (r.comment.Sent != nil) {
 			return nil, errBroken
 		}
 		ids[r.comment.ID] = true
@@ -136,7 +150,7 @@ func decode(b []byte, known map[string]record) (*document, error) {
 	return d, nil
 }
 
-func decodeFile(b []byte) (fileJSON, error) {
+func decodeFile(b []byte, format int) (fileJSON, error) {
 	var f fileJSON
 	err := json.Unmarshal(b, &f)
 	// In a newer form, the parts can be of any kind.
@@ -149,8 +163,8 @@ func decodeFile(b []byte) (fileJSON, error) {
 	return f, nil
 }
 
-func worktreeOf(b []byte) (string, error) {
-	f, err := decodeFile(b)
+func worktreeOf(b []byte, format int) (string, error) {
+	f, err := decodeFile(b, format)
 	if err == nil && f.Worktree == "" {
 		err = errBroken
 	}
@@ -193,8 +207,12 @@ func (d *document) record(raw json.RawMessage, plain map[string]string) (record,
 			return record{}, errBroken
 		}
 	}
+	var sent *Sent
+	if s := j.Sent; s != nil {
+		sent = &Sent{Send: s.Send, At: s.At, To: string(s.To), Origin: s.Origin, Based: s.Based}
+	}
 	return record{
-		comment: Comment{ID: j.ID, Text: string(j.Text), Created: j.Created, Updated: j.Updated, Code: c, Quote: string(j.Quote)},
+		comment: Comment{ID: j.ID, Text: string(j.Text), Created: j.Created, Updated: j.Updated, Code: c, Quote: string(j.Quote), Sent: sent},
 		raw:     raw, old: j.Old, new: j.New,
 	}, nil
 }
@@ -229,7 +247,7 @@ func hashOf(s string) string {
 
 // encode is the file for d. It writes what is not in its written form yet, and
 // drops the versions no comment is on any more.
-func (d *document) encode(worktree string) ([]byte, error) {
+func (d *document) encode(worktree string, format int) ([]byte, error) {
 	f := fileJSON{Format: format, Worktree: anyText(worktree), Texts: map[string]string{}}
 	// Hashing the same version once is enough.
 	var last [2]struct{ text, hash string }
@@ -278,6 +296,9 @@ func (r record) json() commentJSON {
 		View: viewJSON{c.Code.View.Scope, anyText(c.Code.View.Base), c.Code.View.From, c.Code.View.To},
 		Path: anyText(c.Code.Path), From: anyText(c.Code.From), Old: r.old, New: r.new, Quote: anyText(c.Quote),
 		Rows: slices.Grow([]rowJSON(nil), len(c.Code.Rows)),
+	}
+	if s := c.Sent; s != nil {
+		j.Sent = &sentJSON{s.Send, s.At, anyText(s.To), s.Origin, s.Based}
 	}
 	for _, row := range c.Code.Rows {
 		j.Rows = append(j.Rows, rowJSON{marks[row.Kind], row.Old, row.New, anyText(row.Text)})

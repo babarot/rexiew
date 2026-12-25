@@ -27,8 +27,8 @@
 │                   "c" is also                  │
 │                   keys.diff.comment; e is      │
 │                   used                         │
-│   d               delete the comment the       │
-│                   cursor is on                 │
+│   d               delete the comment, or       │
+│                   dismiss one that was sent    │
 │   ]               next change                  │
 │   [               previous change              │
 │   n               next comment                 │
@@ -116,6 +116,8 @@
 │   s               settings: save               │
 │   r               settings: drop what is not   │
 │                   saved                        │
+│   D               comments: dismiss all that   │
+│                   were sent                    │
 │   type            base branch: filter, or a    │
 │                   revision                     │
 │   esc             close                        │

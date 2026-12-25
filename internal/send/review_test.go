@@ -426,8 +426,8 @@ func TestHistory(t *testing.T) {
 	write(t, s, uncommitted, f, "\tdrop()", "\tdrop()", "three")
 	at := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
 	var h History
-	h.Add(newSent(at, Agent{App: "pi"}, nil, text.Prose{}))
-	h.Add(newSent(at, Agent{App: "claude", Tab: "docs"}, s.List(nil), text.Clean("Secret text")))
+	h.Add(newSent("s1", at, Agent{App: "pi"}, nil, text.Prose{}))
+	h.Add(newSent("s1", at, Agent{App: "claude", Tab: "docs"}, s.List(nil), text.Clean("Secret text")))
 	got := h.At(0)
 	if h.Len() != 2 || h.At(1).To.String() != "pi" || got.To.String() != "claude · docs" || !got.At.Equal(at) || got.Text.String() != "Secret text" {
 		t.Errorf("got %d sends, the latest to %v", h.Len(), got.To)

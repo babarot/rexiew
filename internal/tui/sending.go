@@ -218,7 +218,7 @@ func (m *model) deliver(to send.Agent) tea.Cmd {
 	mayEnter, noEnter := context.WithCancel(m.jobs.ctx)
 	m.out.noEnter = noEnter
 	j := send.Job{
-		Store: m.store, Comments: m.set.Copy(), To: to, Clock: time.Now,
+		Store: m.store, Record: m.sent.store, Comments: m.set.Copy(), To: to, Clock: time.Now,
 		Prefix: m.out.by.ReviewPrefix, Worktree: m.out.root,
 		Now: func(ctx context.Context, items []comment.Item) ([]comment.Now, error) {
 			nows, err := m.readNow(ctx, items)
@@ -278,7 +278,11 @@ func (m *model) onSent() tea.Cmd {
 		cmds = append(cmds, m.takeComments(r))
 	}
 	m.takeSent(s)
-	m.showComments()
+	cmds = append(cmds, m.takeRecords(s.done.Recorded))
+	if s.done.Unrecorded != nil {
+		m.addRecords(s.done.Records)
+		cmds = append(cmds, m.saveSent())
+	}
 	cmds = append(cmds, m.saveComments())
 	if s.err != nil {
 		m.log.Warn("not sent", logging.KeyError, s.err)
@@ -290,6 +294,11 @@ func (m *model) onSent() tea.Cmd {
 		m.log.Warn("the comments that were sent are still in the file", logging.KeyError, s.done.Left)
 		m.told = s.done.Left.Error() // the next save tells no more than this
 		words = text.Concat(words, text.Const(", but they are still in the file: "), text.Clean(s.done.Left.Error()).Line())
+	}
+	if err := s.done.Unrecorded; err != nil {
+		m.log.Warn("the comments that were sent are not kept yet", logging.KeyError, err)
+		m.sent.told = err.Error()
+		words = text.Concat(words, text.Const(" · "), sentUnsaved, text.Clean(err.Error()).Line())
 	}
 	cmds = append(cmds, m.say(words))
 	if m.writing() {
@@ -486,6 +495,12 @@ func (m *model) takeLast() (took bool, err error) {
 			m.set.Take(r)
 		}
 		m.takeSent(s)
+		m.sent.set.Take(s.done.Recorded)
+		if s.done.Unrecorded != nil { // keepAll tries once more
+			for _, c := range s.done.Records {
+				m.sent.set.Add(c)
+			}
+		}
 		if s.err != nil {
 			m.log.Warn("not sent before the end", logging.KeyError, s.err)
 		}

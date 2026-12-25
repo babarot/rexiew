@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// Set is the comments of a worktree that were not sent yet. None of its
-// methods waits. It is for one goroutine.
+// Set is the comments of a worktree that were not sent yet, or in a Set of
+// their own those that were. None of its methods waits. It is for one goroutine.
 //
 // What the user does changes the Set at once. Unsaved then gives it to
 // Store.Save, and Take brings in what came of that. All Results it is given

@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -16,6 +17,17 @@ import (
 
 // commentFiles are the files that hold comments in a home.
 func commentFiles(t *testing.T, home string) []string {
+	t.Helper()
+	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return strings.Contains(f, ".sent.json") })
+}
+
+// sentFiles are the files with the comments that were sent.
+func sentFiles(t *testing.T, home string) []string {
+	t.Helper()
+	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return !strings.Contains(f, ".sent.json") })
+}
+
+func allCommentFiles(t *testing.T, home string) []string {
 	t.Helper()
 	found, err := filepath.Glob(filepath.Join(home, ".local", "state", "rexiew", "comments", "*.json*"))
 	if err != nil {

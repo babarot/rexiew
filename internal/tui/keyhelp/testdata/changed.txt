@@ -10,7 +10,7 @@
 │   e               edit the comment, else open the editor                 │
 │                   config.toml: keys.diff.edit: its key is taken in the   │
 │                   same table: "c" is also keys.diff.comment; e is used   │
-│   d               delete the comment the cursor is on                    │
+│   d               delete the comment, or dismiss one that was sent       │
 │   ]               next change                                            │
 │   [               previous change                                        │
 │   n               next comment                                           │
@@ -88,6 +88,7 @@
 │   left right      settings: change the value                             │
 │   s               settings: save                                         │
 │   r               settings: drop what is not saved                       │
+│   D               comments: dismiss all that were sent                   │
 │   type            base branch: filter, or a revision                     │
 │   esc             close                                                  │
 │ ▾ this list ───────────────────────────────────────────────────────────  │

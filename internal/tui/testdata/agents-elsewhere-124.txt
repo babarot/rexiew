@@ -10,14 +10,15 @@
 │    ╭─ comment · cart.go:25 ─────────────────────────────────────────────── edit · delete ─╮ █│ │                         │
 │    │ again                                                                                │ █│ │                         │
 │    ╰──────────────────────────────────────────────────────────────────────────────────────╯ █│ │                         │
-│   26  26       if len(c.items) == 0 {                                                       █│ │                         │
-│   27  27           retur╭ send 1 comment to which agent? ──────────────────────────────────────╮                         │
-│   28  28       }        │ No agent works in this repository. These are the others in this      │                         │
-│   29  29       sum := 0 │ session.                                                             │                         │
-│   30  30       for _, it│                                                                      │                         │
-│   31     -         sum +│ ▎1  claude  idle · remote  folder unknown                            │                         │
-│       31 +         sum +│  2  claude  idle · docs                                              │                         │
-│   32  32       }        ╰──────────────────────────────────────────────────────────────────────╯                         │
+│    → sent 00:00 · no change  here                                                           █│ │                         │
+│   26  26       if len(c.╭ send 1 comment to which agent? ──────────────────────────────────────╮                         │
+│   27  27           retur│ No agent works in this repository. These are the others in this      │                         │
+│   28  28       }        │ session.                                                             │                         │
+│   29  29       sum := 0 │                                                                      │                         │
+│   30  30       for _, it│ ▎1  claude  idle · remote  folder unknown                            │                         │
+│   31     -         sum +│  2  claude  idle · docs                                              │                         │
+│       31 +         sum +╰──────────────────────────────────────────────────────────────────────╯                         │
+│   32  32       }                                                                            █│ │                         │
 │   33  33       return sum, nil                                                              █│ │                         │
 │   34  34   }                                                                                █│ │                         │
 │       35 +                                                                                  █│ │                         │
@@ -25,10 +26,9 @@
 │       37 + // the cart had the item.                                                        █│ │                         │
 │       38 + func (c *Cart) Remove(sku string) bool {                                         █│ │                         │
 │       39 +     for i, it := range c.items {                                                 █│ │                         │
-│       40 +         if it.SKU == sku {                                                       █│ │                         │
-│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                      █│ │                         │
+│       40 +         if it.SKU == sku {                                                       ││ │                         │
+│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                      ││ │                         │
 │       42 +             return true                                                          ││ │                         │
-│       43 +         }                                                                        ││ │                         │
-│       44 +     }                                                                            ↓│ │                         │
+│       43 +         }                                                                        ↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
  enter send  1-2 pick  esc close                                                                                            

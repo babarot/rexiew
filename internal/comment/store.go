@@ -30,6 +30,7 @@ const (
 	ending   = ".json"
 	badMark  = ".bad"
 	sendMark = ".sending"
+	sentMark = ".sent"
 )
 
 // ErrNewer is the error for a file that a newer rexiew wrote. It is left as it
@@ -47,6 +48,10 @@ var ErrNewer = errors.New("a newer rexiew keeps the comments of this worktree")
 // does no harm for that reason.
 type Store struct {
 	dir, worktree, name string
+	format              int
+	// now is set for the comments that were sent, which are dropped some time
+	// after that.
+	now func() time.Time
 
 	turn chan struct{} // holds one while a method runs, which guards these:
 	n    int           // counts the Results
@@ -105,12 +110,23 @@ func Open(stateDir, worktree string) *Store {
 		dir:      filepath.Join(stateDir, "comments"),
 		worktree: worktree,
 		name:     hex.EncodeToString(sum[:16]) + ending,
+		format:   format,
 		turn:     make(chan struct{}, 1),
 		done:     map[changed]int{},
 		every:    pollEvery,
 		step:     func(string) error { return nil },
 		sync:     (*os.File).Sync,
 	}
+}
+
+// OpenSent is the store of the comments of a worktree that were sent, beside that
+// of Open. They are kept for thirty days, and the latest of them when they are
+// many. now is the clock, which is time.Now but for tests.
+func OpenSent(stateDir, worktree string, now func() time.Time) *Store {
+	s := Open(stateDir, worktree)
+	s.name = strings.TrimSuffix(s.name, ending) + sentMark + ending
+	s.format, s.now = formatSent, now
+	return s
 }
 
 func (s *Store) path() string { return filepath.Join(s.dir, s.name) }
@@ -145,6 +161,9 @@ func (s *Store) load(ctx context.Context) (Result, error) {
 	s.seen, s.looked = at, true
 	if err != nil {
 		return Result{}, err
+	}
+	if s.now != nil {
+		d.expire(s.now()) // the next write has them out of the file
 	}
 	return s.result(d, nil), nil
 }
@@ -193,7 +212,11 @@ func (s *Store) exchange(ctx context.Context, c Changes) (r Result, err error) {
 	if err != nil {
 		return Result{Bad: bad}, err
 	}
-	if d.apply(c, s.done) {
+	differs := d.apply(c, s.done)
+	if s.now != nil {
+		differs = d.expire(s.now()) || differs
+	}
+	if differs {
 		if err := s.write(d); err != nil {
 			if bad == "" {
 				return Result{}, err
@@ -337,7 +360,7 @@ func (s *Store) read() (*document, stamp, error) {
 	if err != nil {
 		return nil, at, err
 	}
-	d, err := decode(b, s.known)
+	d, err := decode(b, s.known, s.format)
 	if err != nil {
 		return nil, at, fmt.Errorf("%s: %w", s.path(), err)
 	}
@@ -378,7 +401,14 @@ func (s *Store) write(d *document) error {
 		s.syncDir()
 		return nil
 	}
-	b, err := d.encode(s.worktree)
+	b, err := d.encode(s.worktree, s.format)
+	if err == nil && s.now != nil && len(b) > maxSentBytes {
+		d.fit(maxSentBytes)
+		if len(d.records) == 0 {
+			return s.write(d)
+		}
+		b, err = d.encode(s.worktree, s.format)
+	}
 	if err != nil {
 		return err
 	}
@@ -448,7 +478,8 @@ func (s *Store) sweep() {
 	}
 }
 
-// Clean removes the files of worktrees that are gone and that nobody wrote for
+// Clean removes the files of worktrees that are gone, of comments that were sent
+// too, and that nobody wrote for
 // thirty days before now. That a folder is not there is not enough: it can be
 // on a disk that is not connected. A file that cannot be understood, a newer
 // rexiew's and one that was set aside stay.
@@ -496,7 +527,11 @@ func (s *Store) Clean(ctx context.Context, now time.Time) error {
 			errs = append(errs, err)
 			continue
 		}
-		worktree, err := worktreeOf(b)
+		most := format
+		if strings.HasSuffix(e.Name(), sentMark+ending) {
+			most = formatSent
+		}
+		worktree, err := worktreeOf(b, most)
 		if err != nil {
 			continue
 		}

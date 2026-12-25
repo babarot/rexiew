@@ -360,7 +360,7 @@ func TestCommentsOverScopes(t *testing.T) {
 			w.wantTexts()
 			for range 3 {
 				w.keys("shift+tab")
-				w.wantNot("on a commit", "on a new line")
+				w.wantNot("● 1", "● 2", "● 3", "─ comment · ")
 			}
 		})
 	}
@@ -386,8 +386,8 @@ func (w *world) onItem(s string) bool {
 	if !ok {
 		return false
 	}
-	i, ok := p.item()
-	return ok && i.Text == s
+	i := p.pick()
+	return i.Text == s && !i.send
 }
 
 // TestNotStaleByScope sends a comment on lines that another scope compares with,

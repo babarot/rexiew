@@ -62,12 +62,12 @@ func (m *model) bringIn() tea.Cmd {
 		p, _ = m.readyOf(f)
 	}
 	known, prepare := !changed || m.enough(f, p), m.prepare(f)
-	if s == nil || !m.unplaced && known && (s == m.state || m.set.Len() == 0) {
+	if s == nil || !m.unplaced && known && (s == m.state || m.none()) {
 		return m.commit()
 	}
 
 	m.running = true
-	items, revision, view := m.set.List(nil), m.revision, m.view
+	items, revision, view := m.everyItem(), m.revision, m.view
 	return m.call(func(ctx context.Context) tea.Msg {
 		out := followedMsg{state: s, revision: revision, file: f, prepared: p}
 		var err error
@@ -148,7 +148,7 @@ func (m *model) onFollowed(msg followedMsg) tea.Cmd {
 		return nil
 	}
 	m.unplaced = false
-	moved := m.set.Move(msg.places)
+	moved, _ := m.move(msg.places)
 	if moved.Again {
 		m.unplaced = true
 	} else {

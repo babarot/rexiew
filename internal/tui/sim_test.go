@@ -219,6 +219,8 @@ type simulation struct {
 	// sent are the comments that an agent got, by ID and when they were last
 	// written.
 	sent map[string]bool
+	// dismissed are those of sent whose record the user dismissed.
+	dismissed map[string]bool
 	// pulls is how many states the pull request had, and quotes the comments that
 	// quote it and were looked at, by ID.
 	pulls  int
@@ -246,7 +248,7 @@ const simEnd = "old\n"
 var simOld = numbered("same", 30) + simEnd
 
 func simKeys() []string {
-	keys := []string{"s", "s", "s", "S", "S", "1", "2", "1", "2", "1", "2", "C", "y", "enter", "enter", "esc", "tab", "?", "z", "space", "c", "c", "d", "d", "shift+enter", "backspace", "ctrl+w"}
+	keys := []string{"s", "s", "s", "S", "S", "1", "2", "1", "2", "1", "2", "C", "y", "enter", "enter", "esc", "tab", "?", "z", "space", "c", "c", "d", "d", "D", "D", "shift+enter", "backspace", "ctrl+w"}
 	for _, d := range keymap.Defs() {
 		if d.Action != keymap.QuitDiscard {
 			keys = append(keys, d.Keys...)
@@ -306,7 +308,7 @@ func (s *simulation) step() {
 	case n < 40:
 		keys := simKeys()
 		if s.sending {
-			keys = []string{"shift+tab", "G", "c", "enter", "s", "s", "s", "s", "s", "S", "1", "2", "j", "k", "f", "n", "C", "y", "esc", "esc", "1", "2", "2"}
+			keys = []string{"shift+tab", "G", "c", "enter", "s", "s", "s", "s", "s", "S", "1", "2", "j", "k", "f", "n", "C", "y", "esc", "esc", "1", "2", "2", "d", "D"}
 		}
 		if s.reading {
 			keys = []string{"m", "m", "m", "m", "m", "m", "c", "enter", "enter", "j", "j", "k", "g", "]", "[", "n", "N", "v", "e", "d", "f", "ctrl+d", "ctrl+u", "esc", "shift+tab", "shift+tab"}
@@ -896,7 +898,7 @@ func (s *simulation) noneTwice() (now map[string]bool) {
 	s.m.out.over <- o
 	now = map[string]bool{}
 	for _, c := range o.done.Comments {
-		key := c.ID + c.Updated.String() + c.Text // the clock can stand still between two versions
+		key := sentKey(c) // with the text, as the clock can stand still between two versions
 		if s.sent[key] {
 			s.t.Fatalf("%q was sent twice", c.Text)
 		}
@@ -924,6 +926,9 @@ func (s *simulation) quiet() {
 	s.notes.mu.Lock()
 	s.notes.err, s.notes.wait = nil, 0
 	s.notes.mu.Unlock()
+	s.record.mu.Lock()
+	s.record.err, s.record.wait = nil, 0
+	s.record.mu.Unlock()
 	s.rex.set(func() { s.rex.slow, s.rex.pasting, s.rex.fails = 0, 0, nil })
 	s.pass(3 * time.Second) // for a slow one that is still to fail
 	s.pass(saveRetry)
@@ -957,6 +962,7 @@ func (s *simulation) quiet() {
 		m.closePopup()
 		s.placed()
 		s.sameInFile()
+		s.recorded()
 		return
 	}
 	// What was read of a scope before one left it can come once one is back. It
@@ -999,6 +1005,7 @@ func (s *simulation) quiet() {
 	m.closePopup()
 	s.placed()
 	s.sameInFile()
+	s.recorded()
 	if m.state == nil || len(m.state.Files) == 0 {
 		if m.shown.Path != "" {
 			s.t.Errorf("%s is shown, and nothing changed", m.shown.Path)
@@ -1082,11 +1089,71 @@ func (s *simulation) quietFiles() {
 		s.t.Errorf("%q is chosen and %q shown, not as it is", m.chosen.Path, m.shown.Path)
 	}
 	s.rendersRight()
-	if len(files) > 0 && len(m.boxes()) != m.set.Count(m.seen())[m.shown.Path] {
-		s.t.Errorf("%d comments are shown of %d", len(m.boxes()), m.set.Count(m.seen())[m.shown.Path])
+	if len(files) > 0 {
+		s.boxed()
 	}
 	s.placed()
 	s.sameInFile()
+}
+
+// boxed fails unless the pane has every comment on the file it shows.
+func (s *simulation) boxed() {
+	s.t.Helper()
+	m := s.m
+	unsent, sent := 0, 0
+	for _, b := range m.boxes() {
+		if b.Sent == nil {
+			unsent++
+		} else {
+			sent++
+		}
+	}
+	if want := m.set.Count(m.seen())[m.shown.Path]; unsent != want {
+		s.t.Errorf("%d comments are shown of %d", unsent, want)
+	}
+	want := 0
+	if m.settings.Diff.SentComments {
+		want = m.sent.set.Count(m.seen())[m.shown.Path]
+	}
+	if sent != want {
+		s.t.Errorf("%d comments that were sent are shown of %d", sent, want)
+	}
+}
+
+// recorded fails unless every comment that was sent is kept, on the screen and
+// in the file, but for those that were dismissed.
+func (s *simulation) recorded() {
+	s.t.Helper()
+	next := comment.NewSet(time.Now)
+	r, err := s.record.other.Load(context.Background())
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	next.Take(r)
+	for name, set := range map[string]*comment.Set{"screen": s.m.sent.set, "file": next} {
+		there := map[string]bool{}
+		for _, i := range set.List(nil) {
+			if there[sentKey(i.Comment)] {
+				s.t.Errorf("%q is there twice in the %s", i.Text, name)
+			}
+			there[sentKey(i.Comment)] = true
+		}
+		for key := range s.sent {
+			if there[key] == s.dismissed[key] {
+				s.t.Errorf("%q was sent; in the %s %v, dismissed %v", key, name, there[key], s.dismissed[key])
+			}
+		}
+	}
+}
+
+// sentKey tells one version of a comment that was sent from all others, as
+// simulation.sent has it.
+func sentKey(c comment.Comment) string {
+	id := c.ID
+	if c.Sent != nil {
+		id = c.Sent.Origin
+	}
+	return id + c.Updated.String() + c.Text
 }
 
 // placed fails unless every comment is where a look at all scopes finds it,
@@ -1096,7 +1163,7 @@ func (s *simulation) placed() {
 	if s.m.tab == changesTab && !s.m.noTurn() && (s.state == nil || s.state.TooMany > 0 || errors.Is(s.err, git.ErrTreeGone) || s.lostTurn()) {
 		return // nothing on the screen tells of the files
 	}
-	items := s.m.set.List(nil)
+	items := s.m.everyItem()
 	var nows []comment.Now
 	for _, v := range append(viewsOf(comment.Untold(items)), uncommitted) {
 		if scopeOf(v) == nil || v.Scope == comment.LastTurn && s.turned[v.From] == nil {
@@ -1104,14 +1171,22 @@ func (s *simulation) placed() {
 		}
 		nows = append(nows, now(v, commentedAll(s.compared(scopeOf(v)).Files), items, s.tree))
 	}
-	want := s.m.set.Copy()
+	want, sent := s.m.set.Copy(), s.m.sent.set.Copy()
 	p, err := comment.Follow(context.Background(), items, nows...)
 	if err != nil {
 		s.t.Fatal(err)
 	}
 	want.Move(p)
+	sent.Move(p)
 	for _, i := range items {
-		if w, _ := want.Get(i.ID); w.Place.Stale != i.Place.Stale || !i.Place.Stale && w.Place.New != i.Place.New {
+		w, unsent := want.Get(i.ID)
+		if !unsent {
+			w, _ = sent.Get(i.ID)
+		}
+		if w.Place.Change != i.Place.Change {
+			s.t.Errorf("what became of %q is %v, and its scope has %v", i.Text, i.Place.Change, w.Place.Change)
+		}
+		if w.Place.Stale != i.Place.Stale || !i.Place.Stale && w.Place.New != i.Place.New {
 			s.t.Errorf("%q of %+v is at %+v, and its scope has it at %+v", i.Text, i.Code.View, i.Place, w.Place)
 		}
 	}
@@ -1122,9 +1197,10 @@ func (s *simulation) placed() {
 func (s *simulation) saves() string {
 	// The other rexiew below can wait for a save, which needs this lock.
 	set := func(err error, wait time.Duration) {
-		s.notes.mu.Lock()
-		defer s.notes.mu.Unlock()
-		s.notes.err, s.notes.wait = err, wait
+		n := []*notes{s.notes, s.record}[s.rnd.IntN(2)]
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		n.err, n.wait = err, wait
 	}
 	switch s.rnd.IntN(6) {
 	case 0:
@@ -1194,6 +1270,7 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 	for _, i := range m.set.List(nil) {
 		before[i.ID] = i.Text
 	}
+	kept := m.sent.set.List(nil)
 	return func() {
 		s.t.Helper()
 		s.newsInPlace(said)
@@ -1221,6 +1298,20 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 		pressed := slices.ContainsFunc(held[:len(held)-min(len(m.held), len(held))], func(k heldKey) bool { return k.name == "d" || k.name == "v" })
 		if gone > 1 || gone == 1 && m.message.text.String() != "comment deleted" && !pressed {
 			s.t.Fatalf("%d comments are gone after %T %v", gone, msg, msg)
+		}
+		gone = 0
+		for _, i := range kept {
+			if _, ok := m.sent.set.Get(i.ID); !ok {
+				gone++
+				if s.dismissed == nil {
+					s.dismissed = map[string]bool{}
+				}
+				s.dismissed[sentKey(i.Comment)] = true
+			}
+		}
+		pressed = pressed || slices.ContainsFunc(held, func(k heldKey) bool { return k.name == "D" })
+		if gone > 0 && !strings.HasPrefix(m.message.text.String(), "dismissed ") && !pressed {
+			s.t.Fatalf("%d comments that were sent are gone after %T %v", gone, msg, msg)
 		}
 	}
 }

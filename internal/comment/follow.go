@@ -251,9 +251,14 @@ func (i Item) on(f File, v View, t tracks) Place {
 				}
 			}
 		}
+		if i.Sent != nil && i.Sent.Based && f.Path == i.Code.Path {
+			p.Change = t.get(i.Code.New, to.Text).change(r.New)
+		}
 	}
 	if !ok {
-		return i.gone(f.Path)
+		gone := i.gone(f.Path)
+		gone.Change = p.Change
+		return gone
 	}
 	return p
 }

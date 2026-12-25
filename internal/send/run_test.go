@@ -38,7 +38,10 @@ type pane struct {
 	dir   string
 	store *comment.Store
 	set   *comment.Set
-	now   comment.File // cart.go as it is on the disk
+	// record is the file of the comments that were sent, and kept what is in it.
+	record Record
+	kept   *comment.Set
+	now    comment.File // cart.go as it is on the disk
 	// atNow and atPaste run in the middle of a send.
 	atNow, atPaste func()
 	fails          error // the error of a paste
@@ -49,6 +52,7 @@ func open(dir string) *pane {
 	nothing := func() {}
 	return &pane{
 		dir: dir, store: comment.Open(dir, "/shop"), set: comment.NewSet(time.Now),
+		record: comment.OpenSent(dir, "/shop", time.Now), kept: comment.NewSet(time.Now),
 		now: file("cart.go", cartOld, cartNew), atNow: nothing, atPaste: nothing,
 	}
 }
@@ -68,7 +72,7 @@ func (p *pane) save(ctx context.Context) error {
 
 func (p *pane) job() Job {
 	return Job{
-		Store: p.store, Comments: p.set.Copy(), To: Agent{App: "claude"}, Worktree: "/shop", Clock: time.Now,
+		Store: p.store, Record: p.record, Comments: p.set.Copy(), To: Agent{App: "claude"}, Worktree: "/shop", Clock: time.Now,
 		Now: func(context.Context, []comment.Item) ([]comment.Now, error) {
 			p.atNow()
 			return []comment.Now{{View: uncommitted, Files: []comment.File{p.now}}}, nil
@@ -100,6 +104,7 @@ func (p *pane) took(d Done) {
 		p.set.Take(r)
 	}
 	p.set.DeleteUnchanged(d.Comments)
+	p.kept.Take(d.Recorded)
 	if d.Sent != nil {
 		p.history.Add(*d.Sent)
 	}
@@ -198,7 +203,9 @@ func TestSend(t *testing.T) {
 	}
 	check(t, "on the other screen", other.says(), "")
 	check(t, "sent in all", got(t, dir), "one|two|three")
-	if left, _ := filepath.Glob(filepath.Join(dir, "comments", "[^.]*")); len(left) != 0 {
+	left, _ := filepath.Glob(filepath.Join(dir, "comments", "[^.]*"))
+	left = slices.DeleteFunc(left, func(p string) bool { return strings.HasSuffix(p, ".sent.json") })
+	if len(left) != 0 {
 		t.Errorf("left behind: %v", left)
 	}
 }

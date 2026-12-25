@@ -645,7 +645,7 @@ func TestReleaseCheck(t *testing.T) {
 		w.files(shop()...)
 		w.shelf.set(func() { w.shelf.latest = "0.2.0" })
 		looks := w.shelf.looks
-		last := append(strings.Split(","+strings.Repeat("j", 13), ""), "l")
+		last := append(strings.Split(","+strings.Repeat("j", 14), ""), "l")
 		w.keys(last...)
 		w.want("● release.check")
 		w.settle()

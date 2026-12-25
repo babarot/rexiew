@@ -37,9 +37,9 @@ func TestProgramSettings(t *testing.T) {
 	p.press(x, y)
 	p.release(x, y)
 	p.wants("theme.mode", "Values apply as you change them.")
-	p.types("jjjjjj\x1b[C") // panes.frame
+	p.types("jjjjjjj\x1b[C") // panes.frame
 	p.wants("‹ square ›", "● panes.frame", "┌", "1 setting not saved.")
-	p.types("jlkkkhh") // file_list.position, then diff.wrap twice
+	p.types("jlkkkkhh") // file_list.position, then diff.wrap twice
 	p.wants("‹ left ›")
 	p.types("\x1b")
 	p.wants("● 2 settings not saved")

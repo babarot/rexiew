@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/x/term"
 
@@ -111,6 +112,7 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 		Browser:    web,
 		Colorer:    colorer(colors),
 		Comments:   comment.Open(stateDir, repo.Root()),
+		Sent:       comment.OpenSent(stateDir, repo.Root(), time.Now),
 		Worktree:   repo,
 		Search:     repo,
 		Editor:     editors,

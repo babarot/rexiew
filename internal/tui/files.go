@@ -460,7 +460,7 @@ func (m *model) readWhole() tea.Cmd {
 	ctx, n := m.asked.begin(m.jobs.ctx)
 	out := wholeMsg{request: n, revision: m.revision}
 	renders := m.rendered && changes.IsMarkdown(path)
-	items := slices.DeleteFunc(m.set.List(nil), func(i comment.Item) bool { return i.Place.Path != path || !i.Code.Now() })
+	items := slices.DeleteFunc(m.everyItem(), func(i comment.Item) bool { return i.Place.Path != path || !i.Code.Now() })
 	return m.jobs.run(func() tea.Msg {
 		out.entry, out.err = m.all.from.Read(ctx, path)
 		if ctx.Err() != nil { // another file was asked for
@@ -505,8 +505,8 @@ func (m *model) onWhole(msg wholeMsg) tea.Cmd {
 	m.all.followed = ""
 	if msg.text != nil {
 		m.all.followed = msg.entry.Path
-		moved := m.set.Move(msg.places)
-		m.strayed = m.strayed || len(moved.Files) > 0
+		moved, strayed := m.move(msg.places)
+		m.strayed = m.strayed || strayed
 		for _, i := range msg.followed {
 			delete(m.lost, i.ID)
 		}

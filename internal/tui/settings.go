@@ -45,7 +45,7 @@ func offered() []config.Setting {
 	all := config.All()
 	var out []config.Setting
 	for _, name := range []string{
-		"theme.mode", "theme.dark", "theme.light", "diff.view", "diff.wrap", "diff.signs", "panes.frame",
+		"theme.mode", "theme.dark", "theme.light", "diff.view", "diff.wrap", "diff.signs", "diff.sent_comments", "panes.frame",
 		"file_list.position", "pr_info.position", "start.scope", "start.markdown", "agent.focus_after_send", "agent.submit_after_send", "release.check",
 	} {
 		if i := slices.IndexFunc(all, func(d config.Setting) bool { return d.Name == name }); i >= 0 {
@@ -179,7 +179,11 @@ func (m *model) settle(was config.Settings, here bool) tea.Cmd {
 	bring(&d.Wrap, was.Diff.Wrap, now.Diff.Wrap)
 	bring(&d.Signs, was.Diff.Signs, now.Diff.Signs)
 	bring(&d.ScrollOff, was.Diff.ScrollOff, now.Diff.ScrollOff)
+	bring(&d.SentComments, was.Diff.SentComments, now.Diff.SentComments)
 	m.diff.SetSettings(d)
+	if now.Diff.SentComments != was.Diff.SentComments {
+		m.showComments()
+	}
 	if p, ok := m.over.(*searchPopup); ok {
 		p.preview.pane.SetSettings(m.previewed())
 	}

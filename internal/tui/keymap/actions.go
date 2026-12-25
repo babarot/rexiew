@@ -77,6 +77,8 @@ const (
 	// These two are read only in the settings.
 	SaveSettings   Action = "save-settings"
 	RevertSettings Action = "revert-settings"
+	// DismissAll is read only in the list of comments.
+	DismissAll Action = "dismiss-all"
 )
 
 // Table is the table of the config file an action's keys are written in.
@@ -173,7 +175,7 @@ func Defs() []Def {
 
 		{Comment, KeysDiff, false, []string{"c"}, "comment on the line, or on the selection"},
 		{Edit, KeysDiff, false, []string{"e"}, "edit the comment, else open the editor"},
-		{Delete, KeysDiff, false, []string{"d"}, "delete the comment the cursor is on"},
+		{Delete, KeysDiff, false, []string{"d"}, "delete the comment, or dismiss one that was sent"},
 		{NextChange, KeysDiff, false, []string{"]"}, "next change"},
 		{PrevChange, KeysDiff, false, []string{"["}, "previous change"},
 		{NextComment, KeysDiff, false, []string{"n"}, "next comment"},
@@ -220,6 +222,9 @@ var settingsKeys = []FixedKey{
 	{Key: "s", Action: SaveSettings}, {Key: "r", Action: RevertSettings},
 	{Key: "left", Action: ScrollLeft}, {Key: "right", Action: ScrollRight},
 }
+
+// commentsKeys are the keys that are fixed in the list of comments.
+var commentsKeys = []FixedKey{{Key: "D", Action: DismissAll}}
 
 // filterMoves are the keys that move in a list below a line to write in.
 var filterMoves = []FixedKey{

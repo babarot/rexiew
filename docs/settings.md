@@ -35,6 +35,7 @@ A mistake never keeps rexiew from starting. The setting with the mistake has its
 | `diff.wrap` | `true` | `,` | wrap long lines; without it they are cut and scroll sideways |
 | `diff.signs` | `true` | `,` | mark changed lines with + and -; without it, with a bar |
 | `diff.scrolloff` | `3` | | the lines to keep in sight above and below the cursor |
+| `diff.sent_comments` | `true` | `,` | show the comments that were sent below their lines, with whether the lines changed since; without it, only in the list that `C` opens |
 | `panes.frame` | `"rounded"` | `,` | the frame around the panes: `none`, `rounded` or `square` |
 | `file_list.position` | `"right"` | `,` | where the list of files is: `right`, `left`, `top` or `bottom` |
 | `file_list.width` | | | the columns of the list on the left or right, 16 or more, until you resize it. By itself it takes 22% of the screen, 24 at least and 40 at most. |

@@ -70,6 +70,8 @@ func fixedIn(in Place) []FixedKey {
 		out = append(out, filterMoves...)
 	case InSettings:
 		out = append(out, settingsKeys...)
+	case InComments:
+		out = append(out, commentsKeys...)
 	}
 	return out
 }

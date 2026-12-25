@@ -130,10 +130,10 @@ func (m *model) switchTab(t tab, to trip) tea.Cmd {
 // is brought in right after it.
 func (m *model) backToChanges() tea.Cmd {
 	m.leaveAll()
-	m.unplaced = m.unplaced || m.set.Len() > 0
+	m.unplaced = m.unplaced || !m.none()
 	if m.strayed {
 		// They are shown again once they are followed to these lines.
-		for _, i := range m.set.List(nil) {
+		for _, i := range m.everyItem() {
 			if i.Code.Now() {
 				m.lost[i.ID] = true
 			}

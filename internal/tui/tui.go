@@ -84,6 +84,14 @@ type Comments interface {
 	LockSend() (unlock func(), err error)
 }
 
+// Records is the file with the comments that were sent, which other rexiew can
+// write to as well. Every method can block.
+type Records interface {
+	Load(ctx context.Context) (comment.Result, error)
+	Save(ctx context.Context, c comment.Changes) (comment.Result, error)
+	Next(ctx context.Context) (comment.Result, error)
+}
+
 // Worktree reads a file that did not change, for the comments on it.
 type Worktree interface {
 	ReadFile(path string) (git.Content, git.Skip, error)
@@ -115,6 +123,8 @@ type Options struct {
 	Turns Turns
 
 	Comments Comments
+	// Sent keeps the comments once they are sent.
+	Sent     Records
 	Worktree Worktree
 	Search   Searcher
 	Editor   Editor

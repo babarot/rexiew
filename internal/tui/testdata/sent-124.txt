@@ -7,28 +7,28 @@
 │   24     - // Total adds up the prices of the items.                                        █│ │ M README.md     +60 -45 │
 │       24 + // Total adds up the price times the quantity of each item.                      █│ │                         │
 │   25  25   func (c *Cart) Total() (int, error) {                                            █│ │                         │
-│   26  26       if len(c.items) == 0 {                                                       █│ │                         │
-│   27  27           return 0, ErrEmpty                                                       █│ │                         │
-│   28  28       }      ╭ Comments (1) · sent 2 ───────────────────────────────────────────────────╮                       │
-│▎  29  29       sum := │ cart/cart.go  1                                                          │                       │
-│    ╭─ comment · cart.g│ ▎ 29             fourth                                                  │                       │
-│    │ fourth           │                                                                          │                       │
-│    ╰──────────────────│ sent  until rexiew quits                                                 │                       │
-│   30  30       for _, │   01:00  → claude · cart-total  1 comment                                │                       │
-│   31     -         sum│    cart.go:25         third                                              │                       │
-│       31 +         sum│   00:00  → claude · cart-total  2 comments                               │                       │
-│   32  32       }      │    cart.go:25         second                                             │                       │
-│   33  33       return │    cart.go:38         first                                              │                       │
-│   34  34   }          ╰──────────────────────────────────────────────────────────────────────────╯                       │
+│    → sent 00:00 · no change  second                                                         █│ │                         │
+│    → sent 01:00 · no change  third                                                          █│ │                         │
+│   26  26       if len(╭ Comments (1) · sent 3 ───────────────────────────────────────────────────╮                       │
+│   27  27           ret│ cart/cart.go  1                                                          │                       │
+│   28  28       }      │ ▎ 29             fourth                                                  │                       │
+│▎  29  29       sum := │                                                                          │                       │
+│    ╭─ comment · cart.g│ sent  for 30 days, or until you dismiss them                             │                       │
+│    │ fourth           │   01:00  → claude · cart-total  1 comment                                │                       │
+│    ╰──────────────────│    cart.go:25        no change      third                                │                       │
+│   30  30       for _, │   00:00  → claude · cart-total  2 comments                               │                       │
+│   31     -         sum│    cart.go:25        no change      second                               │                       │
+│       31 +         sum│    cart.go:38        no change      first                                │                       │
+│   32  32       }      ╰──────────────────────────────────────────────────────────────────────────╯                       │
+│   33  33       return sum, nil                                                              █│ │                         │
+│   34  34   }                                                                                █│ │                         │
 │       35 +                                                                                  █│ │                         │
 │       36 + // Remove takes the item with the SKU out of the cart. It reports whether        █│ │                         │
 │       37 + // the cart had the item.                                                        █│ │                         │
-│       38 + func (c *Cart) Remove(sku string) bool {                                         █│ │                         │
-│       39 +     for i, it := range c.items {                                                 █│ │                         │
-│       40 +         if it.SKU == sku {                                                       █│ │                         │
-│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                      █│ │                         │
-│       42 +             return true                                                          ││ │                         │
-│       43 +         }                                                                        ││ │                         │
-│       44 +     }                                                                            ↓│ │                         │
+│       38 + func (c *Cart) Remove(sku string) bool {                                         ││ │                         │
+│    → sent 00:00 · no change  first                                                          ││ │                         │
+│       39 +     for i, it := range c.items {                                                 ││ │                         │
+│       40 +         if it.SKU == sku {                                                       ││ │                         │
+│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                      ↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- enter jump  e edit  d delete  s send 1  y copy  esc close                                                                  
+ enter jump  e edit  d delete  s send 1  y copy  D dismiss all 3  esc close                                                 

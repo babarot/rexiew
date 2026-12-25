@@ -154,10 +154,13 @@ func (m *model) arrive() tea.Cmd {
 	var cmd tea.Cmd
 	switch {
 	case !here:
-	case !m.diff.ToComment(t.id):
+	case m.diff.ToComment(t.id):
+		if t.edit {
+			cmd = m.rewrite(t.id)
+		}
+	case m.toSentLine(t.id):
+	default:
 		cmd = m.say(text.Const("the lines of this comment are not shown"))
-	case t.edit:
-		cmd = m.rewrite(t.id)
 	}
 	m.cancel() // which has nothing to drop when the comment is open
 	return cmd

@@ -9,8 +9,8 @@
 │                   the selection                │
 │   e               edit the comment, else open  │
 │                   the editor                   │
-│   d               delete the comment the       │
-│                   cursor is on                 │
+│   d               delete the comment, or       │
+│                   dismiss one that was sent    │
 │   ]               next change                  │
 │   [               previous change              │
 │   n               next comment                 │
@@ -27,7 +27,7 @@
 │ ▸ the file list (2) · not on a narrow screen   │
 │ ▸ anywhere (28) ─────────────────────────────  │
 │ ▸ writing a comment (3) · only while writing   │
-│ ▸ a popup (9) · only in a popup ─────────────  │
+│ ▸ a popup (10) · only in a popup ────────────  │
 │ ▸ this list (8) ─────────────────────────────  │
 │ ▸ mouse (9) ─────────────────────────────────  │
 │                                                │

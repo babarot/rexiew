@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"image/color"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/send"
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 )
@@ -18,17 +20,23 @@ const (
 	listedWidth = 76 // columns of the list of comments, with its frame
 	// whereWide and whereNarrow are the columns that tell the lines.
 	whereWide, whereNarrow = 14, 6
-	// partWide and partNarrow are those for a comment that was sent.
-	partWide, partNarrow = 18, 10
+	// sentWide and sentNarrow are those for a comment that was sent, and
+	// changeWide is for what became of its lines.
+	sentWide, sentNarrow = 17, 10
+	changeWide           = 14
 )
 
-// commentsPopup is the list of all comments, file by file, and below them what
-// was sent.
+// commentsPopup is the list of all comments, file by file, and below them those
+// that were sent, send by send.
 type commentsPopup struct {
-	m     *model
-	items []comment.Item
-	sends int // how many there were
-	at    int // what is chosen: a comment, or past those a send, the latest first
+	m      *model
+	picks  []listedPick
+	unsent int // how many of picks are comments to be sent, which come first
+	sent   int // how many are comments that were sent
+	at     int // what is chosen
+	// asked are the comments that a second press dismisses. Those that another
+	// rexiew sends meanwhile were not in the number the user was told.
+	asked []string
 	// clicks are those on a comment, by its ID. The second one goes to it.
 	clicks twice[string]
 
@@ -36,28 +44,37 @@ type commentsPopup struct {
 	width, height int
 }
 
-// listedTarget is a comment in the list.
-type listedTarget struct{ id string }
+// listedPick is what can be chosen: a comment, or a send, which has the ID of the
+// send and its first comment.
+type listedPick struct {
+	id   string
+	send bool
+	of   int // for a send, how many of its comments there are
+	comment.Item
+}
 
-// sentTarget is a send in the list, by its number from the latest.
-type sentTarget struct{ n int }
+// listedTarget is a comment or a send in the list.
+type listedTarget struct{ id string }
 
 // openComments opens the list, on the comment the cursor is on or the next
 // one.
 func (m *model) openComments() tea.Cmd {
-	if m.set.Len() == 0 && m.out.history.Len() == 0 {
+	p := &commentsPopup{m: m}
+	if !p.reload() {
 		return m.say(text.Const("no comments yet"))
 	}
 	m.looking.due = true // what they are compared with may have moved
-	p := &commentsPopup{m: m, items: m.set.List(m.list.Paths()), sends: m.out.history.Len()}
 	m.openPopup(p)
 	if m.current() {
 		c, _ := m.diff.Cursor()
+		if p.choose(c.Comment) {
+			return nil
+		}
 		for _, b := range m.page.Boxes { // from the top down
 			if m.lost[b.ID] {
 				continue
 			}
-			if c.Comment == b.ID || c.Comment == "" && b.To >= c.Row {
+			if b.To >= c.Row {
 				p.choose(b.ID)
 				break
 			}
@@ -67,78 +84,109 @@ func (m *model) openComments() tea.Cmd {
 }
 
 func (p *commentsPopup) choose(id string) bool {
-	i := slices.IndexFunc(p.items, func(i comment.Item) bool { return i.ID == id })
+	i := slices.IndexFunc(p.picks, func(l listedPick) bool { return l.id == id })
 	if i >= 0 {
 		p.at = i
 	}
 	return i >= 0
 }
 
-// reload takes the comments and the sends as they are now, and reports whether
-// there are any.
+// reload takes the comments as they are now, and reports whether there are any.
 func (p *commentsPopup) reload() bool {
-	it, onItem := p.item()
-	fromLast := p.len() - p.at
-	p.items, p.sends = p.m.set.List(p.m.list.Paths()), p.m.out.history.Len()
-	switch {
-	case !onItem:
-		p.at = p.len() - fromLast // a new send comes before the others
-	case !p.choose(it.ID) && len(p.items) > 0:
-		p.at = min(p.at, len(p.items)-1)
-	case len(p.items) == 0:
-		p.at = 0
+	was, unsent := p.pick(), p.at < p.unsent
+	p.picks = nil
+	for _, i := range p.m.set.List(p.m.list.Paths()) {
+		p.picks = append(p.picks, listedPick{id: i.ID, Item: i})
 	}
-	p.at = max(min(p.at, p.len()-1), 0)
-	return p.len() > 0
+	p.unsent = len(p.picks)
+	items := p.m.sentItems()
+	p.sent = len(items)
+	// By send, the latest first, and each as the others are.
+	slices.SortStableFunc(items, func(a, b comment.Item) int {
+		return cmp.Or(b.Sent.At.Compare(a.Sent.At), strings.Compare(a.Sent.Send, b.Sent.Send))
+	})
+	head := 0
+	for n, i := range items {
+		if n == 0 || items[n-1].Sent.Send != i.Sent.Send {
+			head = len(p.picks)
+			p.picks = append(p.picks, listedPick{id: i.Sent.Send, send: true, Item: i})
+		}
+		p.picks[head].of++
+		p.picks = append(p.picks, listedPick{id: i.ID, Item: i})
+	}
+	last := len(p.picks) - 1
+	if unsent && p.unsent > 0 {
+		last = p.unsent - 1
+	}
+	if !p.choose(was.id) {
+		p.at = max(min(p.at, last), 0)
+	}
+	return len(p.picks) > 0
 }
 
-func (p *commentsPopup) len() int { return len(p.items) + p.sends }
-
-// item is the comment that is chosen, when one is.
-func (p *commentsPopup) item() (comment.Item, bool) {
-	if p.at >= len(p.items) {
-		return comment.Item{}, false
+// pick is what is chosen.
+func (p *commentsPopup) pick() listedPick {
+	if p.at >= len(p.picks) {
+		return listedPick{}
 	}
-	return p.items[p.at], true
-}
-
-// sent is the number of the send that is chosen, when one is.
-func (p *commentsPopup) sent() (int, bool) {
-	n := p.at - len(p.items)
-	return n, n >= 0 && n < p.sends
+	return p.picks[p.at]
 }
 
 func (p *commentsPopup) keys() keymap.Place { return keymap.InComments }
 
 func (p *commentsPopup) hints() []hint {
 	h := func(a keymap.Action, what text.Line) hint { return p.m.hint(a, p.keys(), what) }
-	if p.m.asking.what == askListed {
+	switch p.m.asking.what {
+	case askAll:
+		return []hint{h(keymap.DismissAll, dismissAll(len(p.asked))), h(keymap.Escape, text.Const("keep"))}
+	case askListed:
 		return []hint{h(keymap.Delete, text.Const("delete")), h(keymap.Escape, text.Const("keep"))}
 	}
 	var send hint
-	if n := len(p.items); n > 0 && !p.m.noAgent() {
+	if n := p.unsent; n > 0 && !p.m.noAgent() {
 		send = h(keymap.Send, p.m.tapWords(text.Concat(text.Const("send "), text.Int(n)),
 			text.Concat(text.Const("tap again to send "), text.Int(n))))
 	}
-	if _, ok := p.sent(); ok {
-		return []hint{h(keymap.Copy, text.Const("copy again")), send, h(keymap.Escape, text.Const("close"))}
+	var all hint
+	if p.sent > 0 {
+		all = h(keymap.DismissAll, dismissAll(p.sent))
+	}
+	leave := h(keymap.Escape, text.Const("close"))
+	switch on := p.pick(); {
+	case on.send:
+		var again hint
+		if _, ok := p.m.sendOf(on.id); ok {
+			again = h(keymap.Copy, text.Const("copy again"))
+		}
+		return []hint{again, all, leave}
+	case on.Sent != nil:
+		return []hint{h(keymap.Enter, text.Const("jump")), h(keymap.Delete, text.Const("dismiss")), all, leave}
 	}
 	return []hint{h(keymap.Enter, text.Const("jump")), h(keymap.Edit, text.Const("edit")),
-		h(keymap.Delete, text.Const("delete")), send, h(keymap.Copy, text.Const("copy")), h(keymap.Escape, text.Const("close"))}
+		h(keymap.Delete, text.Const("delete")), send, h(keymap.Copy, text.Const("copy")), all, leave}
+}
+
+func dismissAll(n int) text.Line { return text.Concat(text.Const("dismiss all "), text.Int(n)) }
+
+// sendOf is what the agent got in a send, when rexiew was started before that.
+func (m *model) sendOf(id string) (send.Sent, bool) {
+	for n := range m.out.history.Len() {
+		if s := m.out.history.At(n); s.ID == id {
+			return s, true
+		}
+	}
+	return send.Sent{}, false
 }
 
 func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 	asked := p.m.asking
 	p.m.unask()
 	p.clicks.stop()
-	it, _ := p.item()
-	id := it.ID
-	if n, ok := p.sent(); ok {
-		switch a {
-		case keymap.Copy:
-			return p.m.copySent(p.m.out.history.At(n))
-		case keymap.Enter, keymap.Edit, keymap.Delete:
-			return p.m.say(text.Const("sent: it is not here to change"))
+	on := p.pick()
+	id := on.id
+	if on.Sent != nil {
+		if cmd, ok := p.doSent(on, a); ok {
+			return cmd
 		}
 	}
 	switch a {
@@ -146,11 +194,14 @@ func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 		if asked.what == askListed {
 			return p.m.say(text.Const("kept the comment"))
 		}
+		if asked.what == askAll {
+			return p.m.say(text.Const("kept the sent comments"))
+		}
 		p.m.closePopup()
 	case keymap.Quit, keymap.Comments:
 		p.m.closePopup()
 	case keymap.Send, keymap.SendTo:
-		if len(p.items) > 0 {
+		if p.unsent > 0 {
 			p.m.closePopup()
 		}
 		return p.m.startSend(a == keymap.SendTo)
@@ -161,6 +212,20 @@ func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 		return p.m.goTo(id, false)
 	case keymap.Edit:
 		return p.m.goTo(id, true)
+	case keymap.DismissAll:
+		if asked.what == askAll {
+			return p.m.dismiss(p.asked...)
+		}
+		if p.sent == 0 {
+			return p.m.say(text.Const("no sent comments"))
+		}
+		p.asked = nil
+		for _, l := range p.picks[p.unsent:] {
+			if !l.send {
+				p.asked = append(p.asked, l.id)
+			}
+		}
+		return p.m.ask(question{what: askAll})
 	case keymap.Delete:
 		again := question{what: askListed, id: id}
 		if asked == again {
@@ -173,7 +238,28 @@ func (p *commentsPopup) do(a keymap.Action) tea.Cmd {
 	return nil
 }
 
-func (p *commentsPopup) Down(n int) { p.at = min(max(p.at+n, 0), p.len()-1) }
+// doSent is do for what is only for a send, or for a comment that was sent.
+func (p *commentsPopup) doSent(on listedPick, a keymap.Action) (tea.Cmd, bool) {
+	switch a {
+	case keymap.Copy:
+		if s, ok := p.m.sendOf(on.Sent.Send); ok {
+			return p.m.copySent(s), true
+		}
+		return p.m.say(text.Const("sent before rexiew was started: it cannot be copied again")), true
+	case keymap.Edit:
+		return p.m.say(text.Const("sent: it cannot be changed")), true
+	case keymap.Enter, keymap.Delete:
+		if on.send {
+			return p.m.say(text.Const("choose one of its comments")), true
+		}
+		if a == keymap.Delete {
+			return p.m.dismiss(on.id), true
+		}
+	}
+	return nil, false
+}
+
+func (p *commentsPopup) Down(n int) { p.at = min(max(p.at+n, 0), len(p.picks)-1) }
 
 func (p *commentsPopup) Page(n int) { p.Down(n * max(p.height-1, 1)) }
 
@@ -184,9 +270,10 @@ func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	t, ok := h.Target.(listedTarget)
 	if !ok || !p.choose(t.id) {
 		p.clicks.stop()
-		if t, ok := h.Target.(sentTarget); ok && t.n < p.sends {
-			p.at = len(p.items) + t.n
-		}
+		return nil, false
+	}
+	if p.pick().send {
+		p.clicks.stop()
 		return nil, false
 	}
 	cmd, second := p.clicks.click(t.id)
@@ -228,9 +315,8 @@ func (p *commentsPopup) fit() {
 type listedRow struct {
 	kind rowKind
 	// n is what is chosen on the row, or for a fileRow the first comment of the
-	// file and for a partRow the send it is of.
-	n    int
-	part int // the comment of a send
+	// file.
+	n int
 }
 
 type rowKind uint8
@@ -240,93 +326,111 @@ const (
 	fileRow
 	blankRow
 	sentHead
-	partRow // a comment that was sent
 )
 
-// rows are the comments below their files, and the sends below those.
+// rows are the comments below their files, and below those the ones that were
+// sent, below their sends.
 func (p *commentsPopup) rows() []listedRow {
-	out := make([]listedRow, 0, len(p.items)*2)
-	for i, it := range p.items {
-		if i == 0 || p.items[i-1].Place.Path != it.Place.Path {
+	out := make([]listedRow, 0, len(p.picks)*2)
+	for i, it := range p.picks {
+		switch {
+		case i == p.unsent:
+			if i > 0 {
+				out = append(out, listedRow{kind: blankRow})
+			}
+			out = append(out, listedRow{kind: sentHead})
+		case i < p.unsent && (i == 0 || p.picks[i-1].Place.Path != it.Place.Path):
 			out = append(out, listedRow{kind: fileRow, n: i})
 		}
 		out = append(out, listedRow{n: i})
-	}
-	if p.sends == 0 {
-		return out
-	}
-	if len(out) > 0 {
-		out = append(out, listedRow{kind: blankRow})
-	}
-	out = append(out, listedRow{kind: sentHead})
-	for n := range p.sends {
-		out = append(out, listedRow{n: len(p.items) + n})
-		for i := range p.m.out.history.At(n).Comments {
-			out = append(out, listedRow{partRow, n, i})
-		}
 	}
 	return out
 }
 
 func (p *commentsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
-	words := text.Concat(text.Const("Comments ("), text.Int(len(p.items)), text.Const(")"))
-	if p.sends > 0 {
-		words = text.Concat(words, text.Const(" · sent "), text.Int(p.sends))
+	words := text.Concat(text.Const("Comments ("), text.Int(p.unsent), text.Const(")"))
+	if p.sent > 0 {
+		words = text.Concat(words, text.Const(" · sent "), text.Int(p.sent))
 	}
 	rows := p.rows()
 	var lines []draw.Line
 	var places draw.Places
 	for y := 0; y < p.height && p.sight.Top+y < len(rows); y++ {
-		var target any
-		switch r := rows[p.sight.Top+y]; {
-		case r.kind == fileRow:
-			lines = append(lines, p.file(p.items[r.n].Place.Path))
-		case r.kind == blankRow:
+		switch r := rows[p.sight.Top+y]; r.kind {
+		case fileRow:
+			lines = append(lines, p.file(p.picks[r.n].Place.Path))
+		case blankRow:
 			lines = append(lines, draw.Line{})
-		case r.kind == sentHead:
-			lines = append(lines, p.m.noteRow(text.Const("sent  until rexiew quits")))
-		case r.kind == partRow:
-			lines, target = append(lines, p.part(p.m.out.history.At(r.n).Comments[r.part])), sentTarget{r.n}
-		case r.n < len(p.items):
-			lines, target = append(lines, p.row(r.n)), listedTarget{p.items[r.n].ID}
+		case sentHead:
+			lines = append(lines, p.m.noteRow(text.Const("sent  for 30 days, or until you dismiss them")))
 		default:
-			n := r.n - len(p.items)
-			lines, target = append(lines, p.send(n)), sentTarget{n}
-		}
-		if target != nil {
-			places = append(places, draw.Place{Y: y, W: p.width, H: 1, Target: target})
+			on := p.picks[r.n]
+			switch {
+			case on.send:
+				lines = append(lines, p.send(r.n))
+			case on.Sent != nil:
+				lines = append(lines, p.sentRow(r.n))
+			default:
+				lines = append(lines, p.row(r.n))
+			}
+			places = append(places, draw.Place{Y: y, W: p.width, H: 1, Target: listedTarget{on.id}})
 		}
 	}
 	return p.m.popupTitle(words), lines, places
 }
 
-// send is the row of a send, by its number from the latest.
+// send is the row of a send.
 func (p *commentsPopup) send(n int) draw.Line {
-	s := p.m.out.history.At(n)
-	on, mark := p.m.rowOn(p.at == len(p.items)+n)
+	s := p.picks[n]
+	on, mark := p.m.rowOn(p.at == n)
 	run := func(t text.Line, ink color.Color, bold bool) draw.Run {
 		return draw.Run{Text: t, Style: draw.Style{Ink: ink, Ground: on.Ground, Bold: bold}}
 	}
-	return p.m.fullRow(on, p.width, run(mark, on.Frame, true), run(text.Concat(text.Const(" "), clock(s.At)), on.Faint, false),
-		run(text.Concat(text.Const("  → "), s.To), on.Text, false),
-		run(text.Concat(text.Const("  "), p.m.count(len(s.Comments))), on.Faint, false))
+	return p.m.fullRow(on, p.width, run(mark, on.Frame, true), run(text.Concat(text.Const(" "), sentAt(s.Sent.At)), on.Faint, false),
+		run(text.Concat(text.Const("  → "), text.Clean(s.Sent.To).Line()), on.Text, false),
+		run(text.Concat(text.Const("  "), p.m.count(s.of)), on.Faint, false))
 }
 
-// part is the row of a comment that was sent.
-func (p *commentsPopup) part(c send.SentComment) draw.Line {
-	column := partWide
-	if p.m.narrow() {
-		column = partNarrow
+// sentRow is the row of a comment that was sent.
+func (p *commentsPopup) sentRow(n int) draw.Line {
+	it := p.picks[n].Item
+	on, mark := p.m.rowOn(p.at == n)
+	run := func(t text.Line, s draw.Style) draw.Run {
+		s.Ground = on.Ground
+		return draw.Run{Text: t, Style: s}
 	}
-	s := c.Where.String()
-	at := c.Where.Slice(strings.LastIndexByte(s, '/')+1, len(s))
-	pad := text.Const(" ").Repeat(max(column-p.m.pen.Width(at), 0))
-	return p.m.noteRow(text.Concat(text.Const("   "), at, pad, text.Const(" "), c.First))
+	padded := func(t text.Line, w int) text.Line {
+		return text.Concat(t, text.Const(" ").Repeat(max(w-p.m.pen.Width(t), 0)))
+	}
+	column, narrow := sentWide, p.m.narrow()
+	if narrow {
+		column = sentNarrow
+	}
+	faint := draw.Style{Ink: on.Faint}
+	runs := []draw.Run{run(mark, draw.Style{Ink: on.Frame, Bold: true}),
+		run(text.Concat(text.Const("  "), padded(where(it.Place.Path, it.Place.Range), column), text.Const(" ")), faint)}
+	change, weight := p.m.changeOf(it)
+	inked := faint
+	if weight != diffpane.Faint {
+		inked = draw.Style{Ink: on.Modified, Bold: weight == diffpane.Strong}
+	}
+	switch {
+	case !narrow:
+		runs = append(runs, run(padded(change, changeWide), inked), run(text.Const(" "), faint))
+	case change.String() != "":
+		runs = append(runs, run(change, inked), run(text.Const(" · "), faint))
+	}
+	if at := p.m.elsewhere(it); at != (text.Line{}) {
+		italic := faint
+		italic.Italic = true
+		runs = append(runs, run(text.Concat(at, text.Const(" · ")), italic))
+	}
+	return p.m.fullRow(on, p.width, append(runs, run(firstLine(it.Text), draw.Style{Ink: on.Text}))...)
 }
 
 func (p *commentsPopup) file(path string) draw.Line {
 	in, n := p.m.theme.Plain, 0
-	for _, i := range p.items {
+	for _, i := range p.picks[:p.unsent] {
 		if i.Place.Path == path {
 			n++
 		}
@@ -338,7 +442,7 @@ func (p *commentsPopup) file(path string) draw.Line {
 }
 
 func (p *commentsPopup) row(i int) draw.Line {
-	it := p.items[i]
+	it := p.picks[i]
 	on, mark := p.m.rowOn(i == p.at)
 	var runs []draw.Run
 	add := func(t text.Line, s draw.Style) {
@@ -354,7 +458,7 @@ func (p *commentsPopup) row(i int) draw.Line {
 	runs[0].Ground = p.m.theme.Plain.Ground
 	add(mark, draw.Style{Ink: on.Frame, Bold: true})
 	add(text.Concat(text.Const(" "), lines, text.Const(" ").Repeat(max(column-p.m.pen.Width(lines), 0))), draw.Style{Ink: on.Faint})
-	if n := p.m.elsewhere(it); n != (text.Line{}) {
+	if n := p.m.elsewhere(it.Item); n != (text.Line{}) {
 		add(text.Concat(text.Const(" "), n, text.Const(" ·")), draw.Style{Ink: on.Faint, Italic: true})
 	}
 	if it.Place.Stale {
@@ -413,7 +517,7 @@ func (m *model) goTo(id string, edit bool) tea.Cmd { return m.toComment(trip{id:
 
 // toComment is goTo for a trip that may be on its way already.
 func (m *model) toComment(t trip) tea.Cmd {
-	i, ok := m.set.Get(t.id)
+	i, ok := m.itemOf(t.id)
 	if !ok {
 		return nil
 	}
@@ -472,7 +576,7 @@ func (m *model) landed() tea.Cmd {
 		return nil
 	}
 	t := m.trip
-	i, ok := m.set.Get(t.id)
+	i, ok := m.itemOf(t.id)
 	switch {
 	case !ok || m.over != nil: // something else was opened meanwhile
 		m.cancel()
