@@ -552,9 +552,12 @@ func TestManyAtOnce(t *testing.T) {
 
 func TestHint(t *testing.T) {
 	for exe, want := range map[string]string{
-		"/nix/store/abc-rexiew-0.5.0/bin/rexiew": "update with Nix",
-		"/usr/local/bin/rexiew":                  "github.com/babarot/rexiew/releases",
-		"/home/me/nix/store/rexiew":              "github.com/babarot/rexiew/releases",
+		"/nix/store/abc-rexiew-0.5.0/bin/rexiew":                    "update with Nix",
+		"/usr/local/bin/rexiew":                                     "github.com/babarot/rexiew/releases",
+		"/opt/homebrew/Cellar/rexiew/0.5.0/bin/rexiew":              "brew upgrade rexiew",
+		"/home/linuxbrew/.linuxbrew/Cellar/rexiew/0.5.0/bin/rexiew": "brew upgrade rexiew",
+		"/opt/homebrew/Cellar/other/1.0.0/bin/rexiew":               "github.com/babarot/rexiew/releases",
+		"/home/me/nix/store/rexiew":                                 "github.com/babarot/rexiew/releases",
 	} {
 		if got := hint(exe).String(); got != want {
 			t.Errorf("%s: %q", exe, got)

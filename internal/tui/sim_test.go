@@ -351,7 +351,7 @@ func (s *simulation) step() {
 			s.turnsWheel(e)
 		}
 	case n < 77:
-		w := []int{1, 5, 30, 50, 79, 80, 100, 140, 200}[s.rnd.IntN(9)]
+		w := []int{1, 5, 30, 50, 71, 72, 100, 140, 200}[s.rnd.IntN(9)]
 		h := []int{1, 2, 3, 6, 10, 20, 40}[s.rnd.IntN(7)]
 		what, msg = fmt.Sprintf("size %dx%d", w, h), tea.WindowSizeMsg{Width: w, Height: h}
 	case n < 79:

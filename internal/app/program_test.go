@@ -288,7 +288,7 @@ func TestProgram(t *testing.T) {
 	p.wants("esc close")
 	p.types("q")
 	p.wants("q quit")
-	if err := pty.Setsize(p.pty, &pty.Winsize{Cols: 60, Rows: 20}); err != nil {
+	if err := pty.Setsize(p.pty, &pty.Winsize{Cols: 50, Rows: 20}); err != nil {
 		t.Fatal(err)
 	}
 	p.wants("z files")

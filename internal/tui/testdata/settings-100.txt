@@ -19,22 +19,22 @@
 │   34  34   }                             │                                                      ││
 │       35 +                               │  save   revert                                close  ││
 │       36 + // Remove takes the item with ╰──────────────────────────────────────────────────────╯│
-│            reports whether                                                │ │                    │
-│       37 + // the cart had the item.                                      │ │                    │
-│       38 + func (c *Cart) Remove(sku string) bool {                       │ │                    │
-│       39 +     for i, it := range c.items {                               │ │                    │
-│       40 +         if it.SKU == sku {                                     │ │                    │
-│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)    │ │                    │
-│       42 +             return true                                        │ │                    │
-│       43 +         }                                                      │ │                    │
-│       44 +     }                                                          │ │                    │
-│       45 +     return false                                               │ │                    │
-│       46 + }                                                              │ │                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-╰───────────────────────────────────────────────────────────────────────────╯ ╰────────────────────╯
+│            reports whether                                              │ │                      │
+│       37 + // the cart had the item.                                    │ │                      │
+│       38 + func (c *Cart) Remove(sku string) bool {                     │ │                      │
+│       39 +     for i, it := range c.items {                             │ │                      │
+│       40 +         if it.SKU == sku {                                   │ │                      │
+│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)  │ │                      │
+│       42 +             return true                                      │ │                      │
+│       43 +         }                                                    │ │                      │
+│       44 +     }                                                        │ │                      │
+│       45 +     return false                                             │ │                      │
+│       46 + }                                                            │ │                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+╰─────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────╯
  ↑↓ move  ←→ change  s save  r revert  esc close                                                    

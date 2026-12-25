@@ -125,7 +125,7 @@ func TestReference(t *testing.T) {
 
 	for name, want := range map[string]string{
 		"diff.wrap":       "[diff]\n# Wrap long lines; without it they are cut and scroll sideways.\nwrap = true\n",
-		"file_list.width": "[file_list]\n# The columns of the list on the left or right, until you resize it. Left out,\n# it is 22% of the screen, 40 at most. A whole number, 16 or more.\n# width = 16\n",
+		"file_list.width": "[file_list]\n# The columns of the list on the left or right, until you resize it. Left out,\n# it is 22% of the screen, 24 at least and 40 at most. A whole number, 16 or\n# more.\n# width = 16\n",
 		"keys.diff.find":  "[keys.diff]\nfind = [\"ctrl+f\"]  # find in this file\n",
 		"release":         "# New versions of rexiew.\n[release]\n# Ask GitHub once a day whether there is a new version.\ncheck = true\n",
 	} {

@@ -43,9 +43,33 @@ release:
   footer: >-
     ### Installation
 
+    - [Homebrew](https://brew.sh/): `brew install babarot/tap/rexiew`
+
     - [Nix](https://nixos.org/): `nix profile install github:babarot/nur-packages#rexiew`
 
     - `go install github.com/babarot/rexiew@{{ .Tag }}`
+
+# Writes rexiew.rb to babarot/homebrew-tap. The Lua module is left out:
+# rexiew install writes it, with the path of the link that Homebrew keeps in
+# its bin directory, which leads to each new version
+brews:
+  - ids: [archive]
+    repository:
+      owner: babarot
+      name: homebrew-tap
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/babarot/rexiew
+    description: Review your coding agent's diff in Rex, and send your comments back to it
+    license: MIT
+    url_template: "https://github.com/babarot/rexiew/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
+    install: |
+      bin.install "rexiew"
+    test: |
+      system "#{bin}/rexiew", "-version"
+    caveats: |
+      To add rexiew to Rex, run:
+        rexiew install
+        rex config reload
 
 # Writes pkgs/rexiew/default.nix to babarot/nur-packages, which builds the
 # package from the tar.gz archives above

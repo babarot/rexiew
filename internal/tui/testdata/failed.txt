@@ -1,12 +1,12 @@
  1 Changes  2 Files  3 PR  │ ‹ uncommitted ›                             send → claude · cart-total 
-╭───────────────────────────────────────────────────────────────────────────╮ ╭ Changes ───────────╮
-│                                                                           │ │                    │
-│                        Could not read the changes                         │ │                    │
-│                                                                           │ │                    │
-│                   git diff: fatal: unable to read tree                    │ │                    │
-│                      rexiew keeps trying by itself.                       │⋮│                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-│                                                                           │ │                    │
-╰───────────────────────────────────────────────────────────────────────────╯ ╰────────────────────╯
- ● config: 1 error  ● 0 unsent comments  r try again  ⇧tab scope  2 all files  , settings  ? all ke…
+╭─────────────────────────────────────────────────────────────────────────╮ ╭ Changes ─────────────╮
+│                                                                         │ │                      │
+│                       Could not read the changes                        │ │                      │
+│                                                                         │ │                      │
+│                  git diff: fatal: unable to read tree                   │ │                      │
+│                     rexiew keeps trying by itself.                      │⋮│                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+│                                                                         │ │                      │
+╰─────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────╯
+ ● config: 1 error  r try again  ⇧tab scope  2 all files  , settings  ? all keys  q quit            

@@ -122,7 +122,8 @@ func TestSettings(t *testing.T) {
 		w.want("‹ split ›", "● diff.wrap", "‹ square ›", "┌", "3 settings not saved.")
 		w.keys("esc")
 		w.wantNot("theme.mode")
-		w.want("● 3 settings not saved  ● 0 unsent comments")
+		w.want("● 3 settings not saved  ")
+		w.wantNot("unsent comment")
 		if s := w.m.diff.Settings(); s.View != config.ViewSplit || s.Wrap {
 			t.Errorf("the diff is shown with %+v", s)
 		}

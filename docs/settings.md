@@ -37,7 +37,7 @@ A mistake never keeps rexiew from starting. The setting with the mistake has its
 | `diff.scrolloff` | `3` | | the lines to keep in sight above and below the cursor |
 | `panes.frame` | `"rounded"` | `,` | the frame around the panes: `none`, `rounded` or `square` |
 | `file_list.position` | `"right"` | `,` | where the list of files is: `right`, `left`, `top` or `bottom` |
-| `file_list.width` | | | the columns of the list on the left or right, 16 or more, until you resize it. By itself it takes 22% of the screen, and 40 at most. |
+| `file_list.width` | | | the columns of the list on the left or right, 16 or more, until you resize it. By itself it takes 22% of the screen, 24 at least and 40 at most. |
 | `pr_info.position` | `"right"` | `,` | where the info pane of the PR tab is, with the reviewers, labels and so on: `right`, `left`, `top` or `bottom`. It has the size of the list of files. |
 | `start.scope` | `"uncommitted"` | `,` | the scope shown first: `uncommitted`, `branch` or `last-turn` |
 | `start.markdown` | `"source"` | `,` | whether a Markdown file is shown as its `source` or `rendered` |
