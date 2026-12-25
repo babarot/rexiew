@@ -52,6 +52,32 @@ def changed(was, now):
     return tiles
 
 
+def noise(was, now, tile):
+    """The browser does not always draw the edge of a letter the same. Nobody sees
+    that, but it would be most of the file. A shadow that fades changes all of a tile."""
+    x, y = tile
+    total = 0
+    for line in range(y * TILE, min((y + 1) * TILE, H)):
+        at = line * W * 3 + x * STEP
+        end = min(at + STEP, (line + 1) * W * 3)
+        off = [abs(a - b) for a, b in zip(was[at:end], now[at:end])]
+        if max(off) > 12:
+            return False
+        total += sum(off)
+    return total < TILE * STEP / 2
+
+
+def without(tiles, was, now):
+    """The frame as it is on the screen when these tiles are left as they were."""
+    out = bytearray(now)
+    for x, y in tiles:
+        for line in range(y * TILE, min((y + 1) * TILE, H)):
+            at = line * W * 3 + x * STEP
+            end = min(at + STEP, (line + 1) * W * 3)
+            out[at:end] = was[at:end]
+    return bytes(out)
+
+
 def whole(tiles):
     """All tiles of the box around these."""
     columns, rows = [x for x, _ in tiles], [y for _, y in tiles]
@@ -92,6 +118,10 @@ def shots():
     was, rough, held = None, set(), None
     for i, now in enumerate(frames()):
         tiles = changed(was, now)
+        if len(tiles) <= LARGE * COLUMNS * ROWS:
+            same = {tile for tile in tiles if noise(was, now, tile)}
+            tiles -= same
+            now = without(same, was, now) if same else now
         was = now
         if not tiles:
             continue

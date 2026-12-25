@@ -7,7 +7,10 @@
 
 <p align="center">Review your coding agent's diff in <a href="https://www.superlogical.com/rex">Rex</a>, and send your comments back to it.</p>
 
-<img src="docs/demo/review.webp" alt="rexiew opens beside a coding agent that has just changed some files: a comment is written on a line of the diff and sent to the agent, and the diff shows what the agent changed about it">
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/demo/review-light.webp">
+  <img src="docs/demo/review-dark.webp" alt="rexiew opens beside a coding agent that has just changed some files: a comment is written on a line of the diff and sent to the agent, and the diff shows what the agent changed about it">
+</picture>
 
 ## Why
 

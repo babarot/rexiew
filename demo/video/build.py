@@ -1,7 +1,7 @@
 """Puts the two recordings into page.html, with the captions and the times of the
 camera taken from when things happened in them.
 
-Usage: build.py DIR REXIEW_SLOW AGENT_SLOW AGENT_FPS, with the folder of record.sh, how
+Usage: build.py DIR LOOK REXIEW_SLOW AGENT_SLOW AGENT_FPS, with the folder of record.sh, how
 much slower each was recorded, and the frames in a second of that of the agent. film.py
 has made a film of rexiew already."""
 
@@ -12,8 +12,8 @@ import sys
 
 from film import ENCODE, TOLD, ffmpeg, film, presses
 
-DIR = sys.argv[1]
-REXIEW_SLOW, AGENT_SLOW, AGENT_FPS = (int(n) for n in sys.argv[2:5])
+DIR, LOOK = sys.argv[1:3]
+REXIEW_SLOW, AGENT_SLOW, AGENT_FPS = (int(n) for n in sys.argv[3:6])
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLAUDE = 1.22  # when claude was run, in the recording of the agent
 rexiew, agent = f"{DIR}/rexiew/rexiew.mp4", f"{DIR}/agent/agent.mp4"
@@ -38,7 +38,7 @@ def clip(name):
 OPEN = round(clip("narrow") - 0.19, 2)
 
 
-film(DIR, "agent", AGENT_SLOW * AGENT_FPS)
+film(DIR, "agent", LOOK, AGENT_SLOW * AGENT_FPS)
 seen = {key: [OPEN + at for at in times] for key, times in presses(DIR).items()}
 sent = seen["s"][0]
 paste = sent + 0.1  # it is in the input of the agent a moment later
@@ -96,6 +96,7 @@ captions = [
 with open(f"{HERE}/page.html") as f:
     page = f.read()
 for name, value in {
+    "LOOK": LOOK,
     "CAPTIONS": "\n".join(captions),
     "TIMES": json.dumps(t),
     "OPEN": f"{OPEN}",
