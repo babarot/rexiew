@@ -21,12 +21,13 @@ import (
 // to it, and read the ones before: a rexiew leaves a file with a higher number
 // alone, while one that only did not know a field would drop it.
 //
-// 2 added the quote of a comment, and 3 what is kept of its sending. Only the
-// file of those that were sent has 3: the other one is as it was, so that a
+// 2 added the quote of a comment, 3 what is kept of its sending, and 4 the
+// number and the block of that, and the replies. Only the file of those that
+// were sent has 3 and more: the other one is as it was, so that a
 // rexiew from before can still send what is in it.
 const (
 	format     = 2
-	formatSent = 3
+	formatSent = 4
 )
 
 // errBroken is a file that cannot be understood. What is wrong with it is not
@@ -73,11 +74,19 @@ type commentJSON struct {
 }
 
 type sentJSON struct {
-	Send   string    `json:"send"`
-	At     time.Time `json:"at"`
-	To     anyText   `json:"to"`
-	Origin string    `json:"comment"`
-	Based  bool      `json:"based,omitempty"`
+	Send    string      `json:"send"`
+	At      time.Time   `json:"at"`
+	To      anyText     `json:"to"`
+	Origin  string      `json:"comment"`
+	Based   bool        `json:"based,omitempty"`
+	Number  int         `json:"number,omitempty"`
+	Block   string      `json:"block,omitempty"`
+	Replies []replyJSON `json:"replies,omitempty"`
+}
+
+type replyJSON struct {
+	Text anyText   `json:"text"`
+	At   time.Time `json:"at"`
 }
 
 type viewJSON struct {
@@ -129,8 +138,9 @@ func decode(b []byte, known map[string]record, format int) (*document, error) {
 		return nil, err
 	}
 	d := &document{texts: f.Texts, records: make([]record, len(f.Comments))}
-	plain := map[string]string{}
+	plain, before := map[string]string{}, map[string]*Code{}
 	for _, r := range known {
+		before[r.comment.ID] = r.comment.Code
 		plain[r.old], plain[r.new] = r.comment.Code.Old, r.comment.Code.New
 	}
 	ids := map[string]bool{}
@@ -139,6 +149,10 @@ func decode(b []byte, known map[string]record, format int) (*document, error) {
 		if !ok {
 			if r, err = d.record(raw, plain); err != nil {
 				return nil, err
+			}
+			// A Set takes another Code for other lines, and has to find them.
+			if c := before[r.comment.ID]; c != nil && c.equal(r.comment.Code) {
+				r.comment.Code = c
 			}
 		}
 		if ids[r.comment.ID] || (format == formatSent) != (r.comment.Sent != nil) {
@@ -209,7 +223,10 @@ func (d *document) record(raw json.RawMessage, plain map[string]string) (record,
 	}
 	var sent *Sent
 	if s := j.Sent; s != nil {
-		sent = &Sent{Send: s.Send, At: s.At, To: string(s.To), Origin: s.Origin, Based: s.Based}
+		sent = &Sent{Send: s.Send, At: s.At, To: string(s.To), Origin: s.Origin, Based: s.Based, Number: s.Number, Block: s.Block}
+		for _, r := range s.Replies {
+			sent.Replies = append(sent.Replies, Reply{Text: string(r.Text), At: r.At})
+		}
 	}
 	return record{
 		comment: Comment{ID: j.ID, Text: string(j.Text), Created: j.Created, Updated: j.Updated, Code: c, Quote: string(j.Quote), Sent: sent},
@@ -298,7 +315,10 @@ func (r record) json() commentJSON {
 		Rows: slices.Grow([]rowJSON(nil), len(c.Code.Rows)),
 	}
 	if s := c.Sent; s != nil {
-		j.Sent = &sentJSON{s.Send, s.At, anyText(s.To), s.Origin, s.Based}
+		j.Sent = &sentJSON{Send: s.Send, At: s.At, To: anyText(s.To), Origin: s.Origin, Based: s.Based, Number: s.Number, Block: s.Block}
+		for _, r := range s.Replies {
+			j.Sent.Replies = append(j.Sent.Replies, replyJSON{anyText(r.Text), r.At})
+		}
 	}
 	for _, row := range c.Code.Rows {
 		j.Rows = append(j.Rows, rowJSON{marks[row.Kind], row.Old, row.New, anyText(row.Text)})

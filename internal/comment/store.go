@@ -52,6 +52,8 @@ type Store struct {
 	// now is set for the comments that were sent, which are dropped some time
 	// after that.
 	now func() time.Time
+	// most is how many bytes that file may have.
+	most int
 
 	turn chan struct{} // holds one while a method runs, which guards these:
 	n    int           // counts the Results
@@ -125,7 +127,7 @@ func Open(stateDir, worktree string) *Store {
 func OpenSent(stateDir, worktree string, now func() time.Time) *Store {
 	s := Open(stateDir, worktree)
 	s.name = strings.TrimSuffix(s.name, ending) + sentMark + ending
-	s.format, s.now = formatSent, now
+	s.format, s.now, s.most = formatSent, now, maxSentBytes
 	return s
 }
 
@@ -175,7 +177,7 @@ func (s *Store) load(ctx context.Context) (Result, error) {
 //
 // Comments are told apart by ID, and only those in c are touched. One that the
 // user deleted stays when another rexiew rewrote it to something the user has
-// not seen. The file is removed with its last comment.
+// not seen, or when it got a reply since. The file is removed with its last comment.
 //
 // After an error the file is as it was, unless it could not be understood and
 // was put aside: the Result tells the Set, which then has all of its comments
@@ -402,8 +404,8 @@ func (s *Store) write(d *document) error {
 		return nil
 	}
 	b, err := d.encode(s.worktree, s.format)
-	if err == nil && s.now != nil && len(b) > maxSentBytes {
-		d.fit(maxSentBytes)
+	if err == nil && s.now != nil && len(b) > s.most {
+		d.fit(s.most)
 		if len(d.records) == 0 {
 			return s.write(d)
 		}
@@ -556,7 +558,7 @@ func (d *document) apply(c Changes, done map[changed]int) bool {
 		switch {
 		case ch.deleted && at < 0:
 		case ch.deleted:
-			if slices.ContainsFunc(ch.seen, d.records[at].comment.same) {
+			if slices.ContainsFunc(ch.seen, func(c Comment) bool { return c.sawAll(d.records[at].comment) }) {
 				d.records = slices.Delete(d.records, at, at+1)
 				differs = true
 			}
@@ -564,7 +566,8 @@ func (d *document) apply(c Changes, done map[changed]int) bool {
 			d.records = append(d.records, record{comment: ch.comment})
 			differs = true
 		default:
-			d.records[at] = record{comment: ch.comment}
+			// It may have got a reply that the Set has not read.
+			d.records[at] = record{comment: ch.comment.with(d.records[at].comment.replies())}
 			differs = true
 		}
 	}

@@ -18,6 +18,7 @@
 package comment
 
 import (
+	"slices"
 	"time"
 
 	"github.com/babarot/rexiew/internal/diff"
@@ -101,6 +102,10 @@ func (c *Code) Range() Range {
 // is compared with. Lines of commits, and lines that were deleted, are only
 // in the view they were seen in.
 func (c *Code) Now() bool { return c.View.Scope != Commits && !c.Range().New.None() }
+
+func (c *Code) equal(d *Code) bool {
+	return c.View == d.View && c.Path == d.Path && c.From == d.From && c.Old == d.Old && c.New == d.New && slices.Equal(c.Rows, d.Rows)
+}
 
 // newCode is the code of rows. They are copied.
 func newCode(v View, f File, rows []diff.Row) *Code {
