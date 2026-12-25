@@ -116,7 +116,7 @@ func (p *commentsPopup) choose(id string) bool {
 
 // reload takes the comments as they are now, and reports whether there are any.
 func (p *commentsPopup) reload() bool {
-	was, unsent := p.pick(), p.at < p.unsent
+	was, unsent, top := p.pick(), p.at < p.unsent, p.topRow()
 	p.picks = nil
 	for _, i := range p.m.set.List(p.m.list.Paths()) {
 		p.picks = append(p.picks, listedPick{id: i.ID, Item: i})
@@ -144,8 +144,39 @@ func (p *commentsPopup) reload() bool {
 	}
 	if !p.choose(was.id) {
 		p.at = max(min(p.at, last), 0)
+		p.sight.Choose() // a key may be meant for it, so it has to be in sight
+	}
+	// What one reads stays where it is when a reply comes in above it.
+	if top.id != "" {
+		if i := slices.IndexFunc(p.rows(), func(r listedRow) bool { return p.keyOf(r) == top }); i >= 0 {
+			p.sight.Top = i
+		}
 	}
 	return len(p.picks) > 0
+}
+
+// rowKey is a row of the list as it is found again when there are other rows.
+type rowKey struct {
+	id   string
+	kind rowKind
+	line int
+}
+
+func (p *commentsPopup) keyOf(r listedRow) rowKey {
+	if r.n >= len(p.picks) {
+		return rowKey{}
+	}
+	return rowKey{p.picks[r.n].id, r.kind, r.line}
+}
+
+// topRow is the first row in sight, and nothing at the top of the list, which
+// stays there.
+func (p *commentsPopup) topRow() rowKey {
+	rows := p.rows()
+	if p.sight.Top <= 0 || p.sight.Top >= len(rows) {
+		return rowKey{}
+	}
+	return p.keyOf(rows[p.sight.Top])
 }
 
 // pick is what is chosen.

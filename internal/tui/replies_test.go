@@ -247,3 +247,60 @@ func TestLongReplyListed(t *testing.T) {
 		})
 	}
 }
+
+// readsLong has a long list of sent comments, of which the second has a reply that is
+// higher than the list, read to its end.
+func readsLong(t *testing.T, f func(w *world)) {
+	t.Helper()
+	in(t, 124, 30, nil, func(w *world) {
+		w.files(changed("a.txt", "", numbered("text", 30)))
+		var lines []string
+		for n := range 20 {
+			lines = append(lines, fmt.Sprintf("text %d", n+2))
+		}
+		w.sends(lines...)
+		w.replies("sent 2", numbered("word", 60))
+		w.pass(looks + messageTime)
+		w.keys("C", "j", "l", "j", "l")
+		for range 10 {
+			if strings.Contains(w.text(), "word 60") {
+				break
+			}
+			w.keys("pgdown")
+		}
+		w.want("word 60")
+		f(w)
+	})
+}
+
+// TestDismissWhileReading has the next one in sight, as d once more is for that.
+func TestDismissWhileReading(t *testing.T) {
+	t.Parallel()
+	readsLong(t, func(w *world) {
+		w.keys("d")
+		p, ok := w.m.over.(*commentsPopup)
+		if !ok || p.pick().Text != "sent 3" {
+			t.Fatalf("the list has %+v", w.m.over)
+		}
+		w.want("▎  a.txt:4           no change      sent 3")
+	})
+}
+
+// TestReplyAboveReading keeps what one reads in the list where it is.
+func TestReplyAboveReading(t *testing.T) {
+	t.Parallel()
+	readsLong(t, func(w *world) {
+		w.replies("sent 1", "first")
+		w.pass(looks + messageTime)
+		w.keys("k", "l", "j")
+		for !strings.Contains(w.text(), "word 40") {
+			w.keys("pgdown")
+		}
+		_, at := w.at("word 40")
+		w.replies("sent 1", "a\nb\nc")
+		w.pass(looks + messageTime)
+		if _, now := w.at("word 40"); now != at {
+			t.Errorf("it went from row %d to %d", at, now)
+		}
+	})
+}

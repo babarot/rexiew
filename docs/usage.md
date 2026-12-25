@@ -148,11 +148,11 @@ The agent is asked to reply to each comment, with what it did or its answer. The
 
 `enter` on the row opens it, with the reply below the comment. A reply shows as plain text and in full, and an agent can reply more than once. Like the words about the lines, `replied` does not say that the comment is dealt with. That is for you to see, and only you dismiss a comment.
 
-A reply that arrives while rexiew is open shows at once, and the bottom row tells of it for a few seconds: `reply to cart.go:27`.
+A reply that arrives while rexiew is open shows at once, and the bottom row tells of it for a few seconds: `reply to cart.go:27`. It does not while you write a comment, or while something else is said or asked there.
 
 `C` has `replied` in its list too. `l` on a comment there opens it with its replies, and `h` folds it. That is also the place for a reply to a comment that shows below no line, as when the change was committed.
 
-When you dismiss a comment just as a reply arrives that you have not seen, the comment stays, and rexiew tells so. `d` once more dismisses it.
+When you dismiss a comment just as a reply arrives that rexiew does not show yet, the comment stays, and rexiew tells so. `d` once more dismisses it.
 
 The agent replies by running `rexiew reply` in its own pane. When it cannot, its answer is in the conversation there, as without rexiew:
 
