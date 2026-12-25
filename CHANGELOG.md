@@ -1,5 +1,20 @@
 # Changelog
 
+## [v0.2.0](https://github.com/babarot/rexiew/compare/v0.1.0...v0.2.0) - 2026-12-25
+
+### New Features
+- Add a setting for the position of the PR info pane by @babarot in https://github.com/babarot/rexiew/pull/5
+- Keep sent comments below their lines by @babarot in https://github.com/babarot/rexiew/pull/6
+- Save the replies of an agent to sent comments by @babarot in https://github.com/babarot/rexiew/pull/8
+- Show the replies of an agent to sent comments by @babarot in https://github.com/babarot/rexiew/pull/9
+### Improvements
+- Use the wide layout in split panes on a laptop by @babarot in https://github.com/babarot/rexiew/pull/3
+- Show the unsent comment count only when there are comments by @babarot in https://github.com/babarot/rexiew/pull/4
+### Refactorings
+- Fix two flaky tests of sending comments by @babarot in https://github.com/babarot/rexiew/pull/10
+### Others
+- Keep a sent comment whose reply was not noticed by @babarot in https://github.com/babarot/rexiew/pull/11
+
 ## [v0.1.0](https://github.com/babarot/rexiew/commits/v0.1.0) - 2026-12-24
 
 The first release of rexiew: review the diff of a coding agent in a [Rex](https://www.superlogical.com/rex) pane, and send your comments to it.
