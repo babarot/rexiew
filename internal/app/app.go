@@ -28,12 +28,15 @@ Usage:
   rexiew config <command>
   rexiew install
   rexiew uninstall
+  rexiew reply <ID>
 
 Commands:
   config     check, show or edit the config file, and print what each setting
              does; see rexiew config --help
   install    add rexiew to Rex: a key that opens it, and its Lua module
   uninstall  take out of Rex what install added
+  reply      for the agent: save its answer to a comment that it was sent,
+             given on standard input; see rexiew reply --help
 
 Flags:
 `
@@ -97,7 +100,6 @@ func (b build) run(args, env []string, stdout, stderr io.Writer) int {
 		case "uninstall":
 			return runUninstall(args, env, stdout, stderr)
 		case "reply":
-			// It is not in the usage while no review tells an agent of it.
 			return runReply(args, env, ".", os.Stdin, stdout, stderr)
 		}
 		fmt.Fprintf(stderr, "rexiew: unknown command %q\n", fs.Arg(0))

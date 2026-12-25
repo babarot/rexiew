@@ -44,7 +44,8 @@ type pane struct {
 	now    comment.File // cart.go as it is on the disk
 	// atNow and atPaste run in the middle of a send.
 	atNow, atPaste func()
-	fails          error // the error of a paste
+	fails          error  // the error of a paste
+	pasted         string // the last text
 	history        History
 }
 
@@ -85,7 +86,8 @@ func (p *pane) job() Job {
 			if err != nil {
 				return err
 			}
-			_, err = f.WriteString(t.String() + "\n")
+			p.pasted = t.String()
+			_, err = f.WriteString(p.pasted + "\n")
 			p.atPaste()
 			return errors.Join(err, f.Close())
 		},
@@ -319,10 +321,10 @@ func TestTooLarge(t *testing.T) {
 	for _, over := range []int{0, 1} {
 		dir, ctx := t.TempDir(), t.Context()
 		p := open(dir)
-		empty := len("Worktree: /shop\n\ncart.go:8\n```diff\n+\tdrop()\n```\n")
+		empty := len(howToReply + "\n\nWorktree: /shop\n\ncart.go:8\nReply ID: K7QM2XRA.1\n```diff\n+\tdrop()\n```\n")
 		p.add(t, strings.Repeat("a", MaxBytes-empty+over))
-		d, err := p.send(ctx)
-		if over == 0 && (err != nil || len(d.Sent.Text.String()) != MaxBytes) {
+		_, err := p.send(ctx)
+		if over == 0 && (err != nil || len(p.pasted) != MaxBytes) {
 			t.Errorf("one that just fits: %v", err)
 		}
 		if over == 1 && (!errors.Is(err, ErrTooLarge) || p.set.Len() != 1 || inFile(t, dir) == "") {

@@ -21,7 +21,7 @@ func TestRun(t *testing.T) {
 		stdout, stderr string // each a part of what is printed; empty for none
 	}{
 		{"version", []string{"--version"}, nil, 0, "rexiew " + version.Version, ""},
-		{"help", []string{"--help"}, nil, 0, "", "Usage:"},
+		{"help", []string{"--help"}, nil, 0, "", "rexiew reply <ID>"},
 		{"unknown flag", []string{"--nope"}, nil, 2, "", "not defined: -nope"},
 		{"unknown command", []string{"nope"}, nil, 2, "", `unknown command "nope"`},
 		{"empty command", []string{""}, nil, 2, "", `unknown command ""`},

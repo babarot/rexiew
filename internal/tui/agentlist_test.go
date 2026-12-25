@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -330,12 +331,12 @@ func TestSentRecord(t *testing.T) {
 			w.want("y copy again")
 			w.keys("y")
 			w.want("copied the review sent at ", " again", "Comments (1)")
-			if len(w.copied) != 1 || w.copied[0] != w.rex.got()[0].text {
+			if len(w.copied) != 1 || w.copied[0] != withoutReply(w.rex.got()[0].text) {
 				t.Errorf("copied %q", w.copied)
 			}
 			w.clickOn("cart.go:38")
 			w.keys("k", "k", "k", "k", "y")
-			if len(w.copied) != 2 || w.copied[1] != w.rex.got()[1].text {
+			if len(w.copied) != 2 || w.copied[1] != withoutReply(w.rex.got()[1].text) {
 				t.Errorf("copied %q", w.copied)
 			}
 			w.keys("esc", "C")
@@ -347,4 +348,15 @@ func TestSentRecord(t *testing.T) {
 			w.want("copied the review sent at")
 		})
 	}
+}
+
+var (
+	howToReply = regexp.MustCompile(`(?s)When you are done with a comment, .*?\nEOF\n\n`)
+	replyID    = regexp.MustCompile(`(?m)^ *Reply ID: [A-Z2-7]{8}\.\d+\n`)
+)
+
+// withoutReply is what the agent got as another one is to get it, which cannot
+// reply.
+func withoutReply(sent string) string {
+	return replyID.ReplaceAllString(howToReply.ReplaceAllString(sent, ""), "")
 }

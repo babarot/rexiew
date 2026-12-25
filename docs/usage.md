@@ -82,26 +82,34 @@ This is what the agent gets:
 ````text
 These are review comments on your changes. Answer the questions, and change only what a comment asks for.
 
+When you are done with a comment, reply to it with this command, in a few sentences: what you did, or your answer. Run it in the worktree. The user reads the reply below the comment. If it fails for a reason you cannot fix, answer here, and do not run it for the other comments.
+
+rexiew reply <reply ID> <<'EOF'
+your reply
+EOF
+
 Worktree: /home/you/src/shop
 
 1. cart/cart.go:27 (removed)
+   Reply ID: K7QM2XRA.1
    ```diff
    -	return sum
    ```
    Does adding up more than one coupon make sense?
 
 2. cart/cart.go:33
+   Reply ID: K7QM2XRA.2
    ```diff
    +	return sum - c.coupon
    ```
    A coupon over the total makes this negative.
 ````
 
-`agent.review_prefix` puts other words in the place of the first sentence, or none when it is empty.
+`agent.review_prefix` puts other words in the place of the first two sentences, or none when it is empty. How to reply is told in any case, see [Replies](#replies).
 
 The review is in the input of the agent then, and you press `enter` there. The pane of the agent gets the focus for that, unless `agent.focus_after_send` is off. What was sent is no longer among the comments to be sent, so no comment goes out twice. When sending fails, all of them stay, and rexiew tells why. When it tells you to look at the input of the agent first, a part of the review may be there already.
 
-`y` copies the same text to the clipboard. The comments stay unsent. That is the way to use rexiew outside of Rex, where there is no agent it could send to.
+`y` copies the same text to the clipboard, but for how to reply: only the agent that rexiew sends to can do that. The comments stay unsent. That is the way to use rexiew outside of Rex, where there is no agent it could send to.
 
 ### After sending
 
@@ -126,9 +134,31 @@ They say whether the lines changed, and not whether the comment is dealt with: t
 - `d` dismisses it, which removes it for good. The agent is not told.
 - `c` on it writes a new comment on the same lines.
 
-`C` lists what was sent below the comments to be sent, send by send. `D` pressed twice there dismisses all of it. `y` on a send copies the review again, as long as rexiew was not restarted since.
+`C` lists what was sent below the comments to be sent, send by send. `D` pressed twice there dismisses all of it. `y` on a send copies the review again, without how to reply, as long as rexiew was not restarted since.
 
 What was sent is kept for the worktree for 30 days, the latest 200 comments at most. With `diff.sent_comments = false`, it is only in the list.
+
+### Replies
+
+The agent is asked to reply to each comment, with what it did or its answer. The row of a comment with a reply says `replied`:
+
+```
+→ sent 14:20 · changed nearby · replied  What if cents is negative?
+```
+
+`enter` on the row opens it, with the reply below the comment. A reply shows as plain text and in full, and an agent can reply more than once. Like the words about the lines, `replied` does not say that the comment is dealt with. That is for you to see, and only you dismiss a comment.
+
+A reply that arrives while rexiew is open shows at once, and the bottom row tells of it for a few seconds: `reply to cart.go:27`.
+
+`C` has `replied` in its list too. `l` on a comment there opens it with its replies, and `h` folds it. That is also the place for a reply to a comment that shows below no line, as when the change was committed.
+
+When you dismiss a comment just as a reply arrives that you have not seen, the comment stays, and rexiew tells so. `d` once more dismisses it.
+
+The agent replies by running `rexiew reply` in its own pane. When it cannot, its answer is in the conversation there, as without rexiew:
+
+- Claude Code asks you before it runs a command it has no permission for. To have it run this one without asking, put `Bash(rexiew reply:*)` into `permissions.allow` of its settings.
+- In a sandbox, the agent may not be able to write to `~/.local/state/rexiew`, where the replies are kept.
+- A reply is taken only from the pane that the review was sent to. A conversation that goes on in another pane cannot reply.
 
 ### Pressing enter for you
 

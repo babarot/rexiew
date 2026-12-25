@@ -739,7 +739,8 @@ func TestEndDuringSend(t *testing.T) {
 	}
 }
 
-// TestCopy copies what an agent would get, and keeps the comments.
+// TestCopy copies what an agent would get, but for how to reply, and keeps the
+// comments.
 func TestCopy(t *testing.T) {
 	t.Parallel()
 	in(t, 170, 40, nil, func(w *world) {
@@ -756,7 +757,7 @@ func TestCopy(t *testing.T) {
 		w.want("copied 1 comment · still unsent")
 		w.now(shop()...)
 		w.keys("s")
-		if len(w.copied) != 2 || w.copied[0] != w.rex.got()[0].text || w.copied[1] != w.copied[0] {
+		if len(w.copied) != 2 || !strings.Contains(w.copied[0], "here") || strings.Contains(w.copied[0], "rexiew reply") || w.copied[1] != w.copied[0] || !strings.Contains(w.rex.got()[0].text, "rexiew reply") {
 			t.Errorf("copied %q and sent %q", w.copied, w.rex.got())
 		}
 	})

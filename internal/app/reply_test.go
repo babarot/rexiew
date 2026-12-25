@@ -160,7 +160,7 @@ func TestReplyWithoutText(t *testing.T) {
 	}
 }
 
-// The command is reached from the command line, and is not told of there yet.
+// The command is reached from the command line.
 func TestReplyIsACommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{"reply", "--help"}, nil, &stdout, &stderr); code != 0 {
