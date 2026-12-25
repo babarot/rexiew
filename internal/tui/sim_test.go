@@ -219,6 +219,12 @@ type simulation struct {
 	// sent are the comments that an agent got, by ID and when they were last
 	// written.
 	sent map[string]bool
+	// early are the comments that went away while a send ran, by ID and as they
+	// were, since the file was read before the send told what the agent got. It
+	// has to tell of each.
+	early map[string]comment.Comment
+	// pastes is how many there were when the last send was over.
+	pastes int
 	// dismissed are those of sent whose record the user dismissed.
 	dismissed map[string]bool
 	// pulls is how many states the pull request had, and quotes the comments that
@@ -911,6 +917,21 @@ func (s *simulation) noneTwice() (now map[string]bool) {
 	return now
 }
 
+// gotEarly fails unless the agent got what went away before the send told of it,
+// as it was or as another rexiew rewrote it since.
+func (s *simulation) gotEarly() {
+	s.t.Helper()
+	o := <-s.m.out.over
+	s.m.out.over <- o
+	for id, was := range s.early {
+		if !slices.ContainsFunc(o.done.Comments, func(c comment.Comment) bool {
+			return c.ID == id && (c.Text == was.Text || c.Updated.After(was.Updated))
+		}) {
+			s.t.Fatalf("%q went away during a send that did not have it", was.Text)
+		}
+	}
+}
+
 // quiet waits until nothing more comes, and checks what is on the screen.
 func (s *simulation) quiet() {
 	s.t.Helper()
@@ -940,6 +961,9 @@ func (s *simulation) quiet() {
 		}
 	}
 	m := s.m
+	if len(s.early) > 0 {
+		s.t.Errorf("%d comments went away during a send that never ended", len(s.early))
+	}
 	s.quietSettings()
 	s.releasesRight()
 	s.quietPull()
@@ -1263,12 +1287,19 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 	press, isClick := msg.(tea.MouseClickMsg)
 	onEscape := isClick && m.screen().places.At(press.X, press.Y).Target == keymap.Escape
 	var sent map[string]bool
-	if _, ok := msg.(sentMsg); ok {
+	mayBeEarly := false
+	switch msg.(type) {
+	case sentMsg:
 		sent = s.noneTwice()
+		s.gotEarly()
+		s.early, s.pastes = nil, len(s.rex.got())
+	case savedCommentsMsg, nextCommentsMsg:
+		// Once the agent has the text, the send takes the comments out of the file.
+		mayBeEarly = m.out.running && len(s.rex.got()) > s.pastes
 	}
-	before := map[string]string{}
+	before := map[string]comment.Comment{}
 	for _, i := range m.set.List(nil) {
-		before[i.ID] = i.Text
+		before[i.ID] = i.Comment
 	}
 	kept := m.sent.set.List(nil)
 	return func() {
@@ -1288,10 +1319,18 @@ func (s *simulation) nothingLost(msg tea.Msg) func() {
 			}
 		}
 		gone := 0
-		for id := range before {
-			if _, ok := m.set.Get(id); !ok && !s.deleted[id] && !sent[id] {
-				gone++
+		for id, was := range before {
+			if _, ok := m.set.Get(id); ok || s.deleted[id] || sent[id] {
+				continue
 			}
+			if mayBeEarly && len(m.held) == len(held) { // else a key can have deleted it
+				if s.early == nil {
+					s.early = map[string]comment.Comment{}
+				}
+				s.early[id] = was
+				continue
+			}
+			gone++
 		}
 		// A key that was held can have deleted it, and the next one ended the
 		// message.
