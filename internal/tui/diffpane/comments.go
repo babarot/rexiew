@@ -39,6 +39,8 @@ type box struct {
 	// folded is for one that was sent and takes a single row.
 	folded bool
 	rows   []field.Row
+	// replies are below those, each under a line of its own.
+	replies []reply
 	// above and below are the first and the last line it is on, in lines, and
 	// first and last the same in items. item is its own.
 	above, below      int
@@ -146,7 +148,14 @@ func (p *Pane) makeBoxes() {
 			if c.Sent != nil {
 				says = c.Sent.Was + says
 			}
-			add(box{Comment: c, rows: field.Wrap(p.pen, says, max(p.boxInside()-1, 1))})
+			cells := max(p.boxInside()-1, 1)
+			b := box{Comment: c, rows: field.Wrap(p.pen, says, cells)}
+			if c.Sent != nil {
+				for _, r := range c.Sent.Replies {
+					b.replies = append(b.replies, reply{r.At, field.Wrap(p.pen, r.Text, cells)})
+				}
+			}
+			add(b)
 		}
 	}
 	if d != nil {

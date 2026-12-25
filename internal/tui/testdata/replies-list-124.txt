@@ -1,0 +1,44 @@
+ 1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
+╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────╮ ╭ Changes (4) ────────────╮
+│    …   …  ⋯ 20 unmodified lines  @@ -21,14 +21,26 @@                                         │ │ ▾ cart/                 │
+│   21  21   // line 21                                                                        │ │   M cart.go      +14 -2 │
+│   22  22   // line 22                                                                        │ │   A cart_test.go +14 -0 │
+│   23  23   // line 23                                                                        │ │ M go.mod          +1 -1 │
+│   24     - // Total adds up the prices of the items.                                         │ │ M README.md     +60 -45 │
+│       24 + // Total adds up the price times the quantity of each item.                       │ │                         │
+│   25  25   func (c *Cart) Total() (int, error) {                                             │ │                         │
+│   26  26       if len(c.items) == 0 {                                                        │ │                         │
+│   27  27           return 0, ErrEmpty                                                        │ │                         │
+│   28  28       }                                                                             │ │                         │
+│   29  29       sum := 0                                                                      │ │                         │
+│   30  30       for _, it := range c.items {                                                  │ │                         │
+│   31     -         sum += it.Price                                                           │ │                         │
+│       31 +         sum╭ Comments (0) · sent 2 ───────────────────────────────────────────────────╮                       │
+│   32  32       }      │ sent  for 30 days, or until you dismiss them                             │                       │
+│   33  33       return │   00:00  → claude · cart-total  2 comments                               │                       │
+│   34  34   }          │ ▎  cart.go:29        no change      replied sent 1                       │                       │
+│       35 +            │ ▎    sent 1                                                              │                       │
+│       36 + // Remove t│ ▎    reply 00:00                                                         │                       │
+│       37 + // the cart│ ▎    It starts at zero.                                                  │                       │
+│       38 + func (c *Ca│ ▎                                                                        │                       │
+│       39 +     for i, │ ▎    That is right.                                                      │                       │
+│▎      40 +         if │ ▎                                                                        │                       │
+│       41 +            │    cart.go:40        no change              sent 2                       │                       │
+│       42 +            ╰──────────────────────────────────────────────────────────────────────────╯                       │
+│       43 +         }                                                                         │ │                         │
+│       44 +     }                                                                             │ │                         │
+│       45 +     return false                                                                  │ │                         │
+│       46 + }                                                                                 │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
+ enter jump  h fold  d dismiss  D dismiss all 2  esc close                                                                  

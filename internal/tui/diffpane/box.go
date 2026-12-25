@@ -7,6 +7,7 @@ import (
 
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/draw"
+	"github.com/babarot/rexiew/internal/tui/field"
 	"github.com/babarot/rexiew/internal/tui/theme"
 )
 
@@ -34,14 +35,23 @@ func (p *Pane) boxHeight(b *box) int {
 	if b.folded {
 		return 1
 	}
-	rows := len(b.rows)
-	if b.draft {
-		rows = p.draft.field.Height()
-	}
+	rows := p.bodyHeight(b)
 	if p.narrow {
 		return 1 + rows + len(p.buttonRows(b))
 	}
 	return 1 + rows + 1
+}
+
+// bodyHeight is how many rows are between the top of a box and its bottom.
+func (p *Pane) bodyHeight(b *box) int {
+	if b.draft {
+		return p.draft.field.Height()
+	}
+	n := len(b.rows)
+	for _, r := range b.replies {
+		n += 1 + len(r.rows)
+	}
+	return n
 }
 
 // label is a button of a box in words.
@@ -143,10 +153,8 @@ func (p *Pane) drawBox(b *box, from, to int) (rows []draw.Line, at draw.Places, 
 	}
 
 	inside := p.boxInside()
-	body := p.bodyOf(b, max(from-1, 0), to-1)
-	last := 1 + len(b.rows)
+	last := 1 + p.bodyHeight(b)
 	if b.draft {
-		last = 1 + p.draft.field.Height()
 		first, end := max(from, 1), min(to, last)
 		if first < end {
 			at = append(at, draw.Place{X: x + 2, Y: first - from, W: inside, H: end - first, Target: textTarget{first - 1}})
@@ -161,8 +169,23 @@ func (p *Pane) drawBox(b *box, from, to int) (rows []draw.Line, at draw.Places, 
 		put(0, draw.Join(pad, top))
 		add(0, ps.Move(x, 0))
 	}
-	for i, l := range body {
-		put(max(from-1, 0)+i+1, draw.Join(pad, line("│ "), p.pen.Fit(l, inside, in.Ground), line("│")))
+	start := 1
+	says := func(all []field.Row) {
+		first := max(from-start, 0)
+		for i, l := range p.bodyOf(b, all, first, to-start) {
+			put(start+first+i, draw.Join(pad, line("│ "), p.pen.Fit(l, inside, in.Ground), line("│")))
+		}
+		start += len(all)
+	}
+	if b.draft {
+		says(p.draft.field.Rows())
+	} else {
+		says(b.rows)
+	}
+	for _, r := range b.replies {
+		put(start, draw.Join(pad, p.replyTop(r, w, lit, edge)))
+		start++
+		says(r.rows)
 	}
 	if !p.narrow {
 		put(last, draw.Join(pad, line("╰"+strings.Repeat("─", max(w-2, 0))+"╯")))
@@ -239,14 +262,25 @@ func (p *Pane) boxTop(b *box, w int, lit bool, edge draw.Style) (draw.Line, draw
 	return p.pen.Fit(l, w, in.Ground), places.Move(start.Width()+fill, 0)
 }
 
-// bodyOf is the rows of the text of a comment from one up to another. Lines
-// quoted from someone else, which start with >, are faint.
-func (p *Pane) bodyOf(b *box, from, to int) []draw.Line {
+// replyTop is the line between a reply and what is above it.
+func (p *Pane) replyTop(r reply, w int, lit bool, edge draw.Style) draw.Line {
 	in := p.theme.Plain
-	rows := b.rows
+	name := draw.Style{Ink: in.Faint, Ground: in.Ground, Bold: true}
+	if lit {
+		name.Ink = in.Text
+	}
+	l := p.pen.Line(draw.Run{Text: text.Const("├─ "), Style: edge},
+		draw.Run{Text: text.Concat(text.Const("reply "), r.at), Style: name}, draw.Run{Text: text.Const(" "), Style: edge})
+	fill := text.Const("─").Repeat(max(w-l.Width()-1, 0))
+	return p.pen.Fit(draw.Join(l, p.pen.Line(draw.Run{Text: text.Concat(fill, text.Const("┤")), Style: edge})), w, in.Ground)
+}
+
+// bodyOf is those of the rows of a text in a box from one up to another. Lines
+// quoted from someone else, which start with >, are faint.
+func (p *Pane) bodyOf(b *box, rows []field.Row, from, to int) []draw.Line {
+	in := p.theme.Plain
 	var quoted func(line int) bool
 	if b.draft {
-		rows = p.draft.field.Rows()
 		written := strings.Split(p.draft.field.Text(), "\n")
 		quoted = func(line int) bool { return strings.HasPrefix(written[line], ">") }
 	} else {

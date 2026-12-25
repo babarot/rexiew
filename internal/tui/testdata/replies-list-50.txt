@@ -1,0 +1,44 @@
+ uncommitted       1 Changes ›                1/3 
+ ‹  cart/cart.go  ›                        +14 -2 
+╭ Comments (0) · sent 2 ─────────────────────────╮
+│ sent  for 30 days, or until you dismiss them   │
+│   00:00  → claude · cart-total  2 comments     │
+│ ▎  cart.go:29 no change · replied · sent 1     │
+│ ▎    sent 1                                    │
+│ ▎    reply 00:00                               │
+│ ▎    It starts at zero.                        │
+│ ▎                                              │
+│ ▎    That is right.                            │
+│ ▎                                              │
+│    cart.go:40 no change · sent 2               │
+╰────────────────────────────────────────────────╯
+   30     for _, it := range c.items {            
+   31 -     sum += it.Price                       
+   31 +     sum += it.Price * it.Qty              
+   32     }                                       
+   33     return sum, nil                         
+   34   }                                         
+   35 +                                           
+   36 + // Remove takes the item with the SKU     
+        out of the cart. It reports whether       
+   37 + // the cart had the item.                 
+   38 + func (c *Cart) Remove(sku string) bool {  
+   39 +   for i, it := range c.items {            
+▎  40 +     if it.SKU == sku {                    
+   41 +       c.items = append(c.items[:i],       
+        c.items[i+1:]...)                         
+   42 +       return true                         
+   43 +     }                                     
+   44 +   }                                       
+   45 +   return false                            
+   46 + }                                         
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+                                                  
+──────────────────────────────────────────────────
+ enter jump · h fold · d dismiss · D dismiss all 2
+ esc close                                        

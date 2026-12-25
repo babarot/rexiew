@@ -12,6 +12,7 @@ import (
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/text"
 	"github.com/babarot/rexiew/internal/tui/diffpane"
+	"github.com/babarot/rexiew/internal/tui/keymap"
 )
 
 // records is what is known of the comments that were sent. They have a set and
@@ -26,6 +27,12 @@ type records struct {
 
 	saving, retrying bool
 	told             string // the last failure the user was told of
+
+	// dismissed are the comments that the user dismissed, with how many replies
+	// were seen then. One is back when it got another meanwhile.
+	dismissed map[string]int
+	// news is what was last said of replies, which may give way to the next.
+	news text.Line
 }
 
 type (
@@ -57,12 +64,72 @@ func (m *model) nextSent() tea.Cmd {
 
 // takeRecords is takeComments for those that were sent.
 func (m *model) takeRecords(r comment.Result) tea.Cmd {
+	was := map[string]int{}
+	for _, i := range m.sent.set.List(nil) {
+		was[i.ID] = len(i.Sent.Replies)
+	}
 	m.takeInto(m.sent.set, func() { m.sent.set.Take(r) })
 	if r.Bad == "" {
-		return nil
+		return m.tellReplies(was)
 	}
 	m.log.Warn("the comments that were sent could not be read and were set aside", "file", r.Bad)
 	return m.say(text.Concat(text.Const("the sent comments could not be read: kept as "), text.Name(r.Bad)))
+}
+
+// tellReplies tells of the replies that came in since the comments had as many as
+// in was, and of those that kept a comment from being dismissed. What was there
+// when a comment was first read is no news.
+func (m *model) tellReplies(was map[string]int) tea.Cmd {
+	var got []comment.Item
+	n, back := 0, 0
+	for _, i := range m.sent.set.List(m.list.Paths()) {
+		has := len(i.Sent.Replies)
+		if seen, ok := m.sent.dismissed[i.ID]; ok {
+			delete(m.sent.dismissed, i.ID)
+			if has > seen {
+				back++
+			}
+			continue
+		}
+		if had, ok := was[i.ID]; ok && has > had {
+			got = append(got, i)
+			n += has - had
+		}
+	}
+	if n+back > 0 {
+		m.log.Info("replies came in", "replies", n, "kept", back)
+	}
+	switch {
+	case back == 1:
+		return m.say(text.Const("kept the comment: a reply came in meanwhile"))
+	case back > 1:
+		return m.say(text.Concat(text.Const("kept "), m.count(back), text.Const(": replies came in meanwhile")))
+	case n == 0 || !m.mayTell():
+		return nil
+	}
+	words, them := text.Concat(text.Int(n), text.Const(" replies arrived")), text.Const(" lists them")
+	if n == 1 {
+		words, them = text.Concat(text.Const("reply to "), where(got[0].Place.Path, got[0].Place.Range)), text.Const(" lists it")
+	}
+	key := m.settings.Keys.Hint(keymap.Comments, keymap.InDiff)
+	if _, listed := m.over.(*commentsPopup); !listed && key != "" && slices.ContainsFunc(got, func(i comment.Item) bool { return !m.below(i) }) {
+		words = text.Concat(words, text.Const(" · "), text.Clean(key).Line(), them)
+	}
+	m.sent.news = words
+	return m.say(words)
+}
+
+// mayTell reports whether a reply can be told of in the last row: not where one
+// writes or is asked something, nor in the place of what else is said there.
+func (m *model) mayTell() bool {
+	return !m.writing() && m.bar == nil && m.typesInto() == nil && m.asking == question{} && !m.diff.AsksDelete() && !m.out.busy() &&
+		(!m.message.shown() || m.message.news || m.message.text == m.sent.news)
+}
+
+// below reports whether a comment that was sent is below its line in the file on
+// the screen.
+func (m *model) below(i comment.Item) bool {
+	return m.settings.Diff.SentComments && i.Place.Path == m.shown.Path && m.elsewhere(i) == (text.Line{})
 }
 
 // addRecords keeps what a send could not write, to be saved from here.
@@ -165,6 +232,9 @@ func (m *model) sentBoxes() []diffpane.Comment {
 		}
 		s := &diffpane.Sent{At: sentAt(b.Sent.At), First: firstLine(b.Text)}
 		s.Change, s.Weight = m.changeOf(b.Item)
+		for _, r := range b.Sent.Replies {
+			s.Replies = append(s.Replies, diffpane.Reply{At: sentAt(r.At), Text: r.Text})
+		}
 		if b.Place.Change == comment.Rewritten {
 			s.Was = quoteLines(b.Code)
 		}
@@ -253,7 +323,12 @@ func (m *model) dismiss(ids ...string) tea.Cmd {
 	m.unask()
 	n := 0
 	for _, id := range ids {
+		i, _ := m.sent.set.Get(id)
 		if m.sent.set.Delete(id) {
+			if m.sent.dismissed == nil {
+				m.sent.dismissed = map[string]int{}
+			}
+			m.sent.dismissed[id] = len(i.Sent.Replies)
 			n++
 		}
 	}
