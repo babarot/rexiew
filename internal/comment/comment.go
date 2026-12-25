@@ -122,7 +122,7 @@ func newCode(v View, f File, rows []diff.Row) *Code {
 	return c
 }
 
-// Comment is a review comment that was not sent yet.
+// Comment is a review comment. One without Sent was not sent yet.
 type Comment struct {
 	// ID is random, so that two rexiew never give the same one.
 	ID   string
@@ -134,6 +134,8 @@ type Comment struct {
 	// thread of a pull request, and empty when it quotes nothing. It is there to
 	// find the comment again, and not to quote the same twice.
 	Quote string
+	// Sent is nil until the comment is sent.
+	Sent *Sent
 }
 
 func (c Comment) same(d Comment) bool {
@@ -150,6 +152,9 @@ type Place struct {
 	// Gone tells that there is nothing to put the comment on: no file, or no
 	// text in it. Path and Range are those it was written on then.
 	Gone bool
+	// Change is what became of the lines of a comment since it was sent, and
+	// Unknown for one that was not.
+	Change Change
 }
 
 // written is the place a comment is at until it is followed.
