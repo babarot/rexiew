@@ -11,11 +11,15 @@ open my $in, '<', "$FindBin::Bin/../rex/pasted" or die "nothing was sent: $!\n";
 my $text = decode_json(do { local $/; <$in> })->{event}{payload}{text};
 $text =~ s{^Worktree: \K.*(?=/shop$)}{~}m;
 $text =~ s/\t/    /g;
+# It breaks a long line between words, as the input of an agent does.
+my $columns = (split ' ', `stty size </dev/tty`)[1] || 80;
+my $room = $columns - 3;
+$text = join "\n", map { length > $room ? s/(.{1,$room})(?: +|$)/$1\n/gr =~ s/\n$//r : $_ } split /\n/, $text, -1;
 $text =~ s/\n/\n  /g;
 
 binmode STDOUT, ':encoding(UTF-8)';
 $| = 1;
-my $rule = "\e[2m" . ("\x{2500}" x ((split ' ', `stty size </dev/tty`)[1] || 80)) . "\e[0m\n";
+my $rule = "\e[2m" . ("\x{2500}" x $columns) . "\e[0m\n";
 print "\e[H\e[2J\n\e[1mclaude\e[0m\e[2m  the pane of the agent\e[0m\n\n$rule> $text\n$rule";
 print "\e[?25l";
 system 'stty -echo -icanon min 1 </dev/tty';

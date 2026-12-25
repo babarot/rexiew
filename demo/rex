@@ -2,10 +2,11 @@
 # Stands in for the rex command while the demo is recorded, so that the
 # recording touches no real session. It is a session with one coding agent,
 # which is at rest until it gets a review. It then works for some seconds,
-# changes the file as the review asks, and rests again.
+# changes the file as the review asks, replies to it, and rests again.
 #
 # setup.sh puts it into a folder of its own, with the folder of the repository
-# in repository and the file as the agent leaves it in fixed.
+# in repository, the file as the agent leaves it in fixed, and what it replies in
+# reply.
 D=$(cd "$(dirname "$0")" && pwd)
 
 # mark takes down when something happened, for the video to be timed by.
@@ -27,6 +28,13 @@ becomes() {
 	event block_event '{"block_id":"agent","creator_name":"com.superlogical.terminal","name":"program_status_changed","payload":{"id":"","record":'"$(record "$1")"'}}' >>"$D/events"
 }
 
+# replies answers the first comment of the review as the review says to, from the
+# pane of the agent.
+replies() {
+	id=$(grep -o 'Reply ID: [A-Z0-9]*[.][0-9]*' "$D/pasted" | head -1 | cut -d' ' -f3)
+	(cd "$(cat "$D/repository")" && REX_BLOCK=agent rexiew reply "$id" <"$D/reply") >"$D/replied" 2>&1 && mark replied
+}
+
 # The seconds are as long as they are to be in a video that plays three times as
 # fast as it was recorded: only that one gets as far as this.
 works() {
@@ -36,7 +44,9 @@ works() {
 	sleep 9
 	cat "$D/fixed" >"$(cat "$D/repository")/cart/cart.go"
 	mark fixed
-	sleep 3
+	sleep 4
+	replies
+	sleep 4
 	becomes done
 	mark done
 }

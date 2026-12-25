@@ -1,16 +1,19 @@
 """Stands in for the model: answers Claude Code on localhost, always with the same.
 
-It adds the coupons, and mends them once it is given the review. When it did
-something is added to marks, for build.py, and the port it is at is in port.
+It adds the coupons, and once it is given the review it mends them and replies. When
+it did something is added to marks, for build.py, and the port it is at is in port.
 
 Usage: model.py DIR SLOW, where DIR has the repository in shop"""
 
 import http.server
 import json
+import os
+import re
 import sys
 import time
 
 DIR, SLOW = sys.argv[1], float(sys.argv[2])
+HERE = os.path.dirname(os.path.abspath(__file__))
 F = f"{DIR}/shop/cart/cart.go"
 FIELDS = ("\titems []Item\n}", "\titems  []Item\n\tcoupon int // in cents\n}")
 TOTAL_OLD = """// Total is the price of the whole cart, in cents.
@@ -36,6 +39,15 @@ func (c *Cart) Total() int {
 }"""
 edit = lambda old, new: ("Edit", dict(file_path=F, old_string=old, new_string=new, replace_all=False))
 test = ("Bash", dict(command="go test ./...", description="Run the tests"))
+
+
+def reply():
+    """The command that the review asks for, with the ID that is in it."""
+    ref = re.search(r"Reply ID: (\S+)", open(f"{DIR}/review.txt").read())[1]
+    says = open(f"{HERE}/../reply").read().strip()
+    return "Bash", dict(command=f"rexiew reply {ref} <<'EOF'\n{says}\nEOF", description="Reply to the comment")
+
+
 # (seconds before the answer, a tool to use or a text)
 SCRIPT = [
     (0.6, ("Read", dict(file_path=F))),
@@ -45,7 +57,8 @@ SCRIPT = [
     (0.5, "A coupon comes off the total, and `Total` counts the quantity. The tests pass."),
     (3.6, edit("return sum - c.coupon", "return max(sum-c.coupon, 0) // a coupon never pays out")),
     (0.4, test),
-    (0.4, "A coupon never takes the total below zero now. The tests pass."),
+    (0.4, reply()),
+    (1.2, "The total stops at zero now, and I replied to your comment."),
 ]
 
 

@@ -26,6 +26,20 @@ trap 'rm -rf "$all"' EXIT
 (cd "$root" && CGO_ENABLED=0 go build -trimpath -o "$all/rexiew" .)
 mkdir -p "$root/docs/demo"
 
+# steps reads a tape and has how often to press a key to get from one setting to
+# another, written as theme.dark..file_list.position, by the order of the popup. The
+# tape waits for the row after it, so a wrong count ends the recording.
+steps() {
+	local names
+	names="$(sed -n '/^func offered/,/^}/p' "$root/internal/tui/settings.go" | grep -o '"[a-z_]*\.[a-z_]*"' | tr -d '"')"
+	awk 'FNR == NR { at[$0] = NR; next }
+		match($0, /[a-z_]+\.[a-z_]+\.\.[a-z_]+\.[a-z_]+/) {
+			split(substr($0, RSTART, RLENGTH), name, /\.\./)
+			if (!(name[1] in at) || !(name[2] in at)) { print "no such setting: " $0 >"/dev/stderr"; exit 1 }
+			$0 = substr($0, 1, RSTART - 1) (at[name[2]] - at[name[1]]) substr($0, RSTART + RLENGTH)
+		} { print }' <(echo "$names") -
+}
+
 # record NAME LOOK THEME has a folder of its own, so that several can run.
 record() {
 	local dir="$all/$1-$2"
@@ -37,7 +51,7 @@ record() {
 		cat "$root/demo/tapes/settings"
 		sed -n '/^Set /p' "$root/demo/tapes/$1.tape"
 		cat "$root/demo/tapes/begin"
-		sed '/^Set /d' "$root/demo/tapes/$1.tape"
+		sed '/^Set /d' "$root/demo/tapes/$1.tape" | steps
 		cat "$root/demo/tapes/end"
 	} >"$dir/demo.tape"
 	if ! (cd "$dir" && "$vhs" demo.tape) >"$dir/log" 2>&1; then

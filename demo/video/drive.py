@@ -68,7 +68,7 @@ def script():
     yield 0.25 * SLOW
     os.write(fd, b"\r")
     mark("sent")
-    yield lambda: step(7)
+    yield lambda: step(8)
     yield 3.0 * SLOW
     mark("end")
 

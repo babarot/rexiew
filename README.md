@@ -9,7 +9,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/review-light.webp">
-  <img src="docs/demo/review-dark.webp" alt="rexiew opens beside a coding agent that has just changed some files: a comment is written on a line of the diff and sent to the agent, and the diff shows what the agent changed about it">
+  <img src="docs/demo/review-dark.webp" alt="rexiew opens beside a coding agent that has just changed some files: a comment is written on a line of the diff and sent to the agent, the diff shows what the agent changed about it, and its reply opens below the comment">
 </picture>
 
 ## Why
@@ -74,7 +74,7 @@ A released build asks GitHub once a day for a newer version, and tells you once 
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/send-light.gif">
-  <img src="docs/demo/send-dark.gif" alt="A comment on four lines and one on another, and both in the input of the agent after they are sent">
+  <img src="docs/demo/send-dark.gif" alt="A comment on four lines and one on another: once they are sent both stay as a row below their lines, and are in the input of the agent with how to reply to them">
 </picture>
 
 The changes of the agent show as it makes them. Its last turn is a scope of its own, so you can look at only what it did about your comments.
