@@ -110,7 +110,7 @@ func (m *model) takeComments(r comment.Result) tea.Cmd {
 	if r.Bad == "" {
 		return nil
 	}
-	m.log.Warn("the comments could not be read and were set aside", "file", r.Bad)
+	m.log.Warn("the comments could not be read and were set aside", logging.KeyFile, r.Bad)
 	return m.say(text.Concat(text.Const("the comments could not be read: kept as "), text.Name(r.Bad)))
 }
 

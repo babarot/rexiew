@@ -167,3 +167,22 @@ func (p *Pane) sentRow(b *box) (draw.Line, draw.Places) {
 	}
 	return draw.Join(pad, p.pen.Fit(p.pen.Line(runs...), max(w-end.Width(), 0), in.Ground), end), places
 }
+
+// OpenReply is the comment that is OnSent when the start of its last reply is in
+// sight, and else empty.
+func (p *Pane) OpenReply() string {
+	id, ok := p.OnSent()
+	if !ok {
+		return ""
+	}
+	b := p.box(id)
+	if b.folded || len(b.replies) == 0 {
+		return ""
+	}
+	last := b.replies[len(b.replies)-1]
+	head := p.tops[b.item] + 1 + p.bodyHeight(b) - len(last.rows) - 1
+	if head < p.top || head+1 >= p.top+p.height {
+		return ""
+	}
+	return id
+}

@@ -44,7 +44,7 @@ In a diff:
 | `e` | open the file at this line in your editor |
 | `z` `p` | hide the list of files; move it to another side. In the PR tab they do so with the info pane. |
 
-In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request has buttons at each comment, and its reviewers, labels and so on are in the folded `Info`.
+In less than 72 columns, as on a phone, rexiew shows one thing at a time, and `z` opens the list of files. The pull request has buttons at each comment, and its reviewers, labels and so on are in the folded `Info`.
 
 `/` searches the names of the files first. `tab` goes on to what is in them:
 
@@ -152,7 +152,7 @@ A reply that arrives while rexiew is open shows at once, and the bottom row tell
 
 `C` has `replied` in its list too. `l` on a comment there opens it with its replies, and `h` folds it. That is also the place for a reply to a comment that shows below no line, as when the change was committed.
 
-When you dismiss a comment just as a reply arrives that rexiew does not show yet, the comment stays, and rexiew tells so. `d` once more dismisses it.
+A comment with a reply that you may not have noticed is not dismissed, such as when the reply arrives while you go through the comments with `d`, or while `D` asks. The comment stays, and rexiew tells so. Press `d` again once you have read that to dismiss it. This is not for the replies that are there when rexiew starts.
 
 The agent replies by running `rexiew reply` in its own pane. When it cannot, its answer is in the conversation there, as without rexiew:
 

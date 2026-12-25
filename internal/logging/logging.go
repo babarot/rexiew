@@ -30,6 +30,35 @@ const (
 	KeyStderr = "stderr"
 	// KeyPath is a file of the repository.
 	KeyPath = "path"
+	// KeyFile is a file of rexiew's own.
+	KeyFile = "file"
+
+	// KeyAgent is the block that rexiew was opened beside, and KeyFailed
+	// whether it ended with an error.
+	KeyAgent  = "agent"
+	KeyFailed = "failed"
+	// KeyAction is what a key or a press asked for, by its name in the settings.
+	KeyAction = "action"
+	// KeyWhat is what was run when it panicked, and KeyStack where that was.
+	KeyWhat  = "what"
+	KeyStack = "stack"
+
+	// KeyComments and KeyReplies are how many there were, and KeyKept how many
+	// comments a reply kept from being dismissed. What they say is not logged.
+	KeyComments = "comments"
+	KeyReplies  = "replies"
+	KeyKept     = "kept"
+
+	// KeyJob is the turn of an agent that a snapshot is for, KeyWritten whether
+	// files were written while it was taken, KeyTree the snapshot, and
+	// KeyRunning whether the turn goes on.
+	KeyJob     = "job"
+	KeyWritten = "written meanwhile"
+	KeyTree    = "tree"
+	KeyRunning = "running"
+
+	// KeyPart is a part of a pull request.
+	KeyPart = "part"
 )
 
 // Rotation defaults: the file is moved aside when it is over MaxSize at

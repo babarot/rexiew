@@ -378,6 +378,26 @@ func (p *commentsPopup) extent(rows []listedRow) (first, last int) {
 	return first, last
 }
 
+// openReply is what is chosen when it is open and the start of its last reply is
+// in sight, and else empty.
+func (p *commentsPopup) openReply() string {
+	on := p.pick()
+	if !p.isOpen(on) {
+		return ""
+	}
+	head := 0
+	for n, r := range p.opened(on) {
+		if r.head {
+			head = n
+		}
+	}
+	first, _ := p.extent(p.rows())
+	if head += first + 1; head < p.sight.Top || head+1 >= p.sight.Top+p.height {
+		return ""
+	}
+	return on.id
+}
+
 func (p *commentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	p.m.unask()
 	t, ok := h.Target.(listedTarget)

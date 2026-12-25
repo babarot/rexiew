@@ -356,11 +356,11 @@ func (l *loop) inTime(do turn.Do) {
 
 func (l *loop) act(do turn.Do) {
 	if do.Snapshot != 0 {
-		l.log.Debug("a turn begins", "job", do.Snapshot)
+		l.log.Debug("a turn begins", logging.KeyJob, do.Snapshot)
 		l.run(func() func() {
 			tree, wrote, err := l.start(do.From)
 			return func() {
-				l.log.Debug("the start of a turn is taken", "job", do.Snapshot, "written meanwhile", wrote)
+				l.log.Debug("the start of a turn is taken", logging.KeyJob, do.Snapshot, logging.KeyWritten, wrote)
 				if err != nil {
 					l.log.Warn("cannot tell how the files were when a turn began", logging.KeyError, err, logging.KeyStderr, run.Stderr(err))
 				}
@@ -374,7 +374,7 @@ func (l *loop) act(do turn.Do) {
 		}
 		l.advance(l.followed())
 		last := l.tracker.Last()
-		l.log.Debug("another last turn", "tree", last.Tree, "running", last.Running)
+		l.log.Debug("another last turn", logging.KeyTree, last.Tree, logging.KeyRunning, last.Running)
 		l.save()
 	}
 	l.check()

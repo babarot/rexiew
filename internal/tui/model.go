@@ -157,6 +157,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.ended {
 		return m, nil
 	}
+	m.noticed()
 	cmd := tea.Batch(m.take(msg), m.goOn())
 	// What was taken in can have been what held keys were waiting for.
 	for len(m.held) > 0 && !m.waiting() && !m.needsLines(m.held[0].name) {
@@ -169,6 +170,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	m.arrange()
 	m.endSteady()
+	m.notices()
 	return m, cmd
 }
 
@@ -253,7 +255,7 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 	case savedCommentsMsg:
 		return m.onSavedComments(msg)
 	case sentLoadedMsg:
-		return tea.Batch(m.takeRecords(msg.result), m.tellSent(msg.err, sentUnread), m.saveSent(), m.nextSent())
+		return m.onLoadedSent(msg)
 	case sentSavedMsg:
 		return m.onSavedSent(msg)
 	case sentRetryMsg:

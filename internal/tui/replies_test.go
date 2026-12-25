@@ -184,7 +184,8 @@ func TestReplyListed(t *testing.T) {
 			w.keys("C")
 			w.wantNot("repl")
 			w.replies("sent 1", "It starts at zero.\n\nThat is right.")
-			w.pass(looks + messageTime)
+			w.pass(looks)
+			w.pass(messageTime)
 			w.want("replied")
 			w.wantNot("It starts at zero", "l open") // the send is chosen
 			w.keys("j")
@@ -260,7 +261,8 @@ func readsLong(t *testing.T, f func(w *world)) {
 		}
 		w.sends(lines...)
 		w.replies("sent 2", numbered("word", 60))
-		w.pass(looks + messageTime)
+		w.pass(looks)
+		w.pass(messageTime)
 		w.keys("C", "j", "l", "j", "l")
 		for range 10 {
 			if strings.Contains(w.text(), "word 60") {
@@ -291,14 +293,16 @@ func TestReplyAboveReading(t *testing.T) {
 	t.Parallel()
 	readsLong(t, func(w *world) {
 		w.replies("sent 1", "first")
-		w.pass(looks + messageTime)
+		w.pass(looks)
+		w.pass(messageTime)
 		w.keys("k", "l", "j")
 		for !strings.Contains(w.text(), "word 40") {
 			w.keys("pgdown")
 		}
 		_, at := w.at("word 40")
 		w.replies("sent 1", "a\nb\nc")
-		w.pass(looks + messageTime)
+		w.pass(looks)
+		w.pass(messageTime)
 		if _, now := w.at("word 40"); now != at {
 			t.Errorf("it went from row %d to %d", at, now)
 		}
