@@ -1,11 +1,14 @@
 package tui
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/babarot/rexiew/internal/text"
 )
 
 const (
@@ -276,5 +279,110 @@ func TestReplyFromBeforeGoes(t *testing.T) {
 		w.keys("d")
 		w.want("dismissed the comment")
 		w.wantRecords()
+	})
+}
+
+// loads has what the file of the comments that were sent has read at once.
+func (w *world) loads() {
+	w.t.Helper()
+	w.run(w.m.loadSent())
+	w.settle()
+}
+
+// TestReplyWhileReading counts anew for a reply below one that was read.
+func TestReplyWhileReading(t *testing.T) {
+	t.Parallel()
+	twoSent(t, 170, 44, func(w *world) {
+		w.replies("sent 1", "first")
+		w.loads()
+		w.pass(messageTime)
+		w.keys("enter")
+		w.pass(messageTime)
+		w.replies("sent 1", "second")
+		w.loads()
+		w.want("second")
+		w.keys("d")
+		w.want(keptOne)
+		w.wantRecords("sent 1", "sent 2")
+	})
+}
+
+// TestReplyWhileTold does not take what is said of one reply for the next.
+func TestReplyWhileTold(t *testing.T) {
+	t.Parallel()
+	twoSent(t, 170, 44, func(w *world) {
+		w.run(w.m.say(text.Const("something else")))
+		w.replies("sent 1", "first")
+		w.loads()
+		w.keys("d")
+		w.want(keptOne)
+		w.pass(noticeTime * 9 / 10)
+		w.replies("sent 1", "second")
+		w.loads()
+		w.pass(noticeTime / 5)
+		w.keys("d")
+		w.want(keptOne)
+		w.wantRecords("sent 1", "sent 2")
+	})
+}
+
+// TestHeldDismiss has d pressed before the reply came in, and held until the file
+// is read.
+func TestHeldDismiss(t *testing.T) {
+	t.Parallel()
+	for _, open := range []bool{false, true} {
+		twoSent(t, 170, 44, func(w *world) {
+			if open {
+				w.replies("sent 1", "first")
+				w.loads()
+				w.pass(messageTime)
+				w.keys("enter")
+				w.pass(messageTime)
+			}
+			for _, k := range []string{"f", "F", "d"} { // with no time to read
+				w.take(keyPress(k))
+			}
+			if len(w.m.held) == 0 {
+				t.Fatal("no key is held")
+			}
+			w.replies("sent 1", "after d")
+			r, err := w.m.sent.store.Load(context.Background())
+			w.take(sentLoadedMsg{r, err})
+			time.Sleep(2 * noticeTime)
+			w.settle()
+			if len(w.m.held) > 0 {
+				t.Fatal("keys are held still")
+			}
+			w.want(keptOne)
+			w.wantRecords("sent 1", "sent 2")
+		})
+	}
+}
+
+// TestKeptByFile has the reply noticed also when only the file had it.
+func TestKeptByFile(t *testing.T) {
+	t.Parallel()
+	twoSent(t, 170, 40, func(w *world) {
+		w.replies("sent 1", "not read yet")
+		w.keys("d")
+		w.want(keptOne)
+		w.toSent()
+		w.keys("d")
+		w.want(keptOne)
+		w.wantRecords("sent 1", "sent 2")
+	})
+}
+
+// TestReplyWithNewComment keeps a comment of another rexiew that has a reply when
+// it is first seen, unless that is at the start.
+func TestReplyWithNewComment(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, nil, func(w *world) {
+		w.files(shop()...)
+		hasReplied(t, &Options{Sent: w.record})
+		w.pass(looks)
+		w.keys("C", "j", "d")
+		w.want(keptOne)
+		w.wantRecords("from before")
 	})
 }

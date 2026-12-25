@@ -152,7 +152,7 @@ A reply that arrives while rexiew is open shows at once, and the bottom row tell
 
 `C` has `replied` in its list too. `l` on a comment there opens it with its replies, and `h` folds it. That is also the place for a reply to a comment that shows below no line, as when the change was committed.
 
-A comment with a reply that you may not have noticed is not dismissed, such as when the reply arrives while you go through the comments with `d`, or while `D` asks. The comment stays, and rexiew tells so. Press `d` again after that to dismiss it. This is not for the replies that are there when rexiew starts.
+A comment with a reply that you may not have noticed is not dismissed, such as when the reply arrives while you go through the comments with `d`, or while `D` asks. The comment stays, and rexiew tells so. Press `d` again once you have read that to dismiss it. This is not for the replies that are there when rexiew starts.
 
 The agent replies by running `rexiew reply` in its own pane. When it cannot, its answer is in the conversation there, as without rexiew:
 

@@ -95,18 +95,23 @@ func (m *model) noticed() {
 	}
 }
 
-// notices begins the time of what is on the screen now. While an editor is being
-// opened there is none, as it takes the terminal and no message comes until it
-// has ended.
+// notices begins the time of what is on the screen now. There is none while an
+// editor is being opened, as it takes the terminal and no message comes until it
+// has ended, nor while keys are held: they were pressed before what comes now.
 func (m *model) notices() {
 	u := &m.sent.unnoticed
+	unseen := m.opening || len(m.held) > 0
 	switch {
-	case m.opening || !m.saying():
+	case unseen || !m.saying():
 		u.said.since = time.Time{}
 	case u.said.since.IsZero():
 		u.said.since = time.Now()
 	}
-	if id := m.openReply(); id != u.open.id {
+	id := ""
+	if !unseen {
+		id = m.openReply()
+	}
+	if id != u.open.id {
 		u.open.id, u.open.since = id, time.Now()
 	}
 }
@@ -114,7 +119,7 @@ func (m *model) notices() {
 // openReply is the comment whose last reply the user can read now. What comes in
 // while a question waits for its answer is not what one looks at.
 func (m *model) openReply() string {
-	if m.opening || m.writing() || m.asking != (question{}) {
+	if m.writing() || m.asking != (question{}) {
 		return ""
 	}
 	if p, ok := m.over.(*commentsPopup); ok {
