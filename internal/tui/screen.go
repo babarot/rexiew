@@ -136,7 +136,7 @@ func (m *model) panes(p *picture, l layout) {
 
 	gap := m.gap(l)
 	first, second := diff, list
-	if m.position == config.PositionLeft || m.position == config.PositionTop {
+	if side := *m.side(); side == config.PositionLeft || side == config.PositionTop {
 		first, second = list, diff
 	}
 	if m.holdsGap() && m.framed() {

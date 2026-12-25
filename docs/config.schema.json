@@ -895,6 +895,24 @@
       },
       "type": "object"
     },
+    "pr_info": {
+      "additionalProperties": false,
+      "description": "Where the info pane of the PR tab is, with the reviewers, labels and so on.",
+      "properties": {
+        "position": {
+          "default": "right",
+          "description": "The side of the pull request its info pane is on. The pane has the size of the list of files.",
+          "enum": [
+            "right",
+            "left",
+            "top",
+            "bottom"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "release": {
       "additionalProperties": false,
       "description": "New versions of rexiew.",

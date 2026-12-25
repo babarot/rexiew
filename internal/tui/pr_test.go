@@ -106,6 +106,40 @@ func TestPRInfoPlaces(t *testing.T) {
 	})
 }
 
+// TestPRInfoSide has the info pane and the list of files each on a side of its
+// own, by the settings and by the key.
+func TestPRInfoSide(t *testing.T) {
+	in(t, 124, 40, func(o *Options) {
+		o.Settings.FileList.Position, o.Settings.PRInfo.Position = config.PositionBottom, config.PositionLeft
+	}, func(w *world) {
+		w.files(shop()...)
+		sides := func(list, info string) {
+			t.Helper()
+			w.keys("1")
+			if got := *w.m.side(); got != list {
+				t.Errorf("the list is at the %s, want %s", got, list)
+			}
+			w.keys("3")
+			if got := *w.m.side(); got != info {
+				t.Errorf("the info pane is at the %s, want %s", got, info)
+			}
+		}
+		w.openPR(shopPR())
+		if x, _ := w.at("Reviewers"); x > 5 {
+			t.Errorf("the info pane begins at column %d", x)
+		}
+		sides(config.PositionBottom, config.PositionLeft)
+		w.keys("p")
+		sides(config.PositionBottom, config.PositionTop)
+		w.keys("1", "p")
+		sides(config.PositionLeft, config.PositionTop)
+		w.config("[file_list]\nposition = \"bottom\"\n[pr_info]\nposition = \"bottom\"\n")
+		sides(config.PositionLeft, config.PositionBottom)
+		w.config("[file_list]\nposition = \"top\"\n[pr_info]\nposition = \"bottom\"\n")
+		sides(config.PositionTop, config.PositionBottom)
+	})
+}
+
 // TestPRStates tells why there is no pull request, each in its words. That there
 // is none is said only when it is known.
 func TestPRStates(t *testing.T) {
@@ -933,7 +967,7 @@ func TestPRSizes(t *testing.T) {
 		for _, position := range []string{config.PositionRight, config.PositionLeft, config.PositionTop, config.PositionBottom} {
 			t.Run(frame+" "+position, func(t *testing.T) {
 				t.Parallel()
-				in(t, 1, 1, func(o *Options) { o.Settings.Panes.Frame, o.Settings.FileList.Position = frame, position }, func(w *world) {
+				in(t, 1, 1, func(o *Options) { o.Settings.Panes.Frame, o.Settings.PRInfo.Position = frame, position }, func(w *world) {
 					w.openPR(shopPR())
 					for _, width := range []int{1, 2, 4, 20, 50, 71, 72, 80, 170} {
 						for _, height := range []int{0, 1, 2, 3, 4, 6, 9, 24} {

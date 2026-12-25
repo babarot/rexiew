@@ -8,17 +8,17 @@
 │       24 + // Total adds up the price tim│    diff.signs                                 ‹ on › ││
 │   25  25   func (c *Cart) Total() (int, e│    panes.frame                           ‹ rounded › ││
 │   26  26       if len(c.items) == 0 {    │    file_list.position                      ‹ right › ││
-│   27  27           return 0, ErrEmpty    │    start.scope                       ‹ uncommitted › ││
-│   28  28       }                         │    start.markdown                         ‹ source › ││
-│   29  29       sum := 0                  │    agent.focus_after_send                     ‹ on › ││
-│   30  30       for _, it := range c.items│    agent.submit_after_send                   ‹ off › ││
-│   31     -         sum += it.Price       │    release.check                              ‹ on › ││
-│       31 +         sum += it.Price * it.Q│                                                      ││
-│   32  32       }                         │ Values apply as you change them.                     ││
-│   33  33       return sum, nil           │                                                      ││
-│   34  34   }                             │  save   revert                                close  ││
-│       35 +                               ╰──────────────────────────────────────────────────────╯│
-│       36 + // Remove takes the item with the SKU out of the cart. It    │⋮│                      │
+│   27  27           return 0, ErrEmpty    │    pr_info.position                        ‹ right › ││
+│   28  28       }                         │    start.scope                       ‹ uncommitted › ││
+│   29  29       sum := 0                  │    start.markdown                         ‹ source › ││
+│   30  30       for _, it := range c.items│    agent.focus_after_send                     ‹ on › ││
+│   31     -         sum += it.Price       │    agent.submit_after_send                   ‹ off › ││
+│       31 +         sum += it.Price * it.Q│    release.check                              ‹ on › ││
+│   32  32       }                         │                                                      ││
+│   33  33       return sum, nil           │ Values apply as you change them.                     ││
+│   34  34   }                             │                                                      ││
+│       35 +                               │  save   revert                                close  ││
+│       36 + // Remove takes the item with ╰──────────────────────────────────────────────────────╯│
 │            reports whether                                              │ │                      │
 │       37 + // the cart had the item.                                    │ │                      │
 │       38 + func (c *Cart) Remove(sku string) bool {                     │ │                      │

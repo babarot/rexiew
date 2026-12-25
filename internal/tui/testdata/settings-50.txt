@@ -16,7 +16,6 @@
    31 -     sum += it.Price                       
    31 +     sum += it.Price * it.Qty              
    32     }                                       
-   33     return sum, nil                         
 ╭ settings ──────────────────────────────────────╮
 │ ▎  theme.mode                         ‹ auto › │
 │    theme.dark                        ‹ mocha › │
@@ -26,6 +25,7 @@
 │    diff.signs                           ‹ on › │
 │    panes.frame  wide only          ‹ rounded › │
 │    file_list.position  wide only     ‹ right › │
+│    pr_info.position  wide only       ‹ right › │
 │    start.scope                 ‹ uncommitted › │
 │    start.markdown                   ‹ source › │
 │    agent.focus_after_send               ‹ on › │

@@ -143,7 +143,7 @@ func (m *model) across(e tea.Mouse) int {
 // resizeTo has the gap at a column of the screen, or at a row.
 func (m *model) resizeTo(at int) {
 	l := m.layout()
-	switch m.position {
+	switch *m.side() {
 	case config.PositionTop:
 		m.resize(at - l.header)
 	case config.PositionBottom:
