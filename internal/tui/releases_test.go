@@ -589,7 +589,7 @@ func TestReleaseLeavesTheRest(t *testing.T) {
 		rows := strings.Split(strings.TrimRight(w.text(), "\n"), "\n")
 		return strings.TrimRight(rows[len(rows)-1], " ")
 	}
-	for width := 80; width < 200; width += 3 {
+	for width := narrowWidth; width < 200; width += 3 {
 		in(t, width, 20, nil, func(w *world) {
 			w.read.answers <- changes.Update{State: &changes.State{Files: shop()}, Changed: true}
 			w.settle()
@@ -645,7 +645,7 @@ func TestReleaseCheck(t *testing.T) {
 		w.files(shop()...)
 		w.shelf.set(func() { w.shelf.latest = "0.2.0" })
 		looks := w.shelf.looks
-		last := append(strings.Split(","+strings.Repeat("j", 13), ""), "l")
+		last := append(strings.Split(","+strings.Repeat("j", 14), ""), "l")
 		w.keys(last...)
 		w.want("● release.check")
 		w.settle()

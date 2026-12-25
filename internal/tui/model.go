@@ -83,9 +83,11 @@ type model struct {
 	touched int
 	pressNo int // of the one that is being done
 
-	// position is where the list is, and hidden that it is not shown.
-	position string
-	hidden   bool
+	// listSide is where the list is, and infoSide where the info pane is that
+	// the PR tab has in its place. Ask side for the one on the screen. hidden
+	// tells that neither is shown.
+	listSide, infoSide string
+	hidden             bool
 	// inList tells that the list has the focus. Ask listFocused, since a list
 	// that is not on the screen cannot have it.
 	inList bool
@@ -109,7 +111,8 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		settings: settings{Settings: o.Settings, file: o.Settings, problems: o.Problems},
 		config:   o.Config, configPath: text.Name(o.ConfigPath),
 		version:  o.Version,
-		position: o.Settings.FileList.Position,
+		listSide: o.Settings.FileList.Position,
+		infoSide: o.Settings.PRInfo.Position,
 		review:   review{reader: o.Changes, files: o.Files},
 		all:      all{from: o.AllFiles},
 		pr:       pulls{from: o.PRs, browser: o.Browser, color: o.Colorer},

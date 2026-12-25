@@ -132,9 +132,17 @@ func (m *model) sendTarget(room int, brand bool) (draw.Line, draw.Places) {
 	if m.out.unsure && len(m.out.choice.Options) == 0 {
 		words = text.Const("not known")
 	}
-	labels = append(labels, m.label(m.sendWords(), ink.Faint, false, keymap.SendTo))
 	used, _ := m.pen.Labels(labels...)
 	room -= used.Width() + 1
+	before := m.sendWords(false)
+	if all := m.pen.Width(words); m.pen.Width(before)+all > room {
+		// They are short where that leaves all of the name in sight.
+		if short := m.sendWords(true); m.pen.Width(short)+all <= room {
+			before = short
+		}
+	}
+	labels = append(labels, m.label(before, ink.Faint, false, keymap.SendTo))
+	room -= m.pen.Width(before)
 	if room < leastTarget {
 		return m.pen.Labels(alone...)
 	}
@@ -142,11 +150,16 @@ func (m *model) sendTarget(room int, brand bool) (draw.Line, draw.Places) {
 	return m.pen.Labels(labels...)
 }
 
-// sendWords come before who gets the comments. They tell whether the agent is
-// to begin at once.
-func (m *model) sendWords() text.Line {
-	if m.settings.Agent.SubmitAfterSend {
+// sendWords come before who gets the comments, short where there is little room.
+// They tell whether the agent is to begin at once.
+func (m *model) sendWords(short bool) text.Line {
+	switch enter := m.settings.Agent.SubmitAfterSend; {
+	case enter && short:
+		return text.Const("enter → ")
+	case enter:
 		return text.Const("send + enter → ")
+	case short:
+		return text.Const("→ ")
 	}
 	return text.Const("send → ")
 }

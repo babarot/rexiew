@@ -79,7 +79,7 @@
           "type": "string"
         },
         "width": {
-          "description": "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 40 at most.",
+          "description": "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 24 at least and 40 at most.",
           "minimum": 16,
           "type": "integer"
         }
@@ -894,6 +894,24 @@
             "none",
             "rounded",
             "square"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "pr_info": {
+      "additionalProperties": false,
+      "description": "Where the info pane of the PR tab is, with the reviewers, labels and so on.",
+      "properties": {
+        "position": {
+          "default": "right",
+          "description": "The side of the pull request its info pane is on. The pane has the size of the list of files.",
+          "enum": [
+            "right",
+            "left",
+            "top",
+            "bottom"
           ],
           "type": "string"
         }

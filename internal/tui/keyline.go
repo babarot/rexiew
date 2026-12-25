@@ -43,8 +43,8 @@ func (m *model) marks() []hint {
 	if n := len(m.settings.unsaved()); n > 0 {
 		out = append(out, hint{dot, text.Concat(settingsOf(n), text.Const(" not saved")), configPlace{}, m.theme.Plain.Modified})
 	}
-	if m.loaded && !m.narrow() { // a narrow screen tells it for its file
-		out = append(out, hint{dot, plural(m.set.Len(), text.Const(" unsent comment"), text.Const(" unsent comments")),
+	if n := m.set.Len(); n > 0 && m.loaded && !m.narrow() { // a narrow screen tells it for its file
+		out = append(out, hint{dot, plural(n, text.Const(" unsent comment"), text.Const(" unsent comments")),
 			nil, m.theme.Plain.Comment})
 	}
 	return out

@@ -14,6 +14,7 @@ type Settings struct {
 	Diff     Diff
 	Panes    Panes
 	FileList FileList
+	PRInfo   PRInfo
 	Start    Start
 	Agent    Agent
 	Open     Open
@@ -83,7 +84,13 @@ type FileList struct {
 	Width int
 }
 
-// The values of file_list.position.
+// PRInfo is where the info pane of the PR tab is. Its size is that of the list of
+// files, which it is in the place of.
+type PRInfo struct {
+	Position string // PositionRight and so on
+}
+
+// The values of file_list.position and pr_info.position.
 const (
 	PositionRight  = "right"
 	PositionLeft   = "left"
@@ -142,6 +149,7 @@ func Default() Settings {
 		Diff:     Diff{View: ViewUnified, Wrap: true, Signs: true, ScrollOff: 3, SentComments: true},
 		Panes:    Panes{Frame: FrameRounded},
 		FileList: FileList{Position: PositionRight},
+		PRInfo:   PRInfo{Position: PositionRight},
 		Start:    Start{Scope: ScopeUncommitted, Markdown: MarkdownSource},
 		Agent: Agent{
 			ReviewPrefix:   "These are review comments on your changes. Answer the questions, and change only what a comment asks for.",
@@ -193,6 +201,7 @@ func Tables() []Table {
 		{"diff", "How a diff is shown."},
 		{"panes", "How the panes are drawn."},
 		{"file_list", "Where the list of files is."},
+		{"pr_info", "Where the info pane of the PR tab is, with the reviewers, labels and so on."},
 		{"start", "What rexiew shows when it opens."},
 		{"agent", "Sending comments to the agent."},
 		{"open", "The commands that open a file or a URL."},
@@ -241,8 +250,12 @@ func All() []Setting {
 			Does:  "The side of the diff the list of files is on.",
 			field: func(s *Settings) any { return &s.FileList.Position }},
 		{Name: "file_list.width", Kind: Int, Min: MinListWidth, Optional: true,
-			Does:  "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 40 at most.",
+			Does:  "The columns of the list on the left or right, until you resize it. Left out, it is 22% of the screen, 24 at least and 40 at most.",
 			field: func(s *Settings) any { return &s.FileList.Width }},
+
+		{Name: "pr_info.position", Kind: Choice, Values: []string{PositionRight, PositionLeft, PositionTop, PositionBottom},
+			Does:  "The side of the pull request its info pane is on. The pane has the size of the list of files.",
+			field: func(s *Settings) any { return &s.PRInfo.Position }},
 
 		{Name: "start.scope", Kind: Choice, Values: []string{ScopeUncommitted, ScopeBranch, ScopeLastTurn},
 			Does:  "The changes shown first: those not committed, those of the branch, or those of the agent's last turn.",

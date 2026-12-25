@@ -117,8 +117,8 @@ func TestSentIsBack(t *testing.T) {
 		}
 	}, func(w *world) {
 		w.files(shop()...)
-		w.want("→ sent Dec 30 22:00 · no change  from before", "● 0 unsent comments")
-		w.wantNot("back")
+		w.want("→ sent Dec 30 22:00 · no change  from before")
+		w.wantNot("back", "unsent")
 		w.keys("C")
 		w.want("Comments (0) · sent 1", "Dec 30 22:00  → claude · cart  1 comment", "D dismiss all 1")
 		w.wantNot("copy again")

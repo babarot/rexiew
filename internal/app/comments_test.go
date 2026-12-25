@@ -42,7 +42,7 @@ func TestComments(t *testing.T) {
 	t.Parallel()
 	dir, home := repository(t), t.TempDir()
 	p := startAt(t, dir, home, "--debug")
-	p.wants("good morning", "● 0 unsent comments")
+	p.wants("good morning")
 	p.types("jjc")
 	p.wants("greeting.go:3", "enter save")
 	p.types("which morning?")
@@ -72,7 +72,12 @@ func TestComments(t *testing.T) {
 	}
 
 	p = startAt(t, dir, home)
-	p.wants("good night", "● 0 unsent comments")
+	p.wants("good night")
+	p.until("no comments", func() bool { // it says something else until they are read
+		p.types("y")
+		time.Sleep(50 * time.Millisecond)
+		return strings.Contains(p.screen(), "no comments yet")
+	})
 	p.types("q")
 	p.ends()
 }
@@ -83,8 +88,8 @@ func TestCommentsOfTwo(t *testing.T) {
 	t.Parallel()
 	dir, home := repository(t), t.TempDir()
 	a, b := startAt(t, dir, home), startAt(t, dir, home)
-	a.wants("good morning", "● 0 unsent")
-	b.wants("good morning", "● 0 unsent")
+	a.wants("good morning")
+	b.wants("good morning")
 	a.types("cof the first\r")
 	b.types("jjcof the second\r")
 	a.wants("of the first", "of the second", "● 2 unsent comments")

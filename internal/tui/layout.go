@@ -5,15 +5,17 @@ import (
 )
 
 const (
-	// narrowWidth is where the form for a phone held upright ends. There is no
-	// room for a second pane below it.
-	narrowWidth = 80
+	// narrowWidth is where the form for a phone held upright ends. A pane beside
+	// another on a laptop has some 74 columns, and is to have the form of a wide
+	// screen. Much below that its header has no room for who gets the comments.
+	narrowWidth = 72
 	// fingerReach is how many blanks beside a button count as it there, for a
 	// finger.
 	fingerReach = 3
 
 	autoPercent = 22 // of the width of the screen, for the list
-	autoMost    = 40 // columns
+	autoLeast   = 24 // columns, for the names of the files to be read
+	autoMost    = 40
 	minPercent  = 15
 	maxPercent  = 60
 
@@ -60,12 +62,13 @@ func (m *model) layout() layout {
 		return l
 	}
 	w, h := m.size.width(m.width, m.settings.FileList.Width), m.size.height(m.height)
-	switch m.position {
+	side := *m.side()
+	switch side {
 	case config.PositionTop, config.PositionBottom:
 		l.stacked = true
 		h = max(min(h, body.h-1), 0)
 		rest := max(body.h-h-1, 0)
-		if m.position == config.PositionTop {
+		if side == config.PositionTop {
 			l.list = area{0, body.y, body.w, h}
 			l.gap = area{0, body.y + h, body.w, 1}
 			l.diff = area{0, body.y + h + 1, body.w, rest}
@@ -84,6 +87,15 @@ func (m *model) layout() layout {
 		l.list = area{body.w - w, body.y, w, body.h}
 	}
 	return l
+}
+
+// side is where the pane beside the large one is: the list, or in the PR tab the
+// info pane.
+func (m *model) side() *string {
+	if m.pr.open {
+		return &m.infoSide
+	}
+	return &m.listSide
 }
 
 // narrow reports whether the screen has the form for little room.

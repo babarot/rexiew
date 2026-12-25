@@ -46,7 +46,7 @@ func offered() []config.Setting {
 	var out []config.Setting
 	for _, name := range []string{
 		"theme.mode", "theme.dark", "theme.light", "diff.view", "diff.wrap", "diff.signs", "diff.sent_comments", "panes.frame",
-		"file_list.position", "start.scope", "start.markdown", "agent.focus_after_send", "agent.submit_after_send", "release.check",
+		"file_list.position", "pr_info.position", "start.scope", "start.markdown", "agent.focus_after_send", "agent.submit_after_send", "release.check",
 	} {
 		if i := slices.IndexFunc(all, func(d config.Setting) bool { return d.Name == name }); i >= 0 {
 			out = append(out, all[i])
@@ -151,8 +151,9 @@ func (m *model) revertSettings() tea.Cmd {
 // settle has the screen go by the settings that are not as they were. It is the
 // one place that tells when a setting takes effect:
 //
-//   - theme, diff, panes and file_list do now. Only what changed does: what the
-//     user turned with a key since, and the size the list was given, stay.
+//   - theme, diff, panes, file_list and pr_info do now. Only what changed does:
+//     what the user turned with a key since, and the size the list was given,
+//     stay.
 //   - start is what rexiew opens with. It does now only where it was changed on
 //     the screen, for one to see it. In the others the user is looking at
 //     something else.
@@ -170,7 +171,7 @@ func (m *model) settle(was config.Settings, here bool) tea.Cmd {
 	if now.Theme != was.Theme {
 		cmds = append(cmds, m.retheme())
 	}
-	if now.Diff != was.Diff || now.Panes != was.Panes || now.FileList != was.FileList {
+	if now.Diff != was.Diff || now.Panes != was.Panes || now.FileList != was.FileList || now.PRInfo != was.PRInfo {
 		cmds = append(cmds, m.onRelease()) // where the mouse was pressed is elsewhere now
 	}
 	d := m.diff.Settings()
@@ -186,7 +187,10 @@ func (m *model) settle(was config.Settings, here bool) tea.Cmd {
 	if p, ok := m.over.(*searchPopup); ok {
 		p.preview.pane.SetSettings(m.previewed())
 	}
-	if bring(&m.position, was.FileList.Position, now.FileList.Position) {
+	if bring(&m.listSide, was.FileList.Position, now.FileList.Position) {
+		m.hidden = false
+	}
+	if bring(&m.infoSide, was.PRInfo.Position, now.PRInfo.Position) {
 		m.hidden = false
 	}
 	if here {

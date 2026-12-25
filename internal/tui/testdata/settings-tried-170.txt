@@ -15,17 +15,17 @@
 │   31     -         sum += it.Price                                                                             │    diff.sent_comments                         ‹ on › ││
 │       31 +         sum += it.Price * it.Qty                                                                    │    panes.frame                           ‹ rounded › ││
 │   32  32       }                                                                                               │    file_list.position                      ‹ right › ││
-│   33  33       return sum, nil                                                                                 │    start.scope                       ‹ uncommitted › ││
-│   34  34   }                                                                                                   │    start.markdown                         ‹ source › ││
-│       35 +                                                                                                     │    agent.focus_after_send                     ‹ on › ││
-│       36 + // Remove takes the item with the SKU out of the cart. It reports whether                           │    agent.submit_after_send                   ‹ off › ││
-│       37 + // the cart had the item.                                                                           │    release.check                              ‹ on › ││
-│       38 + func (c *Cart) Remove(sku string) bool {                                                            │                                                      ││
-│       39 +     for i, it := range c.items {                                                                    │ 2 settings not saved.                                ││
-│       40 +         if it.SKU == sku {                                                                          │                                                      ││
-│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                                         │  save   revert                                close  ││
-│       42 +             return true                                                                             ╰──────────────────────────────────────────────────────╯│
-│       43 +         }                                                                                                             │ │                                   │
+│   33  33       return sum, nil                                                                                 │    pr_info.position                        ‹ right › ││
+│   34  34   }                                                                                                   │    start.scope                       ‹ uncommitted › ││
+│       35 +                                                                                                     │    start.markdown                         ‹ source › ││
+│       36 + // Remove takes the item with the SKU out of the cart. It reports whether                           │    agent.focus_after_send                     ‹ on › ││
+│       37 + // the cart had the item.                                                                           │    agent.submit_after_send                   ‹ off › ││
+│       38 + func (c *Cart) Remove(sku string) bool {                                                            │    release.check                              ‹ on › ││
+│       39 +     for i, it := range c.items {                                                                    │                                                      ││
+│       40 +         if it.SKU == sku {                                                                          │ 2 settings not saved.                                ││
+│       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                                         │                                                      ││
+│       42 +             return true                                                                             │  save   revert                                close  ││
+│       43 +         }                                                                                           ╰──────────────────────────────────────────────────────╯│
 │       44 +     }                                                                                                                 │ │                                   │
 │       45 +     return false                                                                                                      │ │                                   │
 │       46 + }                                                                                                                     │ │                                   │

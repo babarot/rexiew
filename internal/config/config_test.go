@@ -35,6 +35,9 @@ frame = "rounded"
 position = "right"
 # width = 30
 
+[pr_info]
+position = "right"
+
 [start]
 scope = "uncommitted"
 markdown = "source"
@@ -114,6 +117,7 @@ func TestDefaults(t *testing.T) {
 		"diff.view=unified", "diff.wrap=true", "diff.signs=true", "diff.scrolloff=3", "diff.sent_comments=true",
 		"panes.frame=rounded",
 		"file_list.position=right", "file_list.width=0",
+		"pr_info.position=right",
 		"start.scope=uncommitted", "start.markdown=source",
 		"agent.review_prefix=These are review comments on your changes. Answer the questions, and change only what a comment asks for.", "agent.focus_after_send=true", "agent.submit_after_send=false",
 		"open.editor=", "open.url=",
@@ -148,6 +152,7 @@ func TestValues(t *testing.T) {
 		"diff.view":          {"unified", "split"},
 		"panes.frame":        {"none", "rounded", "square"},
 		"file_list.position": {"right", "left", "top", "bottom"},
+		"pr_info.position":   {"right", "left", "top", "bottom"},
 		"start.scope":        {"uncommitted", "branch", "last-turn"},
 		"start.markdown":     {"source", "rendered"},
 	}

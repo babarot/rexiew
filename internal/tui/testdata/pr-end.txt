@@ -27,4 +27,4 @@
 │                                                                                             █│ │                         │
 │ ▸ 1 resolved                                                                                ↓│ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- ● 0 unsent comments  enter open file  n/N comments  o browser  z info pane  , settings  ? all keys  q quit                 
+ enter open file  n/N comments  o browser  z info pane  , settings  ? all keys  q quit                                      

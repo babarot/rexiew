@@ -122,7 +122,8 @@ func TestSettings(t *testing.T) {
 		w.want("‹ split ›", "● diff.wrap", "‹ square ›", "┌", "3 settings not saved.")
 		w.keys("esc")
 		w.wantNot("theme.mode")
-		w.want("● 3 settings not saved  ● 0 unsent comments")
+		w.want("● 3 settings not saved  ")
+		w.wantNot("unsent comment")
 		if s := w.m.diff.Settings(); s.View != config.ViewSplit || s.Wrap {
 			t.Errorf("the diff is shown with %+v", s)
 		}
@@ -204,14 +205,14 @@ func TestSettingsKeepKeys(t *testing.T) {
 		}
 		shown.Signs = false
 		if s := w.m.diff.Settings(); s != shown || w.m.rendered || w.m.view.Scope != comment.Uncommitted ||
-			w.m.position != config.PositionBottom || w.m.size.columns != columns {
-			t.Errorf("a file changed more than the settings in it: %+v, %q", s, w.m.position)
+			w.m.listSide != config.PositionBottom || w.m.size.columns != columns {
+			t.Errorf("a file changed more than the settings in it: %+v, %q", s, w.m.listSide)
 		}
 		// None of that is a setting that was tried.
 		w.wantNot("not saved")
 		w.keys("z")
 		w.config("[file_list]\nposition = \"top\"\n")
-		if w.m.hidden || w.m.position != config.PositionTop {
+		if w.m.hidden || w.m.listSide != config.PositionTop {
 			t.Error("the list is not shown where the file says")
 		}
 		w.config("[file_list]\nwidth = 60\nposition = \"right\"\n")
@@ -227,7 +228,7 @@ func TestSettingsStart(t *testing.T) {
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
 		w.keys(",")
-		for range 9 {
+		for range 10 {
 			w.keys("j")
 		}
 		w.keys("l")

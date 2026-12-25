@@ -493,7 +493,8 @@ func (m *model) toggleSplit() tea.Cmd {
 	return nil
 }
 
-// changeList moves, hides or resizes the pane of the list.
+// changeList moves, hides or resizes the pane of the list, or the info pane when
+// the PR tab is open.
 func (m *model) changeList(a keymap.Action) tea.Cmd {
 	if m.narrow() {
 		if a == keymap.ListHide {
@@ -515,7 +516,8 @@ func (m *model) changeList(a keymap.Action) tea.Cmd {
 			config.PositionLeft:   config.PositionTop,
 			config.PositionTop:    config.PositionRight,
 		}
-		m.position = next[m.position]
+		side := m.side()
+		*side = next[*side]
 	case m.hidden: // a size is for a list one can see
 		m.hidden = false
 	case a == keymap.ListGrow:
