@@ -11,6 +11,8 @@ import (
 
 // Sent is one send, to look at and to copy again. It cannot be changed.
 type Sent struct {
+	// ID is that in comment.Sent.
+	ID string
 	At time.Time
 	// To is the agent as it was called then.
 	To       text.Line
@@ -26,8 +28,8 @@ type SentComment struct {
 	Where, First text.Line
 }
 
-func newSent(at time.Time, to Agent, items []comment.Item, t text.Prose) Sent {
-	s := Sent{At: at, To: to.Title(), Text: t}
+func newSent(id string, at time.Time, to Agent, items []comment.Item, t text.Prose) Sent {
+	s := Sent{ID: id, At: at, To: to.Title(), Text: t}
 	for _, i := range items {
 		c := SentComment{Where: place(i)}
 		if l := said(i.Comment); len(l) > 0 {
@@ -38,8 +40,9 @@ func newSent(at time.Time, to Agent, items []comment.Item, t text.Prose) Sent {
 	return s
 }
 
-// History is what was sent since rexiew started. It is only in memory: what was
-// sent is in the conversation of the agent too. The zero History is empty.
+// History is what was sent since rexiew started, as the agents got it. It is only
+// in memory: that text is in the conversation of the agent too, and the comments
+// are kept on their own. The zero History is empty.
 type History struct{ sent []Sent }
 
 // Add adds the latest send.

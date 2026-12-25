@@ -74,6 +74,10 @@ func madeUpComments(pick panetest.Pick, c Content) []Comment {
 		}
 		out = append(out, Comment{ID: string(rune('a' + i)), From: from, To: min(from+pick(9), n-1), Stale: pick(3) == 0,
 			Where: text.Code(strings.Repeat("dir/", pick(30)) + "a.go:1"), Text: body.String()})
+		if c := &out[len(out)-1]; pick(3) == 0 {
+			c.Stale, c.Sent = false, &Sent{At: text.Const("14:20"), Change: text.Code(pieces[pick(len(pieces))]), Weight: Weight(pick(3)),
+				First: text.Clean(pieces[pick(len(pieces))]).Line(), Was: strings.Repeat("> "+pieces[pick(len(pieces))]+"\n", pick(3))}
+		}
 	}
 	return out
 }
@@ -111,6 +115,12 @@ func answer(t *testing.T, p *Pane, h draw.Hit, soon bool, pick panetest.Pick) {
 			return
 		}
 		p.SetComments(slices.Delete(slices.Clone(cs), i, i+1))
+	case Dismisses:
+		id, ok := p.OnSent()
+		if !ok {
+			t.Fatal("there is no comment that was sent to dismiss")
+		}
+		p.SetComments(slices.DeleteFunc(slices.Clone(cs), func(c Comment) bool { return c.ID == id }))
 	case Saves, Cancels:
 		finish(p, got == Saves)
 	}
@@ -133,7 +143,9 @@ func finish(p *Pane, keep bool) {
 
 // comments does something that has to do with comments.
 func comments(t *testing.T, p *Pane, pick panetest.Pick) (moved bool) {
-	switch pick(18) {
+	switch pick(20) {
+	case 18, 19:
+		p.Toggle()
 	case 0:
 		p.Stretch()
 	case 1, 2:

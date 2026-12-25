@@ -50,8 +50,10 @@ const (
 	Comments // write a comment on the lines that are Chosen
 	Edits    // rewrite the comment that is Here
 	Deletes  // delete the comment that is Here
-	Saves    // save what is written
-	Cancels  // drop what is written
+	// Dismisses is for the comment that is OnSent.
+	Dismisses
+	Saves   // save what is written
+	Cancels // drop what is written
 	// Leaves is a press on anything else while a comment is being written.
 	// Nothing was done: save what is written, or drop it when it has not
 	// Changed, and press there again.
@@ -172,6 +174,8 @@ func (p *Pane) pressButton(t buttonTarget, was question) Pressed {
 	}
 	p.toPressed(b.To, b.ID, 0)
 	switch {
+	case t.what == dismissButton:
+		return Dismisses
 	case t.what == editButton:
 		return Edits
 	case was == question{what: deleteButton, id: t.id}:
@@ -215,7 +219,11 @@ func (p *Pane) pressBox(t boxTarget, y int) Pressed {
 	}
 	was := p.on
 	p.toPressed(b.To, b.ID, t.first+y)
-	if was == t.id {
+	switch {
+	case was != t.id:
+	case b.Sent != nil:
+		p.still(p.toggle)
+	default:
 		return Edits
 	}
 	return OnBox

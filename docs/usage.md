@@ -66,7 +66,7 @@ In less than 80 columns, as on a phone, rexiew shows one thing at a time, and `z
 
 A comment stays at its lines while the file around them changes. When the lines themselves are changed it stays in their place and is marked as stale, for the agent as well.
 
-`q` quits, and keeps the comments that are not sent for the next time. They belong to the worktree, and every rexiew in it shows the same ones. `Q` pressed twice quits and drops them.
+`q` quits, and keeps the comments that are not sent for the next time. They belong to the worktree, and every rexiew in it shows the same ones. `Q` pressed twice quits and drops them. What was sent already stays, see [After sending](#after-sending).
 
 ## Sending
 
@@ -99,9 +99,36 @@ Worktree: /home/you/src/shop
 
 `agent.review_prefix` puts other words in the place of the first sentence, or none when it is empty.
 
-The review is in the input of the agent then, and you press `enter` there. The pane of the agent gets the focus for that, unless `agent.focus_after_send` is off. What was sent is no longer among the comments. When sending fails, all of them stay, and rexiew tells why. When it tells you to look at the input of the agent first, a part of the review may be there already.
+The review is in the input of the agent then, and you press `enter` there. The pane of the agent gets the focus for that, unless `agent.focus_after_send` is off. What was sent is no longer among the comments to be sent, so no comment goes out twice. When sending fails, all of them stay, and rexiew tells why. When it tells you to look at the input of the agent first, a part of the review may be there already.
 
-`y` copies the same text to the clipboard. The comments stay unsent. That is the way to use rexiew outside of Rex, where there is no agent it could send to. With no comments left, `y` in the list that `C` opens copies the last review again.
+`y` copies the same text to the clipboard. The comments stay unsent. That is the way to use rexiew outside of Rex, where there is no agent it could send to.
+
+### After sending
+
+A comment that was sent stays below its line, folded to one gray row, for you to check what the agent made of it:
+
+```
+→ sent 14:20 · lines changed  Should this skip free items?
+```
+
+The words after the time tell what became of its lines since the send:
+
+| Words | What happened |
+|---|---|
+| `lines changed` | the lines themselves were rewritten or deleted |
+| `changed nearby` | something changed between them, or up to three lines above or below |
+| `file changed` | something changed elsewhere in the file |
+| `no change` | the file is as it was |
+
+They say whether the lines changed, and not whether the comment is dealt with: the agent can have answered it in another file, and the change can be your own. There are no such words for a comment on a deleted line, on a commit, or on a file that is gone or was renamed.
+
+- `enter` on the row opens it, with the lines as they were when they changed, and folds it again.
+- `d` dismisses it, which removes it for good. The agent is not told.
+- `c` on it writes a new comment on the same lines.
+
+`C` lists what was sent below the comments to be sent, send by send. `D` pressed twice there dismisses all of it. `y` on a send copies the review again, as long as rexiew was not restarted since.
+
+What was sent is kept for the worktree for 30 days, the latest 200 comments at most. With `diff.sent_comments = false`, it is only in the list.
 
 ### Pressing enter for you
 

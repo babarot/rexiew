@@ -61,7 +61,7 @@ A released build asks GitHub once a day for a newer version, and tells you once 
 
 ### 2. Comment, and send it all
 
-`c` comments on a line, and `v` chooses several first. `s` pastes all comments into the input of the agent and goes there, for you to read them and press `enter`. Comments that are not sent are kept when you quit, and stay at their lines when the files change.
+`c` comments on a line, and `v` chooses several first. `s` pastes all comments into the input of the agent and goes there, for you to read them and press `enter`. Comments that are not sent are kept when you quit, and stay at their lines when the files change. Those that are sent stay too, and tell whether their lines changed since.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/send-light.gif">

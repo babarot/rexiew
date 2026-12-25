@@ -12,19 +12,19 @@
 │   28  28       }                         │  ● diff.view                               ‹ split › ││
 │   29  29       sum := 0                  │  ● diff.wrap                                 ‹ off › ││
 │   30  30       for _, it := range c.items│ ▎  diff.signs                                 ‹ on › ││
-│   31     -         sum += it.Price       │    panes.frame                           ‹ rounded › ││
-│       31 +         sum += it.Price * it.Q│    file_list.position                      ‹ right › ││
-│   32  32       }                         │    start.scope                       ‹ uncommitted › ││
-│   33  33       return sum, nil           │    start.markdown                         ‹ source › ││
-│   34  34   }                             │    agent.focus_after_send                     ‹ on › ││
-│       35 +                               │    agent.submit_after_send                   ‹ off › ││
-│       36 + // Remove takes the item with │    release.check                              ‹ on › ││
-│       37 + // the cart had the item.     │                                                      ││
-│       38 + func (c *Cart) Remove(sku stri│ 2 settings not saved.                                ││
-│       39 +     for i, it := range c.items│                                                      ││
-│       40 +         if it.SKU == sku {    │  save   revert                                close  ││
-│       41 +             c.items = append(c╰──────────────────────────────────────────────────────╯│
-│       42 +             return true                                        │ │                    │
+│   31     -         sum += it.Price       │    diff.sent_comments                         ‹ on › ││
+│       31 +         sum += it.Price * it.Q│    panes.frame                           ‹ rounded › ││
+│   32  32       }                         │    file_list.position                      ‹ right › ││
+│   33  33       return sum, nil           │    start.scope                       ‹ uncommitted › ││
+│   34  34   }                             │    start.markdown                         ‹ source › ││
+│       35 +                               │    agent.focus_after_send                     ‹ on › ││
+│       36 + // Remove takes the item with │    agent.submit_after_send                   ‹ off › ││
+│       37 + // the cart had the item.     │    release.check                              ‹ on › ││
+│       38 + func (c *Cart) Remove(sku stri│                                                      ││
+│       39 +     for i, it := range c.items│ 2 settings not saved.                                ││
+│       40 +         if it.SKU == sku {    │                                                      ││
+│       41 +             c.items = append(c│  save   revert                                close  ││
+│       42 +             return true       ╰──────────────────────────────────────────────────────╯│
 │       43 +         }                                                      │ │                    │
 │       44 +     }                                                          │ │                    │
 │       45 +     return false                                               │ │                    │

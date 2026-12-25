@@ -2,6 +2,7 @@ package send
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,8 +16,9 @@ import (
 // length is.
 const MaxBytes = 256 << 10
 
-// takeOutWait is how long it may take to take what was sent out of the file.
-// It is done also when the program is to end, which then waits for it.
+// takeOutWait is how long it may take to take what was sent out of the file and
+// to put it in that of the comments that were sent. It is done also when the
+// program is to end, which then waits for it.
 const takeOutWait = 5 * time.Second
 
 var (
@@ -34,9 +36,16 @@ type Store interface {
 	Save(ctx context.Context, c comment.Changes) (comment.Result, error)
 }
 
+// Record is the file with the comments that were sent, as a *comment.Store of
+// comment.OpenSent has it.
+type Record interface {
+	Save(ctx context.Context, c comment.Changes) (comment.Result, error)
+}
+
 // Job is one send.
 type Job struct {
-	Store Store
+	Store  Store
+	Record Record
 	// Comments is a Copy of the Set on the screen. Run changes it. Make it only
 	// once the Done of the send before is taken in: until then the Set has the
 	// comments that were sent, and with a file that cannot be written nothing
@@ -77,6 +86,13 @@ type Done struct {
 	// failure of the send. Until they are out, another rexiew or the next one
 	// can send them again.
 	Left error
+	// Records are the comments as they are kept from now on, for the Set of
+	// those that were sent. Recorded is for Set.Take of that one, and
+	// Unrecorded is why they are not in their file. That is no failure of the
+	// send either: Set.Add has the Set try again.
+	Records    []comment.Comment
+	Recorded   comment.Result
+	Unrecorded error
 }
 
 // Submitted is what came of having the agent begin with the text.
@@ -111,10 +127,12 @@ func (j Job) LogValue() slog.Value { return j.Comments.LogValue() }
 //  5. Paste it.
 //  6. Take the comments that were sent out of the file, except those that were
 //     rewritten since step 2.
-//  7. Submit it, when that is asked for. This is within the lock, so that no
-//     other rexiew of the worktree pastes meanwhile, and after step 6, as it
+//  7. Keep them in the file of those that were sent. This is after step 6, so
+//     that what is cut off here costs a record and not a second send.
+//  8. Submit it, when that is asked for. This is within the lock, so that no
+//     other rexiew of the worktree pastes meanwhile, and after step 7, as it
 //     can take some seconds.
-//  8. Let go of the lock.
+//  9. Let go of the lock.
 //
 // A comment is in the file until the agent has it. When the program is killed
 // after the paste and before step 6 is over, the comments are back the next
@@ -127,7 +145,7 @@ func (j Job) LogValue() slog.Value { return j.Comments.LogValue() }
 // rexiew is comment.ErrNewer.
 //
 // When ctx ends before the paste is over, nothing is taken out. After it, the
-// send goes on to its end, but without step 7.
+// send goes on to its end, but without step 8.
 func Run(ctx context.Context, j Job) (Done, error) {
 	var d Done
 	set := j.Comments
@@ -181,7 +199,8 @@ func Run(ctx context.Context, j Job) (Done, error) {
 		return d, err
 	}
 
-	sent := newSent(j.Clock(), j.To, items, t)
+	id, at := rand.Text(), j.Clock()
+	sent := newSent(id, at, j.To, items, t)
 	d.Sent = &sent
 	for _, i := range items {
 		d.Comments = append(d.Comments, i.Comment)
@@ -192,6 +211,14 @@ func Run(ctx context.Context, j Job) (Done, error) {
 	defer done()
 	r, d.Left = j.Store.Save(toEnd, unsaved)
 	take(r)
+	by := comment.Sent{Send: id, At: at, To: j.To.Title().String()}
+	d.Records = comment.Records(items, by, now...)
+	records := comment.NewSet(j.Clock)
+	for _, c := range d.Records {
+		records.Add(c)
+	}
+	unsaved, _ = records.Unsaved()
+	d.Recorded, d.Unrecorded = j.Record.Save(toEnd, unsaved)
 	if j.Submit != nil && ctx.Err() == nil {
 		d.Submitted = j.Submit(ctx)
 	}

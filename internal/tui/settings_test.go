@@ -118,7 +118,7 @@ func TestSettings(t *testing.T) {
 		}
 		w.keys("enter") // after the last value comes the first
 		w.want("Values apply as you change them.")
-		w.keys("h", "j", "l", "j", "j", "l")
+		w.keys("h", "j", "l", "j", "j", "j", "l")
 		w.want("‹ split ›", "● diff.wrap", "‹ square ›", "┌", "3 settings not saved.")
 		w.keys("esc")
 		w.wantNot("theme.mode")
@@ -227,7 +227,7 @@ func TestSettingsStart(t *testing.T) {
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
 		w.keys(",")
-		for range 8 {
+		for range 9 {
 			w.keys("j")
 		}
 		w.keys("l")

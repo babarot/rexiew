@@ -365,7 +365,9 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 	}
 	switch a {
 	case keymap.Enter:
-		if !m.diff.OpenFold() {
+		if _, ok := m.diff.OnSent(); ok {
+			m.diff.Toggle()
+		} else if !m.diff.OpenFold() {
 			return m.comment(), true
 		}
 	case keymap.Comment:

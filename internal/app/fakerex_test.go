@@ -252,6 +252,9 @@ func TestSend(t *testing.T) {
 	if found := commentFiles(t, home); len(found) != 0 {
 		t.Errorf("there are still %q", found)
 	}
+	if found := sentFiles(t, home); len(found) != 1 {
+		t.Errorf("what was sent is in %q", found)
+	}
 	p.types("C")
 	p.wants("Comments (0) · sent 1")
 	p.types("y")
@@ -445,6 +448,9 @@ func TestEndDuringPaste(t *testing.T) {
 	if found := commentFiles(t, home); len(found) != 0 {
 		t.Errorf("there are still %q", found)
 	}
+	if found := sentFiles(t, home); len(found) != 1 {
+		t.Errorf("what was sent is in %q", found)
+	}
 }
 
 // TestSignalDuringPaste sends what a terminal sends to all of its programs
@@ -488,6 +494,9 @@ func TestSignalDuringPaste(t *testing.T) {
 			}
 			if found := commentFiles(t, home); len(found) != 0 {
 				t.Errorf("there are still %q", found)
+			}
+			if found := sentFiles(t, home); len(found) != 1 {
+				t.Errorf("what was sent is in %q", found)
 			}
 		})
 	}

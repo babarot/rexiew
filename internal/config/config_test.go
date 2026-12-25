@@ -26,6 +26,7 @@ view = "unified"
 wrap = true
 signs = true
 scrolloff = 3
+sent_comments = true
 
 [panes]
 frame = "rounded"
@@ -110,7 +111,7 @@ unfold = ["l", "right"]
 func TestDefaults(t *testing.T) {
 	want := []string{
 		"theme.mode=auto", "theme.light=latte", "theme.dark=mocha",
-		"diff.view=unified", "diff.wrap=true", "diff.signs=true", "diff.scrolloff=3",
+		"diff.view=unified", "diff.wrap=true", "diff.signs=true", "diff.scrolloff=3", "diff.sent_comments=true",
 		"panes.frame=rounded",
 		"file_list.position=right", "file_list.width=0",
 		"start.scope=uncommitted", "start.markdown=source",

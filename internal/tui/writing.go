@@ -29,6 +29,7 @@ type asked uint8
 const (
 	askNothing asked = iota
 	askListed        // to delete a comment in the list of comments
+	askAll           // to dismiss all comments that were sent, in that list
 	askQuit          // to drop all comments, and quit
 	askSend          // to send, by a press
 	askOpen          // to open a link, by a press
@@ -39,6 +40,8 @@ func (m *model) answers(a keymap.Action) bool {
 	switch a {
 	case keymap.Delete:
 		return m.asking.what == askListed || m.diff.AsksDelete()
+	case keymap.DismissAll:
+		return m.asking.what == askAll
 	case keymap.QuitDiscard:
 		return m.asking.what == askQuit
 	}
@@ -76,6 +79,10 @@ func (m *model) comment() tea.Cmd {
 	switch at, _ := m.diff.Cursor(); {
 	case ok:
 	case at.Comment != "":
+		if b, sent := m.sentBox(at.Comment); sent { // what is left to say of its lines
+			c.From, c.To, ok = b.From, b.To, true
+			break
+		}
 		return m.rewrite(at.Comment)
 	case at.Folded > 0:
 		return m.refuse(text.Const("these lines are folded away: open them first"))
@@ -126,8 +133,12 @@ func (m *model) editHere() tea.Cmd {
 	return m.rewrite(id)
 }
 
-// deleteHere deletes the comment of the cursor the second time.
+// deleteHere deletes the comment of the cursor the second time. One that was sent
+// goes at once, as the agent has it.
 func (m *model) deleteHere() tea.Cmd {
+	if id, ok := m.diff.OnSent(); ok {
+		return m.dismiss(id)
+	}
 	k := m.settings.Keys.Hint(keymap.Delete, keymap.InDiff)
 	id, sure := m.diff.AskDelete(text.Clean(k).Line())
 	switch {
@@ -305,6 +316,10 @@ func (m *model) pressDiff(h draw.Hit, e tea.Mouse) tea.Cmd {
 	case diffpane.Deletes:
 		if id, ok := m.diff.Here(); ok {
 			return m.remove(id)
+		}
+	case diffpane.Dismisses:
+		if id, ok := m.diff.OnSent(); ok {
+			return m.dismiss(id)
 		}
 	case diffpane.Saves:
 		return m.saveDraft(added)

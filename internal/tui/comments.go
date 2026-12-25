@@ -106,25 +106,37 @@ func (m *model) onNextComments(msg nextCommentsMsg) tea.Cmd {
 
 // takeComments brings in what is in the file.
 func (m *model) takeComments(r comment.Result) tea.Cmd {
-	was := map[string]*comment.Code{}
-	for _, i := range m.set.List(nil) {
-		was[i.ID] = i.Code
-	}
-	if m.set.Take(r) {
-		m.revision++
-		m.unplaced, m.looking.due, m.all.due, m.strayed = true, true, true, true
-		for _, i := range m.set.List(nil) {
-			if was[i.ID] != i.Code && i.Code.View.Scope != comment.Commits { // those stay where they are
-				m.lost[i.ID] = true
-			}
-		}
-	}
-	m.showComments()
+	m.takeInto(m.set, func() { m.set.Take(r) })
 	if r.Bad == "" {
 		return nil
 	}
 	m.log.Warn("the comments could not be read and were set aside", "file", r.Bad)
 	return m.say(text.Concat(text.Const("the comments could not be read: kept as "), text.Name(r.Bad)))
+}
+
+// takeInto does what can bring comments into set, and has the new ones followed
+// to where they are now.
+func (m *model) takeInto(set *comment.Set, do func()) {
+	was := map[string]*comment.Code{}
+	for _, i := range set.List(nil) {
+		was[i.ID] = i.Code
+	}
+	do()
+	fresh := false
+	for _, i := range set.List(nil) {
+		if was[i.ID] == i.Code {
+			continue
+		}
+		fresh = true
+		if i.Code.View.Scope != comment.Commits { // those stay where they are
+			m.lost[i.ID] = true
+		}
+	}
+	if fresh {
+		m.revision++
+		m.unplaced, m.looking.due, m.all.due, m.strayed = true, true, true, true
+	}
+	m.showComments()
 }
 
 // saveComments writes what is not in the file yet, after the save that is going
@@ -247,15 +259,28 @@ func (m *model) keepAll(ctx context.Context) error {
 	}
 	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), lastSave)
 	defer done()
+	err := keep(ctx, m.set, m.store)
+	// What was sent comes last, and whatever becomes of it is nothing to the
+	// comments that were not.
+	if serr := keep(ctx, m.sent.set, m.sent.store); serr != nil {
+		m.log.Warn("cannot save the comments that were sent", logging.KeyError, serr)
+	}
+	return err
+}
+
+// keep saves what of set is not saved yet.
+func keep(ctx context.Context, set *comment.Set, store interface {
+	Save(ctx context.Context, c comment.Changes) (comment.Result, error)
+}) error {
 	// Twice, for when the file turns out to be broken: all is to be saved
 	// then, and not only what was new.
 	for range 2 {
-		c, ok := m.set.Unsaved()
+		c, ok := set.Unsaved()
 		if !ok {
 			return nil
 		}
-		r, err := m.store.Save(ctx, c)
-		m.set.Take(r)
+		r, err := store.Save(ctx, c)
+		set.Take(r)
 		if err != nil {
 			return err
 		}
@@ -279,7 +304,7 @@ func (m *model) boxes() []diffpane.Comment {
 			out = append(out, diffpane.Comment{ID: b.ID, From: b.From, To: b.To, Where: where(m.shown.Path, b.Place.Range), Text: b.Text, Stale: b.Place.Stale})
 		}
 	}
-	return out
+	return append(out, m.sentBoxes()...)
 }
 
 // placing tells that a comment is there, on lines that are still to be looked
@@ -301,7 +326,7 @@ func (m *model) showComments() {
 func (m *model) countComments() {
 	// Nobody finds the place of a comment that is not there any more.
 	maps.DeleteFunc(m.lost, func(id string, _ bool) bool {
-		_, there := m.set.Get(id)
+		_, there := m.itemOf(id)
 		return !there
 	})
 	m.list.SetComments(m.set.Count(m.seen()))

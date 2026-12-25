@@ -36,6 +36,11 @@
           "minimum": 0,
           "type": "integer"
         },
+        "sent_comments": {
+          "default": true,
+          "description": "Show the comments that were sent below their lines, with whether the lines changed since; without it, only in the list of comments.",
+          "type": "boolean"
+        },
         "signs": {
           "default": true,
           "description": "Mark changed lines with + and -; without it, with a bar.",
@@ -190,7 +195,7 @@
               "default": [
                 "d"
               ],
-              "description": "delete the comment the cursor is on",
+              "description": "delete the comment, or dismiss one that was sent",
               "items": {
                 "minLength": 1,
                 "type": "string"

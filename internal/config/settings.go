@@ -54,6 +54,8 @@ type Diff struct {
 	Wrap      bool
 	Signs     bool
 	ScrollOff int
+	// SentComments shows the comments that were sent below their lines too.
+	SentComments bool
 }
 
 // The values of diff.view.
@@ -137,7 +139,7 @@ type Release struct{ Check bool }
 func Default() Settings {
 	return Settings{
 		Theme:    Theme{Mode: ModeAuto, Light: "latte", Dark: "mocha"},
-		Diff:     Diff{View: ViewUnified, Wrap: true, Signs: true, ScrollOff: 3},
+		Diff:     Diff{View: ViewUnified, Wrap: true, Signs: true, ScrollOff: 3, SentComments: true},
 		Panes:    Panes{Frame: FrameRounded},
 		FileList: FileList{Position: PositionRight},
 		Start:    Start{Scope: ScopeUncommitted, Markdown: MarkdownSource},
@@ -227,6 +229,9 @@ func All() []Setting {
 		{Name: "diff.scrolloff", Kind: Int,
 			Does:  "How many lines to keep in sight above and below the cursor.",
 			field: func(s *Settings) any { return &s.Diff.ScrollOff }},
+		{Name: "diff.sent_comments", Kind: Bool,
+			Does:  "Show the comments that were sent below their lines, with whether the lines changed since; without it, only in the list of comments.",
+			field: func(s *Settings) any { return &s.Diff.SentComments }},
 
 		{Name: "panes.frame", Kind: Choice, Values: []string{FrameNone, FrameRounded, FrameSquare},
 			Does:  "The frame around the diff and the list of files. A narrow screen has none.",

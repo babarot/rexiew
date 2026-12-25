@@ -378,16 +378,18 @@ type world struct {
 	read  *reader
 	store *store
 	notes *notes
-	tree  *tree
-	refs  *refs
-	rex   *session
-	disk  *disk
-	turns *told
-	desk  *desktop
-	hub   *hub
-	shelf *shelf
-	conf  *conf
-	quit  bool
+	// record is the file of the comments that were sent.
+	record *notes
+	tree   *tree
+	refs   *refs
+	rex    *session
+	disk   *disk
+	turns  *told
+	desk   *desktop
+	hub    *hub
+	shelf  *shelf
+	conf   *conf
+	quit   bool
 	// copied is what went to the clipboard.
 	copied []string
 	wait   time.Duration // of the preparer
@@ -411,13 +413,13 @@ func in(t *testing.T, w, h int, change func(*Options), f func(w *world)) {
 func newWorld(t *testing.T, w, h int, change func(*Options)) *world {
 	dir := t.TempDir()
 	x := &world{t: t, msgs: make(chan tea.Msg, 1000), read: &reader{answers: make(chan changes.Update, 100), wake: make(chan struct{}, 1)}, store: &store{},
-		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude), desk: &desktop{}, turns: &told{make(chan lastturn.Update, 100)}}
+		notes: &notes{Store: comment.Open(dir, "/shop"), other: comment.Open(dir, "/shop")}, record: &notes{Store: comment.OpenSent(dir, "/shop", time.Now), other: comment.OpenSent(dir, "/shop", time.Now)}, tree: &tree{files: map[string]string{}}, refs: newRefs(), rex: newSession(claude), desk: &desktop{}, turns: &told{make(chan lastturn.Update, 100)}}
 	x.turns.updates <- lastturn.Update{Here: lastturn.Somebody}
 	x.hub = newHub(func() time.Duration { return x.waits() })
 	x.shelf = newShelf(t, filepath.Join(dir, "releases"), func() time.Duration { return x.waits() })
 	x.shelf.notes = someNotes(t)
 	x.disk = newDisk(func() time.Duration { return x.waits() })
-	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Worktree: x.tree, Search: &finder{tree: x.tree}, Editor: x.desk, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
+	o := Options{Settings: config.Default(), Version: "v0.1.0", Store: x.store, Changes: x.read, Refs: x.refs, Comments: x.notes, Sent: x.record, Worktree: x.tree, Search: &finder{tree: x.tree}, Editor: x.desk, Root: "/shop", Agents: x.rex, Log: slog.New(slog.DiscardHandler), Out: io.Discard,
 		Files:    preparer{changes.NewPreparer(highlight.New(), slog.New(slog.DiscardHandler)), func() time.Duration { return x.waits() }},
 		AllFiles: x.disk, Turns: x.turns, PRs: x.hub, Browser: x.hub, Releases: x.shelf, HowToUpdate: text.Const("update with Nix")}
 	if change != nil {
@@ -534,14 +536,14 @@ func (w *world) check() {
 	w.t.Helper()
 	if m := w.m; m.current() {
 		for _, b := range m.boxes() {
-			i, _ := m.set.Get(b.ID)
+			i, _ := m.itemOf(b.ID)
 			rows := i.Code.Rows
 			// Another view may not have the deleted lines, and in their own they
 			// are elsewhere once lines came in between.
 			if m.seen() != i.Code.View || m.lines.Rows[b.From].New != 0 && !i.Place.New.None() {
 				rows = slices.DeleteFunc(slices.Clone(rows), func(r diff.Row) bool { return r.New == 0 })
 			}
-			if got := m.lines.Rows[b.From].Text; !b.Stale && (len(rows) == 0 || got != rows[0].Text) {
+			if got := m.lines.Rows[b.From].Text; !i.Place.Stale && (len(rows) == 0 || got != rows[0].Text) {
 				w.t.Fatalf("a comment on %+v is on %q", rows, got)
 			}
 		}

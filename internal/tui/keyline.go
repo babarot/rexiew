@@ -198,6 +198,7 @@ func (m *model) linesHints() []hint {
 	in := keymap.InDiff
 	c, _ := m.diff.Cursor()
 	chosen, _ := m.diff.Chosen()
+	_, sent := m.diff.OnSent()
 	escape := func(what text.Line) hint { return m.hint(keymap.Escape, in, what) }
 	moves := hint{key: text.Clean(m.moveKeys(keymap.Up, keymap.Down, in)).Line(), what: text.Const("move")}
 	if moves.key.String() == "" {
@@ -206,6 +207,13 @@ func (m *model) linesHints() []hint {
 	switch {
 	case m.diff.AsksDelete():
 		return []hint{m.hint(keymap.Delete, in, text.Const("delete")), escape(text.Const("keep"))}
+	case sent:
+		does := text.Const("fold")
+		if m.diff.Folds() {
+			does = text.Const("open")
+		}
+		return []hint{m.hint(keymap.Enter, in, does), m.hint(keymap.Delete, in, text.Const("dismiss")),
+			moves, m.hint(keymap.KeyList, in, text.Const("all keys"))}
 	case c.Comment != "" && m.narrow(): // the buttons of the box do the rest
 		return []hint{moves}
 	case c.Comment != "":

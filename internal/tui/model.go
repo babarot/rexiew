@@ -58,6 +58,7 @@ type model struct {
 	scoping
 	turns turns
 	comments
+	sent records
 	following
 	seeking
 	searching
@@ -117,6 +118,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 			kept: map[comment.Scope]map[string]diffpane.Place{}},
 		rendering: rendering{rendered: o.Settings.Start.Markdown == config.MarkdownRendered},
 		comments:  comments{store: o.Comments, set: comment.NewSet(time.Now), lost: map[string]bool{}},
+		sent:      records{store: o.Sent, set: comment.NewSet(time.Now)},
 		following: following{tree: o.Worktree},
 		searching: searching{searcher: o.Search},
 		editing:   editing{editor: o.Editor},
@@ -141,7 +143,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 
 // Init asks for what the screen is drawn from.
 func (m *model) Init() tea.Cmd {
-	return tea.Batch(m.start(), m.load(), m.nextAgents(), m.nextTurn(), m.nextRefs(), m.nextConfig(), m.startReleases(), m.waitForSpinner(), m.askTerminal())
+	return tea.Batch(m.start(), m.load(), m.loadSent(), m.nextAgents(), m.nextTurn(), m.nextRefs(), m.nextConfig(), m.startReleases(), m.waitForSpinner(), m.askTerminal())
 }
 
 // Update takes in one message.
@@ -247,6 +249,13 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		return m.onNextComments(msg)
 	case savedCommentsMsg:
 		return m.onSavedComments(msg)
+	case sentLoadedMsg:
+		return tea.Batch(m.takeRecords(msg.result), m.tellSent(msg.err, sentUnread), m.saveSent(), m.nextSent())
+	case sentSavedMsg:
+		return m.onSavedSent(msg)
+	case sentRetryMsg:
+		m.sent.retrying = false
+		return m.saveSent()
 	case retryMsg:
 		m.retrying = false
 		return m.saveComments()

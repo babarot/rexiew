@@ -155,11 +155,11 @@ func (m *model) lookElsewhere() tea.Cmd {
 func (m *model) untold() []comment.Item {
 	switch {
 	case m.tab == filesTab:
-		return slices.DeleteFunc(comment.Untold(m.set.List(nil)), m.toldHere)
+		return slices.DeleteFunc(comment.Untold(m.everyItem()), m.toldHere)
 	case m.state == nil:
-		return comment.Untold(m.set.List(nil))
+		return comment.Untold(m.everyItem())
 	}
-	return comment.Untold(m.set.List(nil), comment.Now{View: m.view})
+	return comment.Untold(m.everyItem(), comment.Now{View: m.view})
 }
 
 // toldHere reports whether a comment is followed along with the file on the screen
@@ -181,16 +181,16 @@ func (m *model) onLooked(msg lookedMsg) tea.Cmd {
 	files := m.tab == filesTab
 	for _, i := range msg.items {
 		// The lines on the screen are of another read, which has the last word.
-		if now, ok := m.set.Get(i.ID); files && ok && m.toldHere(now) {
+		if now, ok := m.itemOf(i.ID); files && ok && m.toldHere(now) {
 			msg.places.Drop(i.ID)
 		}
 	}
-	moved := m.set.Move(msg.places) // the others are not among them, which is no news
+	_, strayed := m.move(msg.places) // the others are not among them, which is no news
 	if files {
-		m.strayed = m.strayed || len(moved.Files) > 0
+		m.strayed = m.strayed || strayed
 	}
 	for _, i := range msg.items {
-		now, ok := m.set.Get(i.ID)
+		now, ok := m.itemOf(i.ID)
 		switch {
 		case !ok || msg.revision != m.revision:
 		case files && m.toldHere(now) && !m.toldHere(i): // it came to the file on the screen

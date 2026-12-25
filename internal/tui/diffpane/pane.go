@@ -64,12 +64,14 @@ type Pane struct {
 	top    int // the first row of the screen in sight
 	across int // the cells scrolled past at the left, when lines do not wrap
 
-	draft  *draft // the comment being written, or nil
-	choice choice
-	asking question
-	mouse  mouse
-	picked picking
-	find   finding
+	draft *draft // the comment being written, or nil
+	// unfolded are the comments that were sent and are open, by ID.
+	unfolded map[string]bool
+	choice   choice
+	asking   question
+	mouse    mouse
+	picked   picking
+	find     finding
 }
 
 // lines is a range of line numbers, the last one included.
