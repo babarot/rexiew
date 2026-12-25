@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -243,21 +244,60 @@ func TestSentFits(t *testing.T) {
 		_, cs := sendAll(t, set, fmt.Sprint(n), sentAt.Add(time.Duration(n)*time.Minute), f)
 		d.records = append(d.records, record{comment: cs[0]})
 	}
-	whole, err := d.encode("/shop", formatSent)
+	_, err := d.encode("/shop", formatSent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	size := len(whole) / 2
-	d.fit(size)
-	b, err := d.encode("/shop", formatSent)
-	if err != nil {
-		t.Fatal(err)
+	all, packed := d.records, d.texts
+	slices.Reverse(all) // the latest first
+	left := func(n, size int) int {
+		d.records, d.texts = slices.Clone(all[:n]), packed
+		d.fit(size, "/shop", formatSent)
+		return len(d.records)
 	}
-	if len(d.records) != 2 && len(d.records) != 3 || len(b) > size+200 || d.records[0].comment.Sent.Send != "5" {
-		t.Errorf("%d records in %d bytes of %d", len(d.records), len(b), size)
+	for n := 1; n <= len(all); n++ {
+		d.records, d.texts = slices.Clone(all[:n]), packed
+		b, err := d.encode("/shop", formatSent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := decode(b, nil, formatSent); err != nil {
+			t.Error(err)
+		}
+		// It counts two commas that are not there, and the null of no comments.
+		if fits, not := left(len(all), len(b)+4), left(len(all), len(b)-1); fits != n || not != n-1 {
+			t.Errorf("%d take %d bytes: with four more %d fit, and with one less %d", n, len(b), fits, not)
+		}
 	}
-	if _, err := decode(b, nil, formatSent); err != nil {
-		t.Error(err)
+	if n := left(len(all), 10); n != 0 {
+		t.Errorf("%d records fit in no room", n)
+	}
+}
+
+// The file as it is written, all of it, is no larger than it may be.
+func TestSentFileFits(t *testing.T) {
+	set := NewSet(clock())
+	add(set, "cart.go", 5, "two")
+	add(set, "cart.go", 9, "three")
+	sent, _ := sendAll(t, set, "s1", sentAt, shop("cart.go"))
+	c, _ := sent.Unsaved()
+	size := func(most int) int {
+		st, _ := openSent(t, t.TempDir(), sentAt)
+		st.most, st.sync = most, func(*os.File) error { return nil }
+		if _, err := st.Save(t.Context(), c); err != nil {
+			t.Fatal(err)
+		}
+		fi, err := os.Stat(st.path())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return int(fi.Size())
+	}
+	whole := size(maxSentBytes)
+	for most := whole - 1; most > whole-200; most -= 10 {
+		if got := size(most); got > most {
+			t.Errorf("the file has %d bytes of %d", got, most)
+		}
 	}
 }
 

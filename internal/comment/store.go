@@ -405,7 +405,7 @@ func (s *Store) write(d *document) error {
 	}
 	b, err := d.encode(s.worktree, s.format)
 	if err == nil && s.now != nil && len(b) > s.most {
-		d.fit(s.most)
+		d.fit(s.most, s.worktree, s.format)
 		if len(d.records) == 0 {
 			return s.write(d)
 		}

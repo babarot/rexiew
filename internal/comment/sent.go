@@ -168,13 +168,17 @@ func (d *document) latestFirst() {
 	})
 }
 
-// fit drops the oldest until what is written takes no more than size bytes. d
-// was encoded before.
-func (d *document) fit(size int) {
+// fit drops the oldest until the file takes no more than size bytes, with all that
+// is in it beside the comments. d was encoded before, with the same worktree and
+// format.
+func (d *document) fit(size int, worktree string, format int) {
 	d.latestFirst()
+	if empty, err := new(document).encode(worktree, format); err == nil {
+		size -= len(empty)
+	}
 	texts := map[string]bool{}
 	for n, r := range d.records {
-		size -= len(r.raw) + 1
+		size -= len(r.raw) + len(",")
 		for _, hash := range []string{r.old, r.new} {
 			if hash != "" && !texts[hash] {
 				texts[hash] = true
