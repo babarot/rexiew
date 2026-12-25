@@ -213,6 +213,30 @@ func TestPlaceStays(t *testing.T) {
 	}
 }
 
+// TestUnsentCodeIsRead has the lines of an unsent comment read again whenever it
+// was rewritten elsewhere, so that it is followed anew. Only one that was sent
+// keeps them, as it does when a reply comes in.
+func TestUnsentCodeIsRead(t *testing.T) {
+	dir := t.TempDir()
+	st, set := start(t, dir)
+	it := add(set, "cart.go", 5, "two")
+	before := save(t, set, st).comments[0]
+
+	other := Open(dir, "/shop")
+	theirs := load(t, other)
+	d, _ := theirs.Edit(it.ID)
+	theirs.Save(d, "another text")
+	save(t, theirs, other)
+
+	r, err := st.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after := r.comments[0]; after.Text != "another text" || after.Code == before.Code || !after.Code.equal(before.Code) {
+		t.Errorf("got %q, with the Code of before: %t", after.Text, after.Code == before.Code)
+	}
+}
+
 // TestChangesDuringSave has the user go on while a save runs.
 func TestChangesDuringSave(t *testing.T) {
 	dir := t.TempDir()
