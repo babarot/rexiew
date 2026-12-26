@@ -45,7 +45,7 @@ func offered() []config.Setting {
 	all := config.All()
 	var out []config.Setting
 	for _, name := range []string{
-		"theme.mode", "theme.dark", "theme.light", "diff.view", "diff.wrap", "diff.signs", "diff.sent_comments", "panes.frame",
+		"theme.mode", "theme.dark", "theme.light", "diff.view", "diff.files", "diff.wrap", "diff.signs", "diff.sent_comments", "panes.frame",
 		"file_list.position", "pr_info.position", "start.scope", "start.markdown", "agent.focus_after_send", "agent.submit_after_send", "release.check",
 	} {
 		if i := slices.IndexFunc(all, func(d config.Setting) bool { return d.Name == name }); i >= 0 {
@@ -181,6 +181,10 @@ func (m *model) settle(was config.Settings, here bool) tea.Cmd {
 	bring(&d.ScrollOff, was.Diff.ScrollOff, now.Diff.ScrollOff)
 	bring(&d.SentComments, was.Diff.SentComments, now.Diff.SentComments)
 	m.setDiff(d)
+	if now.Diff.Files != was.Diff.Files {
+		m.onChanges(func() { cmds = append(cmds, m.restack(now.Diff.Files == config.FilesAll)) })
+		m.showComments()
+	}
 	if now.Diff.SentComments != was.Diff.SentComments {
 		m.showComments()
 	}

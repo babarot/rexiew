@@ -77,7 +77,7 @@ func (m *model) hints() []hint {
 		}
 	}
 	_, blank := m.note()
-	if in == keymap.InDiff && !blank {
+	if in == keymap.InDiff && !blank && !m.onHeading() {
 		if hs := m.linesHints(); hs != nil {
 			return hs
 		}
@@ -100,7 +100,7 @@ func (m *model) hints() []hint {
 		}
 		out = append(out, m.sendHint(in))
 	case m.narrow():
-		if _, ok := m.diff.Chosen(); ok {
+		if _, ok := m.diff.Chosen(); ok && !m.onHeading() {
 			add(keymap.Comment, m.commentWords())
 		}
 		out = append(out, m.sendHint(in), m.renderHint(in))
@@ -115,10 +115,14 @@ func (m *model) hints() []hint {
 		if !m.behind() {
 			add(keymap.ScopeNext, text.Const("scope"))
 		}
-		if in == keymap.InDiff && c.Folded > 0 {
+		switch {
+		case in != keymap.InDiff:
+		case m.onHeading() && !m.stack.folded[m.chosen.Path]:
+			add(keymap.Enter, text.Const("fold"))
+		case m.onHeading() || c.Folded > 0:
 			add(keymap.Enter, text.Const("open"))
 		}
-		if _, ok := m.diff.Chosen(); ok && in == keymap.InDiff {
+		if _, ok := m.diff.Chosen(); ok && in == keymap.InDiff && !m.onHeading() {
 			add(keymap.Comment, m.commentWords())
 		}
 		out = append(out, m.sendHint(in))

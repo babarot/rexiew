@@ -341,6 +341,13 @@ func (p *Pane) PrevComment() bool {
 	return p.toBox(n)
 }
 
+// FirstComment puts the cursor on the first comment of all, and reports whether
+// there is any.
+func (p *Pane) FirstComment() bool { return p.ready() && len(p.boxes) > 0 && p.toBox(0) }
+
+// LastComment is FirstComment for the last one.
+func (p *Pane) LastComment() bool { return p.ready() && p.toBox(len(p.boxes)-1) }
+
 // ToComment puts the cursor on a comment, and reports whether it is here.
 func (p *Pane) ToComment(id string) bool {
 	if !p.ready() {

@@ -141,9 +141,13 @@ func (m Map) Hint(a Action, in Place) string {
 // Equal reports whether both have the same keys for every action.
 func (m Map) Equal(n Map) bool { return maps.EqualFunc(m.keys, n.keys, slices.Equal) }
 
-// Changed reports whether an action has other keys than its default ones.
+// Changed reports whether an action has other keys than Bind gives it by itself.
 func (m Map) Changed(a Action) bool {
-	return !slices.Equal(m.keys[a], Default().keys[a])
+	want := Default().keys[a]
+	if slices.Contains(later(), a) {
+		want = slices.DeleteFunc(want, func(k string) bool { return m.takes(k, a) })
+	}
+	return !slices.Equal(m.keys[a], want)
 }
 
 // Shadow is a key of [keys] that does something else in a pane, since the
@@ -212,9 +216,32 @@ func Bind(bindings []Binding) (Map, []Problem) {
 	for i, bd := range bindings {
 		b.bind(i, bd)
 	}
+	b.giveWay()
 	for first := true; b.settle(bindings, first); first = false {
 	}
+	b.giveWay() // what took a key can have its default again
 	return b.m, b.problems
+}
+
+// later are the actions that came after the config files people have.
+func later() []Action { return []Action{FoldFile, FoldFiles} }
+
+// giveWay takes a default key from an action of later when the file gave that key to
+// another one that the diff reads: a new version is not to break what someone chose.
+func (b *binder) giveWay() {
+	def := Default()
+	for _, a := range later() {
+		if _, ok := b.from[a]; !ok {
+			b.m.keys[a] = slices.DeleteFunc(def.Bound(a), func(k string) bool { return b.m.takes(k, a) })
+		}
+	}
+}
+
+// takes reports whether the diff has a key for an action that is not a.
+func (m Map) takes(key string, a Action) bool {
+	return slices.ContainsFunc(Defs(), func(d Def) bool {
+		return d.Action != a && d.Table != KeysList && !d.InKeyList && slices.Contains(m.keys[d.Action], key)
+	})
 }
 
 type binder struct {

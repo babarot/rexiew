@@ -173,11 +173,13 @@ func (f *Follower) keep(file *File) {
 	var bindings []keymap.Binding
 	kept := false
 	for _, d := range keymap.Defs() {
-		keys := file.Settings.Keys.Bound(d.Action)
+		from := file.Settings.Keys
 		if wrong(d.Name()) {
-			keys, kept = f.good.Keys.Bound(d.Action), true
+			from, kept = f.good.Keys, true
 		}
-		bindings = append(bindings, keymap.Binding{Table: d.Table, Name: string(d.Action), Keys: keys})
+		if from.Changed(d.Action) {
+			bindings = append(bindings, keymap.Binding{Table: d.Table, Name: string(d.Action), Keys: from.Bound(d.Action)})
+		}
 	}
 	if !kept {
 		return

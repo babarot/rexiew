@@ -35,6 +35,7 @@ In a diff:
 | `]` `[` | next and previous change |
 | `f` `F` | next and previous file |
 | `enter` | open the lines that are folded, when the cursor is on them |
+| `x` `Z` | fold the file, or all files, with [`diff.files = "all"`](#all-files-one-below-another) |
 | `:` | go to a line |
 | `ctrl+f` | find in this file |
 | `/` | search the names of all files, and what is in them |
@@ -45,6 +46,14 @@ In a diff:
 | `z` `p` | hide the list of files; move it to another side. In the PR tab they do so with the info pane. |
 
 In less than 72 columns, as on a phone, rexiew shows one thing at a time. The bar above the keys has the file on the screen: a tap on its left or right goes to the file before or the next, and one on the name opens the list of files, as `z` does. While you write a comment or search in the file, and on a screen of less than 16 rows or 24 columns, the file is told at the top instead. The pull request has buttons at each comment, and its reviewers, labels and so on are in the folded `Info`.
+
+### All files one below another
+
+The Changes tab shows one file at a time. With `diff.files = "all"`, which `,` has too, it shows all of them one below another, on a narrow screen as well. `j` and `k` go on from one file into the next, and so do `]`, `[`, `n` and `N`. `f` and `F`, and the list of files, go to a file.
+
+Each file has its name above it. `x` folds the file of the cursor, and `enter` or a click on a name folds or opens that one. `Z` folds all files, or opens them when none is open. `]` and `[` pass over what is folded, and `n` and `N` open it when a comment is there. What you fold stays folded until rexiew quits.
+
+### Searching
 
 `/` searches the names of the files first. `tab` goes on to what is in them:
 

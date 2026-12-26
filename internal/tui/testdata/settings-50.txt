@@ -13,12 +13,12 @@
    29     sum := 0                                
    30     for _, it := range c.items {            
    31 -     sum += it.Price                       
-   31 +     sum += it.Price * it.Qty              
 ╭ settings ──────────────────────────────────────╮
 │ ▎  theme.mode                         ‹ auto › │
 │    theme.dark                        ‹ mocha › │
 │    theme.light                       ‹ latte › │
 │    diff.view  wide only            ‹ unified › │
+│    diff.files                          ‹ one › │
 │    diff.wrap                            ‹ on › │
 │    diff.signs                           ‹ on › │
 │    diff.sent_comments                   ‹ on › │

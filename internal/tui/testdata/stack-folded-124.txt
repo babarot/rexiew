@@ -27,4 +27,4 @@
                                                                                                  │                         │
                                                                                                  │                         │
                                                                                                  ╰─────────────────────────╯
- tab list pane  ⇧tab scope  c comment  ↑↓ move  , settings  ? all keys  q quit                                              
+ tab list pane  ⇧tab scope  enter open  ↑↓ move  , settings  ? all keys  q quit                                             

@@ -112,10 +112,6 @@ type Options struct {
 	Kept  state.State
 	Store Store
 
-	// Stacked has the changes shown one file below another. There is no setting
-	// for it yet.
-	Stacked bool
-
 	// Changes starts with what is not committed.
 	Changes Reader
 	Files   Preparer

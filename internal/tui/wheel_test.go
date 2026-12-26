@@ -93,7 +93,7 @@ func turnedOnes() []turned {
 			w.files(shop()...)
 			w.keys("?", "w")
 		}},
-		{name: "the settings", of: []string{"settingsPopup"}, is: "diff.wrap", goes: list, fits: list, height: 12, open: func(w *world) {
+		{name: "the settings", of: []string{"settingsPopup"}, is: "diff.view", goes: list, fits: list, height: 12, open: func(w *world) {
 			w.files(shop()...)
 			w.keys(",")
 		}},

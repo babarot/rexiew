@@ -30,6 +30,15 @@
       "additionalProperties": false,
       "description": "How a diff is shown.",
       "properties": {
+        "files": {
+          "default": "one",
+          "description": "The Changes tab shows one file at a time, or all files one below another, where each can be folded.",
+          "enum": [
+            "one",
+            "all"
+          ],
+          "type": "string"
+        },
         "scrolloff": {
           "default": 3,
           "description": "How many lines to keep in sight above and below the cursor.",
@@ -228,6 +237,38 @@
                 "ctrl+f"
               ],
               "description": "find in this file",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "fold-file": {
+              "default": [
+                "x"
+              ],
+              "description": "fold the file, or open it",
+              "items": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "minLength": 1,
+              "type": [
+                "array",
+                "string"
+              ],
+              "uniqueItems": true
+            },
+            "fold-files": {
+              "default": [
+                "Z"
+              ],
+              "description": "fold all files, or open them",
               "items": {
                 "minLength": 1,
                 "type": "string"

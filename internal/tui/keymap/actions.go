@@ -54,6 +54,8 @@ const (
 	SelectDown  Action = "select-down"
 	ScrollLeft  Action = "scroll-left"
 	ScrollRight Action = "scroll-right"
+	FoldFile    Action = "fold-file"
+	FoldFiles   Action = "fold-files"
 )
 
 // The actions of [keys.list].
@@ -186,6 +188,8 @@ func Defs() []Def {
 		{SelectDown, KeysDiff, false, []string{"space"}, "select the line and go down"},
 		{ScrollLeft, KeysDiff, false, []string{"h", "left"}, "scroll left; fold; old side"},
 		{ScrollRight, KeysDiff, false, []string{"l", "right"}, "scroll right; open a fold"},
+		{FoldFile, KeysDiff, false, []string{"x"}, "fold the file, or open it"},
+		{FoldFiles, KeysDiff, false, []string{"Z"}, "fold all files, or open them"},
 
 		{Fold, KeysList, false, []string{"h", "left"}, "fold the folder"},
 		{Unfold, KeysList, false, []string{"l", "right"}, "unfold the folder"},

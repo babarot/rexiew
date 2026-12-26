@@ -13,7 +13,7 @@ import (
 	"github.com/babarot/rexiew/internal/git"
 )
 
-func stacks(o *Options) { o.Stacked = true }
+func stacks(o *Options) { o.Settings.Diff.Files = config.FilesAll }
 
 // inStack runs f with files one below another.
 func inStack(t *testing.T, w, h int, f func(w *world), files ...changes.File) {
@@ -74,8 +74,8 @@ func TestStackScreens(t *testing.T) {
 		{"stack-50", 50, 50, stacks, nil},
 		{"stack-below-170", 170, 44, stacks, down}, // a heading stays at the top
 		{"stack-below-50", 50, 50, stacks, down},
-		{"stack-folded-124", 124, 30, stacks, func(w *world) { w.m.toggleFiles(); w.keys("j") }},
-		{"stack-folded-50", 50, 30, stacks, func(w *world) { w.m.toggleFiles(); w.keys("j") }},
+		{"stack-folded-124", 124, 30, stacks, func(w *world) { w.keys("Z", "j") }},
+		{"stack-folded-50", 50, 30, stacks, func(w *world) { w.keys("Z", "j") }},
 		{"stack-writing-124", 124, 40, stacks, func(w *world) { w.keys("f"); w.keys("c"); w.types("why?") }},
 		{"stack-no-frame", 100, 30, with(func(s *config.Settings) { s.Panes.Frame = config.FrameNone }), nil},
 		{"stack-square-split", 200, 40, with(func(s *config.Settings) {
@@ -239,8 +239,7 @@ func TestStackStaysWhereItIs(t *testing.T) {
 func TestStackFoldsAll(t *testing.T) {
 	inStack(t, 124, 20, func(w *world) {
 		w.keys("f", "j", "j")
-		w.m.toggleFiles()
-		w.send(nil)
+		w.keys("Z")
 		w.wantSpot("folded", "b.go")
 		w.want("▸ a.go", "▸ b.go", "▸ c.go")
 		w.wantNot("▾ a.go", "line 1")
@@ -248,11 +247,9 @@ func TestStackFoldsAll(t *testing.T) {
 		w.keys("2", "1")
 		w.files(fives("a.go", "b.go", "c.go", "d.go")...)
 		w.want("▸ a.go", "▸ c.go", "▾ d.go")
-		w.m.toggleFiles() // one is open
-		w.send(nil)
+		w.keys("Z") // one is open
 		w.want("▸ d.go")
-		w.m.toggleFiles()
-		w.send(nil)
+		w.keys("Z")
 		w.want("▾ b.go", "b.go line 1")
 		w.wantSpot("open", "b.go")
 	}, fives("a.go", "b.go", "c.go")...)
@@ -264,7 +261,7 @@ func TestStackGoesToAComment(t *testing.T) {
 		w.keys("j", "j", "c")
 		w.types("look here")
 		w.keys("enter")
-		w.m.toggleFiles()
+		w.keys("Z")
 		w.keys("j", "j")
 		w.wantSpot("elsewhere", "c.go")
 		w.keys("C", "enter")
@@ -309,8 +306,7 @@ func TestStackReadsWhatIsSeen(t *testing.T) {
 		if n := read(); n < 3 || n > 12 {
 			t.Fatalf("%d files are read for the first screen", n)
 		}
-		w.m.toggleFiles()
-		w.send(nil)
+		w.keys("Z")
 		was := read()
 		w.keys("pgdown", "pgdown", "pgdown")
 		if n := read(); n > was {
@@ -604,4 +600,315 @@ func TestStackComesBackToWhereItWas(t *testing.T) {
 			t.Errorf("%d rows are %d", rows, s.body(0))
 		}
 	}, files...)
+}
+
+// TestStackJumps goes to changes and comments over the ends of files, also to files
+// that were not read.
+func TestStackJumps(t *testing.T) {
+	var files []changes.File
+	for i := range 12 {
+		n := fmt.Sprintf("f%02d.go", i)
+		// The changes are of the lines 3 and 20.
+		was := numbered(n+" line", 40)
+		is := strings.Replace(strings.Replace(was, "line 3\n", "third\n", 1), "line 20\n", "twentieth\n", 1)
+		files = append(files, changed(n, was, is))
+	}
+	files[4].Skip = git.Binary
+	inStack(t, 124, 20, func(w *world) {
+		to := func(key, want string) {
+			t.Helper()
+			w.keys(key)
+			w.wantSpot(key, want)
+		}
+		w.keys("k", "k", "k", "k")
+		to("k", "f00.go")
+		to("]", "f00.go:3")
+		to("]", "f00.go:20")
+		to("]", "f01.go:3")
+		to("[", "f00.go:20")
+		to("]", "f01.go:3")
+		to("]", "f01.go:20")
+		to("x", "f01.go")
+		to("]", "f02.go:3") // from the heading of a folded one
+		to("[", "f00.go:20")
+		to("]", "f02.go:3") // what is folded is passed over
+		to("]", "f02.go:20")
+		to("]", "f03.go:3")
+		to("]", "f03.go:20")
+		to("]", "f05.go:3") // and what has no lines
+		for range 13 {
+			w.keys("]")
+		}
+		w.wantSpot("the last", "f11.go:20")
+		to("]", "f11.go:20")
+		w.want("no change below")
+
+		w.keys("n")
+		w.want("no comment below")
+		w.keys("N")
+		w.want("no comment above")
+		write := func(file, line string) {
+			t.Helper()
+			for w.m.chosen.Path != file {
+				w.keys("F")
+			}
+			w.toLine(line)
+			w.keys("c")
+			w.types("on " + line)
+			w.keys("enter")
+		}
+		write("f09.go", "f09.go line 5")
+		write("f09.go", "f09.go line 18")
+		write("f02.go", "f02.go line 21")
+		on := func(key, want string) {
+			t.Helper()
+			w.keys(key)
+			c, _ := w.m.diff.Cursor()
+			if i, _ := w.m.set.Get(c.Comment); i.Text != want {
+				t.Fatalf("%s: the cursor is on the comment %q in %s, want %q\n%s", key, i.Text, w.spotNow(), want, w.text())
+			}
+		}
+		w.keys("F", "k") // on the way up from the second file
+		on("n", "on f02.go line 21")
+		w.m.stack.folded["f09.go"] = true // a comment is worth to open it for
+		on("n", "on f09.go line 5")
+		on("n", "on f09.go line 18")
+		w.keys("n")
+		w.want("no comment below")
+		on("N", "on f09.go line 5")
+		on("N", "on f02.go line 21")
+		w.keys("N")
+		w.want("no comment above")
+	}, files...)
+}
+
+// TestStackJumpsAtOnce presses the keys faster than files are read.
+func TestStackJumpsAtOnce(t *testing.T) {
+	var names []string
+	for i := range 20 {
+		names = append(names, fmt.Sprintf("f%02d.go", i))
+	}
+	inStack(t, 124, 20, func(w *world) {
+		w.wait = 200 * time.Millisecond
+		for range 15 {
+			w.take(keyPress("]"))
+		}
+		for range 30 { // one file is read after the other
+			w.pass(w.wait)
+		}
+		w.wantSpot("after all", "f15.go:1")
+	}, fives(names...)...)
+}
+
+// TestStackJumpStaysInAChoice has a choice of lines not go on in another file.
+func TestStackJumpStaysInAChoice(t *testing.T) {
+	inStack(t, 124, 40, func(w *world) {
+		w.keys("v", "j", "]")
+		w.wantSpot("chosen", "a.go:2")
+		w.want("no change below")
+		w.pass(messageTime)
+		w.want("comment on 2 lines")
+		w.keys("x")
+		w.wantSpot("folded", "a.go")
+		w.wantNot("comment on 2 lines")
+	}, fives("a.go", "b.go")...)
+}
+
+// TestFoldKeysElsewhere tells why there is nothing to fold.
+func TestFoldKeysElsewhere(t *testing.T) {
+	t.Parallel()
+	in(t, 124, 40, nil, func(w *world) {
+		w.files(fives("a.go", "b.go")...)
+		w.keys("x")
+		w.want("only with diff.files = all is there a file to fold")
+		w.keys("?")
+		w.wantNot("fold all files")
+	})
+}
+
+func TestFoldKeysInFiles(t *testing.T) {
+	inStack(t, 124, 60, func(w *world) {
+		w.keys("?")
+		w.want("fold all files")
+		w.keys("esc", "2", "Z")
+		w.want("files are folded only in Changes")
+	}, fives("a.go", "b.go")...)
+}
+
+// TestStackSearch goes from the search to a line in a folded file.
+func TestStackSearch(t *testing.T) {
+	inStack(t, 124, 20, func(w *world) {
+		w.library()
+		w.keys("Z", "/")
+		w.types("cart.go:31")
+		w.found()
+		w.keys("enter")
+		w.pass(time.Second)
+		w.wantSpot("found", "cart/cart.go:31")
+		w.want("▾ cart/cart.go")
+		if !w.m.folded["cart/cart_test.go"] {
+			t.Error("another file is open")
+		}
+	}, shop()...)
+}
+
+func filesSetting() config.Setting {
+	d, _ := config.Find("diff.files")
+	return d
+}
+
+func filesOf(all bool) string {
+	if all {
+		return config.FilesAll
+	}
+	return config.FilesOne
+}
+
+// all has the setting be tried as in the popup.
+func (w *world) all(on bool) {
+	w.t.Helper()
+	w.run(w.m.try(filesSetting(), filesOf(on)))
+	w.send(nil)
+	if (w.m.settings.Diff.Files == config.FilesAll) != on {
+		w.t.Fatal("the setting is not in use")
+	}
+}
+
+// TestFilesSetting turns the setting while one reads and writes: the line, and what
+// is written, stay.
+func TestFilesSetting(t *testing.T) {
+	t.Parallel()
+	for _, width := range []int{124, 50} {
+		in(t, width, 24, nil, func(w *world) {
+			w.files(fives("a.go", "b.go", "c.go")...)
+			w.keys("f", "j", "j")
+			w.wantSpot("one", "b.go:3")
+			w.all(true)
+			w.wantSpot("all", "b.go:3")
+			w.want("▾ a.go", "▾ b.go", "▾ c.go", "a.go line 5", "c.go line 1")
+			w.keys("j")
+			w.all(false)
+			w.wantSpot("one again", "b.go:4")
+			w.wantNot("▾ a.go", "c.go line 1")
+			w.want("b.go line 1")
+
+			w.keys("c")
+			w.types("half a tho")
+			w.all(true)
+			w.types("ught")
+			w.want("half a thought", "c.go line 1")
+			w.all(false)
+			w.types("!")
+			w.keys("enter")
+			if i := w.m.set.List(nil); len(i) != 1 || i[0].Text != "half a thought!" || i[0].Place.Path != "b.go" {
+				t.Fatalf("the comments are %+v", i)
+			}
+
+			// From the heading of a folded file that was not read.
+			w.all(true)
+			w.keys("Z", "j")
+			w.wantSpot("folded", "c.go")
+			w.all(false)
+			w.wantSpot("opened", "c.go:1")
+			w.want("c.go line 5")
+			w.all(true)
+			w.want("▸ a.go", "▾ c.go")
+
+			// Below another tab.
+			w.keys("2")
+			w.all(false)
+			w.keys("1")
+			w.wantSpot("back in one", "c.go:1")
+			w.keys("2")
+			w.all(true)
+			w.keys("1")
+			w.want("▸ a.go", "▾ c.go")
+			w.keys("3")
+			w.all(false)
+			w.keys("1")
+			w.want("c.go line 1")
+			w.wantNot("▸ a.go")
+			w.keys("3")
+			w.all(true)
+			w.keys("1")
+			w.want("▸ a.go", "▾ c.go")
+
+			w.files()
+			w.all(false)
+			w.want("No uncommitted changes")
+			w.all(true)
+			w.files(fives("a.go", "d.go")...)
+			w.want("▸ a.go", "d.go line 1")
+		})
+	}
+}
+
+// TestFilesSettingWhileRead turns the setting before the file is there.
+func TestFilesSettingWhileRead(t *testing.T) {
+	t.Parallel()
+	in(t, 124, 24, nil, func(w *world) {
+		w.files(fives("a.go", "b.go", "c.go")...)
+		for i, wait := range []time.Duration{10, 400, 900} {
+			w.late(changed("a.go", "", numbered("a.go line", 5)), changed("b.go", "", numbered(fmt.Sprint("b.go is ", i, " line"), 9)), changed("c.go", "", numbered("c", 5)))
+			w.wait = time.Second
+			w.take(keyPress("f"))
+			w.pass(wait * time.Millisecond)
+			w.all(i%2 == 0)
+			w.pass(5 * time.Second)
+			if w.m.shown.Path != w.m.chosen.Path || !w.m.current(w.m.sheet) {
+				t.Fatalf("%d: %s is chosen and %s shown", i, w.m.chosen.Path, w.m.shown.Path)
+			}
+		}
+	})
+}
+
+// TestFilesSettingToAFoldedFile turns the setting to all on the way into a file that
+// was folded the last time all files were shown: the file is opened and read, and
+// what was typed for it is no key.
+func TestFilesSettingToAFoldedFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		keys  []string
+		popup bool
+		typed string
+	}{
+		"to a comment, in the popup": {[]string{"C", "enter"}, true, ""},
+		"to a file, by the config":   {[]string{"f", "enter", "s", "q"}, false, "minesq"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in(t, 124, 24, stacks, func(w *world) {
+				w.files(fives("a.go", "b.go", "c.go")...)
+				w.keys("f", "j", "c")
+				w.types("mine")
+				w.keys("enter", "x", "F") // b.go is folded
+				w.all(false)
+				files := fives("a.go", "b.go", "c.go")
+				files[1] = changed("b.go", "", numbered("b.go line", 6))
+				w.files(files...)
+				w.pass(time.Second)
+				w.wait = 10 * time.Second // b.go takes its time
+				for _, k := range c.keys {
+					w.take(keyPress(k))
+				}
+				if c.popup {
+					w.pass(time.Second) // "Loading the file…", and the keys are free
+					w.keys(",")
+					w.all(true)
+					w.keys("esc")
+				} else {
+					w.all(true)
+				}
+				for range 30 {
+					w.pass(time.Second)
+				}
+				if w.quit || w.m.waiting() || w.m.trip.stage != nowhere || len(w.m.held) > 0 {
+					t.Fatalf("quit %v, waiting %v, on the way %+v, %d keys held", w.quit, w.m.waiting(), w.m.trip, len(w.m.held))
+				}
+				w.wantSpot("in the file", "b.go:2")
+				if d, _ := w.m.diff.Writing(); d.Text != c.typed {
+					t.Fatalf("%q is written, want %q", d.Text, c.typed)
+				}
+			})
+		})
+	}
 }

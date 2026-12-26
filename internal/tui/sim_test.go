@@ -33,7 +33,11 @@ var more = flag.Uint64("more", 1, "run the simulations with so many times the se
 
 // stackedFrom has the files one below another in the seeds from that one on.
 func stackedFrom(seed, seeds uint64) func(*Options) {
-	return func(o *Options) { o.Stacked = seed >= seeds }
+	return func(o *Options) {
+		if seed >= seeds {
+			stacks(o)
+		}
+	}
 }
 
 // TestSimulation mixes keys, the mouse, sizes, changes of the files and
@@ -323,7 +327,7 @@ func (s *simulation) step() {
 			keys = []string{"shift+tab", "G", "c", "enter", "s", "s", "s", "s", "s", "S", "1", "2", "j", "k", "f", "n", "C", "y", "esc", "esc", "1", "2", "2", "d", "D"}
 		}
 		if s.reading {
-			keys = []string{"m", "m", "m", "m", "m", "m", "c", "enter", "enter", "j", "j", "k", "g", "]", "[", "n", "N", "v", "e", "d", "f", "ctrl+d", "ctrl+u", "esc", "shift+tab", "shift+tab"}
+			keys = []string{"m", "m", "m", "m", "m", "m", "c", "enter", "enter", "j", "j", "k", "g", "]", "[", "n", "N", "x", "Z", "v", "e", "d", "f", "ctrl+d", "ctrl+u", "esc", "shift+tab", "shift+tab"}
 		}
 		k := keys[s.rnd.IntN(len(keys))]
 		what, msg = "key "+k, keyPress(k)

@@ -348,6 +348,40 @@ func (p *Pane) PrevChange() bool {
 	return false
 }
 
+// FirstChange moves the cursor to the first run of changed lines of all, and
+// reports whether there is any.
+func (p *Pane) FirstChange() bool {
+	if !p.ready() {
+		return false
+	}
+	if p.blocks != nil {
+		return p.toChange(p.changeFrom(0, 1))
+	}
+	return p.toChange(p.nextChange(-1))
+}
+
+// LastChange is FirstChange for the last one.
+func (p *Pane) LastChange() bool {
+	if !p.ready() {
+		return false
+	}
+	if p.blocks != nil {
+		return p.toChange(p.changeFrom(len(p.lines)-1, -1))
+	}
+	i := len(p.content.Diff.Rows) - 1
+	for i >= 0 && !p.startsChange(i) {
+		i--
+	}
+	return p.toChange(i)
+}
+
+func (p *Pane) toChange(row int) bool {
+	if row >= 0 {
+		p.goTo(row)
+	}
+	return row >= 0
+}
+
 func (p *Pane) startsChange(i int) bool {
 	rows := p.content.Diff.Rows
 	return rows[i].Kind != diff.Same && (i == 0 || rows[i-1].Kind == diff.Same)

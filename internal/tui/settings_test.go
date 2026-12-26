@@ -85,7 +85,7 @@ func TestSettingsScreens(t *testing.T) {
 			w.files(shop()...)
 			w.keys(",")
 			golden(t, fmt.Sprintf("settings-%d", width), w.text())
-			w.keys("j", "j", "j", "l", "j", "l", "j")
+			w.keys("j", "j", "j", "l", "j", "j", "l", "j")
 			w.config("[theme]\ndark = \"mocca\"\n[diff]\nsigns = 1\n")
 			golden(t, fmt.Sprintf("settings-tried-%d", width), w.text())
 			w.conf.fail(&config.Unwritable{Path: "/nix/store/0123456789-home-manager-files/.config/rexiew/config.toml", Err: config.ErrNix})
@@ -118,7 +118,7 @@ func TestSettings(t *testing.T) {
 		}
 		w.keys("enter") // after the last value comes the first
 		w.want("Values apply as you change them.")
-		w.keys("h", "j", "l", "j", "j", "j", "l")
+		w.keys("h", "j", "j", "l", "j", "j", "j", "l")
 		w.want("‹ split ›", "● diff.wrap", "‹ square ›", "┌", "3 settings not saved.")
 		w.keys("esc")
 		w.wantNot("theme.mode")
@@ -228,7 +228,7 @@ func TestSettingsStart(t *testing.T) {
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
 		w.keys(",")
-		for range 10 {
+		for range 11 {
 			w.keys("j")
 		}
 		w.keys("l")
@@ -255,7 +255,7 @@ func TestSettingsStart(t *testing.T) {
 func TestSettingsFileWins(t *testing.T) {
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
-		w.keys(",", "j", "j", "j", "l", "j", "l")
+		w.keys(",", "j", "j", "j", "l", "j", "j", "l")
 		w.config("[diff]\nsigns = false\n")
 		w.want("● diff.view", "● diff.wrap")
 		w.wantNot("● diff.signs")
@@ -283,7 +283,7 @@ func TestSettingsSaveSlow(t *testing.T) {
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
 		w.wait = 500 * time.Millisecond
-		w.keys(",", "j", "j", "j", "j", "l", "s", "l", "j", "l", "s")
+		w.keys(",", "j", "j", "j", "j", "j", "l", "s", "l", "j", "l", "s")
 		w.pass(500 * time.Millisecond)
 		w.want("saved 1 setting", "● diff.wrap", "‹ on ›", "● diff.signs")
 		if w.conf.saves != 1 {
@@ -470,7 +470,7 @@ func TestSettingsOutOfOrder(t *testing.T) {
 	in(t, 170, 40, nil, func(w *world) {
 		w.files(shop()...)
 		w.wait = time.Hour // the test tells of the save
-		w.keys(",", "j", "j", "j", "l", "s", "j", "l", "k", "l")
+		w.keys(",", "j", "j", "j", "l", "s", "j", "j", "l", "k", "k", "l")
 		p, ok := w.m.over.(*settingsPopup)
 		if !ok {
 			t.Fatalf("the popup is %T", w.m.over)
