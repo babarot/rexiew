@@ -1,11 +1,9 @@
  uncommitted       1 Changes ›                1/3 
- ‹  cart/cart.go  ›                     ●2 +16 -2 
-    …  ⋯ 17 lines  @@ -21,14 +23,26 @@           ↑
-   23   // line 21                               │
+   23   // line 21                               ↑
    24   // line 22                               │
    25   // line 23                               │
    24 - // Total adds up the prices of the items.│
-   26 + // Total adds up the price times the     █
+   26 + // Total adds up the price times the     │
         quantity of each item.                   █
    27   func (c *Cart) Total() (int, error) {    █
    28     if len(c.items) == 0 {                 █
@@ -30,11 +28,13 @@
 ▎  42 +     if it.SKU == sku {                   █
 ╭─ comment · cart.go:42 ────────────────────────╮█
 │ note 2                                        │█
-╰─ edit · delete ───────────────────────────────╯█
-   43 +       c.items = append(c.items[:i],      █
+╰─ edit · delete ───────────────────────────────╯│
+   43 +       c.items = append(c.items[:i],      │
         c.items[i+1:]...)                        │
-   44 +       return true                        │
-   45 +     }                                    ↓
-──────────────────────────────────────────────────
+   44 +       return true                        ↓
+────────────┬────────────────────────┬────────────
+     ‹      │     cart/cart.go ▴     │     ›      
+ README.md  │     1/4  ●2 +16 -2     │ cart_test… 
+────────────┴────────────────────────┴────────────
  c edit comment · s send · z files · , settings   
  ? keys · q quit                                  

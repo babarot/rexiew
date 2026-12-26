@@ -96,9 +96,7 @@ type Pane struct {
 	shown  int // the file that is shown
 	cursor int // a row; in the tree it is a folder or the file that is shown
 	sight  draw.Sight
-	// waiting is the path of the file pressed once in the flat form.
-	waiting string
-	asked   Folder // for Asked
+	asked  Folder // for Asked
 	// left is where the list was when it had files last.
 	left memory
 }
@@ -150,8 +148,14 @@ func (p *Pane) SetFocused(focused bool) {
 // is not to be changed afterwards.
 func (p *Pane) SetComments(n map[string]int) { p.comments = n }
 
-// Rows is how many rows the whole list has, for the height of the popup.
-func (p *Pane) Rows() int { return len(p.rows) }
+// Rows is how many rows of the screen the whole list has, for the height of the
+// popup.
+func (p *Pane) Rows() int {
+	if p.flat {
+		return tall * len(p.rows)
+	}
+	return len(p.rows)
+}
 
 // Shown is the file whose diff is to be shown, and false when there is none.
 func (p *Pane) Shown() (File, bool) {
@@ -317,9 +321,6 @@ func (p *Pane) replace(r *Prepared) {
 	p.left = was
 	old, oldFolders := p.files, p.folders
 	p.files, p.folders, p.folderOf = r.files, r.folders, r.folderOf
-	if _, ok := p.find(p.waiting); !ok {
-		p.waiting = ""
-	}
 	if len(p.files) == 0 {
 		p.layout()
 		p.shown, p.cursor, p.sight.Top = 0, 0, 0

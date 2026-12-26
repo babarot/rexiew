@@ -39,36 +39,26 @@ func TestSwitchFiles(t *testing.T) {
 	})
 }
 
-// TestNarrowFiles opens files from the popup, which waits for a second tap.
+// TestNarrowFiles opens files from the popup.
 func TestNarrowFiles(t *testing.T) {
 	in(t, 50, 40, nil, func(w *world) {
 		w.files(shop()...)
-		x, y := w.at("cart/cart.go  ›")
-		w.click(x+len("cart/cart.go  "), y)
-		w.want("cart/cart_test.go  ›")
-		w.click(1, 1)
-		w.want("cart/cart.go  ›")
-
+		w.onFile("cart/cart.go")
 		w.clickOn("cart/cart.go")
 		w.want("files (4)", "esc close")
-		w.clickOn("go.mod")
-		w.want("tap again to open", "cart/cart.go  ›")
-		w.pass(tapTime - time.Millisecond)
-		w.want("tap again to open")
-		w.pass(time.Millisecond)
-		w.wantNot("tap again to open")
-		// The time of the first tap does not end the wait of a later one.
-		w.clickOn("go.mod")
-		w.pass(2 * time.Second)
-		w.clickOn("cart/cart_test.go")
-		w.pass(time.Second)
-		w.want("tap again to open")
-		w.clickOn("cart/cart_test.go")
+		w.onFile("cart/cart.go")
+		w.clickOn("M go.mod")
 		w.wantNot("files (4)")
-		w.want("cart/cart_test.go  ›")
+		w.onFile("go.mod")
+		// The folder below a name is a part of its row.
+		w.keys("z")
+		x, y := w.at("cart_test.go  ")
+		w.click(x, y+1)
+		w.wantNot("files (4)")
+		w.onFile("cart/cart_test.go")
 
 		w.keys("z", "j", "enter")
-		w.want("go.mod  ›")
+		w.onFile("go.mod")
 		w.wantNot("files (4)")
 		w.keys("z")
 		w.click(5, 38)

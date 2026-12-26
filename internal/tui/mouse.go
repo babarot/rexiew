@@ -237,6 +237,9 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 	if again {
 		m.asking = question{}
 	}
+	if t, ok := hit.Target.(fileBarPlace); ok {
+		hit.Target = t.does
+	}
 	switch t := hit.Target.(type) {
 	case keymap.Action:
 		if t == keymap.Send && !again && m.set.Len() > 0 {

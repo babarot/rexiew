@@ -13,8 +13,8 @@ import (
 	"github.com/babarot/rexiew/internal/tui/listpane"
 )
 
-// tapTime is how long the list on a narrow screen waits for the second press
-// that opens a file.
+// tapTime is how long the list of the PR tab on a narrow screen waits for the
+// second press on what it is to go to.
 const tapTime = 2500 * time.Millisecond
 
 // listed is a file for the list.
@@ -51,8 +51,6 @@ func (m *model) afterList(did listpane.Did, entered bool) tea.Cmd {
 		} else if entered {
 			m.inList = false
 		}
-	case listpane.Waits:
-		return m.waitPress()
 	}
 	return m.follow()
 }
@@ -88,10 +86,9 @@ func (l filesList) view() ([]draw.Run, []draw.Line, draw.Places) {
 	return l.m.list.Title(), v.Lines, v.Places
 }
 
-// waitPress ends the time for the second press on a row.
+// waitPress ends the time for the second press on a row of the PR tab.
 func (m *model) waitPress() tea.Cmd {
 	return m.tap.after(tapTime, func() tea.Cmd {
-		m.list.StopWaiting()
 		m.pr.pane.StopWaiting()
 		return nil
 	})

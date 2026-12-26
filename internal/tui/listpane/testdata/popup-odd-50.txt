@@ -1,9 +1,9 @@
 ╭ files (7) ─────────────────────────────────────╮
-│▎M "a\x1b[31m\u202e/b\n.go"               +1 -0 │
-│ M …me that/does not/fit in/the list/x.go +1 -0 │
+│▎M "b\n.go"                               +1 -0 │
+│▎  "a\x1b[31m\u202e/"                           │
+│ M x.go                                   +1 -0 │
+│   … folder/name that/does not/fit in/the list/ │
 │ M …い名前のファイルをここに置いておく.md +3 -0 │
-│ M docs/設計/短い.md                      +3 -0 │
-│ A same/same                              +1 -0 │
-│ M "bad\xff.go"                           +1 -0 │
-│ D same                                   +0 -1 │
+│   docs/設計/                                   │
+│  … 4 more                                      │
 ╰────────────────────────────────────────────────╯

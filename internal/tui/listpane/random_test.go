@@ -177,7 +177,7 @@ func check(t *testing.T, p *Pane, n int, moved bool) {
 			rows++
 		}
 	}
-	if len(p.files) != n || p.sight.Top < 0 || p.sight.Top > max(len(p.rows)-p.height, 0) {
+	if len(p.files) != n || p.sight.Top < 0 || p.sight.Top > max(len(p.rows)-p.room(), 0) {
 		t.Fatalf("%d of %d files, and the top is %d of %d rows, %d in sight", len(p.files), n, p.sight.Top, len(p.rows), p.height)
 	}
 	if n == 0 {

@@ -1,5 +1,4 @@
  uncommitted       1 Changes ›                1/3 
- ‹  cart/cart.go  ›                        +14 -2 
     …  ⋯ 20 lines  @@ -21,14 +21,26 @@            
    21   // line 21                                
    22   // line 22                                
@@ -7,7 +6,6 @@
 ▎  24 - // Total adds up the prices of the items. 
    24 + // Total adds up the price times the qua… 
    25   func (c *Cart) Total() (int, error) {     
-   26     if len(c.items) == 0 {                  
 ╭ settings ──────────────────────────────────────╮
 │ config.toml has 2 errors; these are not used:  │
 │ • theme.dark: must be a dark theme, one of     │
@@ -38,3 +36,5 @@
 ╰────────────────────────────────────────────────╯
 ──────────────────────────────────────────────────
  esc close                                        
+                                                  
+                                                  

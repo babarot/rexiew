@@ -93,7 +93,7 @@ type model struct {
 	inList bool
 	size   listSize
 
-	tap timer // for the second press in a list of a narrow screen
+	tap timer // for the second press in the list of the PR tab on a narrow screen
 
 	// held are the keys pressed while there was nothing for them to act on
 	// yet.

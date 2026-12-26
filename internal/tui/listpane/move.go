@@ -11,28 +11,40 @@ func (p *Pane) marked() int {
 	return p.rowOf[p.shown]
 }
 
-// hasMore reports whether the last row in sight is taken to tell how many
-// files are below it. Only the flat form does, which has no scrollbar.
-func (p *Pane) hasMore() bool { return p.flat && p.height >= 3 && p.sight.Top+p.height < len(p.rows) }
+// tall is how many rows of the screen a row of the flat form takes: the name,
+// and the folder below it. A finger is higher than one.
+const tall = 2
 
-// inSight is how many rows of the list there is room for.
-func (p *Pane) inSight() int {
-	if p.hasMore() {
-		return p.height - 1
+// room is how many rows of the list the pane has the height for.
+func (p *Pane) room() int {
+	if p.flat {
+		return max(p.height/tall, min(p.height, 1))
 	}
 	return p.height
 }
 
-func (p *Pane) bar() draw.Bar { return p.sight.Bar(len(p.rows), p.height) }
+// hasMore reports whether the last row of the screen is taken to tell how many
+// files are below it. Only the flat form does, which has no scrollbar.
+func (p *Pane) hasMore() bool { return p.flat && p.height > tall && p.sight.Top+p.room() < len(p.rows) }
+
+// inSight is how many rows of the list there is room for.
+func (p *Pane) inSight() int {
+	if p.hasMore() {
+		return (p.height - 1) / tall
+	}
+	return p.room()
+}
+
+func (p *Pane) bar() draw.Bar { return p.sight.Bar(len(p.rows), p.room()) }
 
 // scrollTo is for the hand that moves the rows.
-func (p *Pane) scrollTo(top int) { p.sight.Move(len(p.rows), p.height, top) }
+func (p *Pane) scrollTo(top int) { p.sight.Move(len(p.rows), p.room(), top) }
 
 // follow scrolls just enough to have the marked row in sight, unless the rows
 // were scrolled by hand.
 func (p *Pane) follow() {
 	n, at := len(p.rows), p.marked()
-	if p.sight.Keep(n, p.height, at) && p.hasMore() && at == p.sight.Top+p.height-1 { // what tells of more is on it
+	if p.sight.Keep(n, p.room(), at) && p.hasMore() && at == p.sight.Top+p.inSight() { // what tells of more is on it
 		p.sight.Top++
 	}
 }
@@ -40,7 +52,6 @@ func (p *Pane) follow() {
 // moved is after a key: a file the cursor is on is shown, but in the flat
 // form, where it is to be chosen first.
 func (p *Pane) moved() {
-	p.waiting = ""
 	p.sight.Choose()
 	if !p.flat && !p.OnFolder() {
 		p.shown = p.rows[p.cursor]
@@ -96,6 +107,18 @@ func (p *Pane) NextFile() bool { return p.stepFile(1) }
 // PrevFile is NextFile the other way.
 func (p *Pane) PrevFile() bool { return p.stepFile(-1) }
 
+// Beside is the files that PrevFile and NextFile go to.
+func (p *Pane) Beside() (prev, next File) {
+	n := len(p.files)
+	if n == 0 {
+		return File{}, File{}
+	}
+	return p.files[(p.shown-1+n)%n], p.files[(p.shown+1)%n]
+}
+
+// At is which of the n files of the list is shown, from 1 on.
+func (p *Pane) At() (at, n int) { return min(p.shown+1, len(p.files)), len(p.files) }
+
 // ShowFile shows the file with a path, with the cursor as after NextFile, and
 // reports whether it is in the list.
 func (p *Pane) ShowFile(path string) bool {
@@ -120,7 +143,6 @@ func (p *Pane) stepFile(d int) bool {
 // ToShown puts the cursor on the file that is shown, and that in sight. It is
 // for opening the popup of a narrow screen, too.
 func (p *Pane) ToShown() {
-	p.waiting = ""
 	p.sight.Choose()
 	if len(p.files) > 0 {
 		p.cursor = p.rowOf[p.shown]
@@ -131,7 +153,6 @@ func (p *Pane) ToShown() {
 // Fold folds the folder the cursor is on or in, with the cursor on it, and
 // reports whether it did.
 func (p *Pane) Fold() bool {
-	p.waiting = ""
 	d := p.folderAt(p.cursor)
 	if d < 0 || p.isFolded(p.folders[d]) {
 		return false
@@ -143,7 +164,6 @@ func (p *Pane) Fold() bool {
 
 // Unfold unfolds the folder the cursor is on, and reports whether it did.
 func (p *Pane) Unfold() bool {
-	p.waiting = ""
 	d := p.folderAt(p.cursor)
 	if d < 0 || !p.isFolded(p.folders[d]) {
 		return false
@@ -172,7 +192,6 @@ const (
 	Nothing  Did = iota
 	Toggled      // a folder is folded now, or no longer, or Asked tells of it
 	Showed       // a file is shown now, or was already
-	Waits        // a file of the popup waits for the second press
 	Scrolled     // the scrollbar moved the rows
 )
 
@@ -217,9 +236,8 @@ type (
 func OnBar(target any) bool { _, ok := target.(barTarget); return ok }
 
 // Press does what a press at a place of the last View asks for. A folder is
-// folded or unfolded and a file is shown, in the popup of a narrow screen only
-// by the second press on it. The scrollbar follows the mouse when each row it
-// is dragged to is pressed.
+// folded or unfolded and a file is shown. The scrollbar follows the mouse when
+// each row it is dragged to is pressed.
 func (p *Pane) Press(h draw.Hit) Did {
 	row := -1
 	switch t := h.Target.(type) {
@@ -237,29 +255,12 @@ func (p *Pane) Press(h draw.Hit) Did {
 			}
 		}
 	}
-	first := p.waiting
-	p.waiting = ""
 	if row < 0 {
 		return Nothing
 	}
 	p.cursor = row
 	p.sight.Choose()
-	if path := p.pathOf(row); p.flat && first != path {
-		p.waiting = path
-		return Waits
-	}
 	did := p.enter()
 	p.sight.Top = p.bar().To(p.sight.Top)
 	return did
 }
-
-func (p *Pane) pathOf(row int) string {
-	if at := p.rows[row]; at < 0 {
-		return p.folders[-1-at].path
-	}
-	return p.files[p.rows[row]].Path
-}
-
-// StopWaiting forgets the first of two presses, when the second did not come
-// in time.
-func (p *Pane) StopWaiting() { p.waiting = "" }

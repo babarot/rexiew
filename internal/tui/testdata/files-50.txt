@@ -1,7 +1,5 @@
  uncommitted        2 Files ›                 2/3 
- ‹  a.go  ›                                       
-   88  line 88                                   ↑
-   89  line 89                                   │
+   89  line 89                                   ↑
    90  line 90                                   │
    91  line 91                                   │
    92  line 92                                   │
@@ -15,7 +13,7 @@
 ▎ 100  line 100 is another                       │
   101  line 101                                  │
   102  line 102                                  │
-  103  line 103                                  █
+  103  line 103                                  │
   104  line 104                                  █
   105  line 105                                  █
   106  line 106                                  █
@@ -33,8 +31,10 @@
   118  line 118                                  │
   119  line 119                                  │
   120  line 120                                  │
-  121  line 121                                  │
-  122  line 122                                  ↓
-──────────────────────────────────────────────────
+  121  line 121                                  ↓
+────────────┬────────────────────────┬────────────
+     ‹      │         a.go ▴         │     ›      
+ README.md  │          1/3           │  LICENSE   
+────────────┴────────────────────────┴────────────
  c comment · z files · , settings · ? keys        
  q quit                                           

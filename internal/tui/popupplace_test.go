@@ -40,7 +40,7 @@ func TestPopupsInTheMiddle(t *testing.T) {
 			if w.m.over == nil {
 				t.Fatalf("%s opens nothing", key)
 			}
-			rows := w.m.popupRows()
+			rows := w.m.popupRows(w.m.over)
 			at := w.m.framedPopup()
 			if below := rows - at.y - at.h; at.y < 4 || below < 4 || below-at.y > 1 || below < at.y {
 				t.Errorf("%s: %d rows above the popup and %d below it", key, at.y, below)

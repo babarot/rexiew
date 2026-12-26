@@ -75,7 +75,7 @@ func turnedOnes() []turned {
 			w.files(shop()...)
 			w.keys("2", "tab")
 		}},
-		{name: "the files on a narrow screen", of: []string{"listPopup", "filesList"}, is: "f003.txt", goes: list, fits: list, narrow: 2, open: func(w *world) {
+		{name: "the files on a narrow screen", of: []string{"listPopup", "filesList"}, is: "f003.txt", goes: list, fits: list, narrow: 2, height: 24, open: func(w *world) {
 			files(w)
 			w.keys("z")
 		}},
@@ -211,7 +211,7 @@ func saysWheel(t *testing.T) map[string]bool {
 // and with less. A new pane or popup fails it until it is in turnedOnes.
 func TestWheelEverywhere(t *testing.T) {
 	t.Parallel()
-	said := map[string]bool{}
+	said := map[string]bool{"fileBarPlace": true} // see TestFileBarWheel
 	for _, c := range turnedOnes() {
 		for _, n := range c.of {
 			said[n] = true
@@ -548,17 +548,6 @@ func TestWheelEndsWait(t *testing.T) {
 		if w.m.set.Len() != 1 {
 			t.Error("one d deleted a comment")
 		}
-	})
-	in(t, 50, 40, nil, func(w *world) {
-		w.files(shop()...)
-		w.keys("z")
-		x, y := w.at("go.mod")
-		w.click(x, y)
-		w.want("tap again to open")
-		w.wheel(x, y, 1)
-		w.wantNot("tap again")
-		w.click(x, y)
-		w.want("tap again to open")
 	})
 	// The second click opens what is chosen, which the wheel changed.
 	in(t, 170, 40, nil, func(w *world) {

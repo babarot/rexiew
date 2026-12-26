@@ -461,7 +461,7 @@ func TestCommentList(t *testing.T) {
 			w.keys("k", "k", "k")
 			w.keys("enter")
 			w.wantNot("Comments (")
-			w.want("cart/cart.go  ")
+			w.want("cart/cart.go ")
 			if c, _ := w.m.diff.Cursor(); c.New != 29 || c.Comment == "" {
 				t.Errorf("the cursor went to %+v", c)
 			}

@@ -1,5 +1,4 @@
  uncommitted       1 Changes ›                1/3 
- ‹  cart/cart.go  ›                        +14 -2 
     …  ⋯ 20 lines  @@ -21,14 +21,26 @@            
    21   // line 21                                
    22   // line 22                                
@@ -20,7 +19,6 @@
    35 +                                           
    36 + // Remove takes the item with the SKU ou… 
    37 + // the cart had the item.                 
-   38 + func (c *Cart) Remove(sku string) bool {  
 ╭ save settings ─────────────────────────────────╮
 │ config.toml cannot be written: it is in the    │
 │ Nix store.                                     │
@@ -38,3 +36,5 @@
 ╰────────────────────────────────────────────────╯
 ──────────────────────────────────────────────────
  y copy · esc back                                
+                                                  
+                                                  

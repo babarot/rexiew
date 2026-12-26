@@ -1,9 +1,5 @@
  uncommitted        2 Files ›                 2/3 
- ‹  LICENSE  ›                                    
-   25  term 25                                   ↑
-   26  term 26                                   │
-   27  term 27                                   │
-   28  term 28                                   │
+   28  term 28                                   ↑
    29  term 29                                   │
    30  term 30                                   │
    31  term 31                                   │
@@ -14,10 +10,10 @@
    36  term 36                                   │
    37  term 37                                   │
    38  term 38                                   │
-   39  term 39                                   █
-   40  term 40                                   █
-   41  term 41                                   █
-   42  term 42                                   █
+   39  term 39                                   │
+   40  term 40                                   │
+   41  term 41                                   │
+   42  term 42                                   │
    43  term 43                                   █
    44  term 44                                   █
    45  term 45                                   █
@@ -33,8 +29,12 @@
    55  term 55                                   █
    56  term 56                                   █
    57  term 57                                   █
-   58  term 58                                   │
-   59  term 59                                   ↓
-──────────────────────────────────────────────────
+   58  term 58                                   █
+   59  term 59                                   █
+   60  term 60                                   ↓
+────────────┬────────────────────────┬────────────
+     ‹      │       LICENSE ▴        │     ›      
+    a.go    │          2/3           │ README.md  
+────────────┴────────────────────────┴────────────
  opened in Files: it has no changes               
                                                   

@@ -14,13 +14,57 @@ func (p *Pane) View() draw.View {
 	if !p.flat {
 		return p.pen.Rows(p.bar(), p.width, p.theme, barTarget{}, p.row)
 	}
-	return p.pen.Rows(p.bar(), p.width, p.theme, nil, func(n, w int) (draw.Line, any) {
-		if n < p.sight.Top+p.inSight() {
-			return p.row(n, w)
+	return p.flatView()
+}
+
+// flatView draws the rows of the flat form, and how many are below them.
+func (p *Pane) flatView() draw.View {
+	ink := p.theme.Plain
+	v := draw.View{Lines: make([]draw.Line, 0, p.height)}
+	end := min(p.sight.Top+p.inSight(), len(p.rows))
+	for n := p.sight.Top; n < end; n++ {
+		name, target := p.row(n, p.width)
+		y := len(v.Lines)
+		v.Lines = append(v.Lines, name)
+		if len(v.Lines) < p.height {
+			v.Lines = append(v.Lines, p.below(n))
 		}
-		more := text.Concat(text.Const("  … "), draw.Grouped(len(p.rows)-n), text.Const(" more"))
-		return p.pen.Line(draw.Run{Text: more, Style: draw.Style{Ink: p.theme.Plain.Faint, Ground: p.theme.Plain.Ground}}), nil
-	})
+		if p.width > 0 {
+			v.Places = append(v.Places, draw.Place{Y: y, W: p.width, H: len(v.Lines) - y, Target: target})
+		}
+	}
+	if p.hasMore() {
+		more := text.Concat(text.Const("  … "), draw.Grouped(len(p.rows)-end), text.Const(" more"))
+		v.Lines = append(v.Lines, p.pen.Line(draw.Run{Text: more, Style: draw.Style{Ink: ink.Faint, Ground: ink.Ground}}))
+	}
+	for len(v.Lines) < p.height {
+		v.Lines = append(v.Lines, draw.Line{})
+	}
+	for i, l := range v.Lines {
+		v.Lines[i] = p.pen.Fit(l, p.width, ink.Ground)
+	}
+	return v
+}
+
+// below is the second row of a row of the flat form: the folder of the file,
+// from where its name begins.
+func (p *Pane) below(row int) draw.Line {
+	on, mark := p.theme.Plain, text.Const(" ")
+	if row == p.marked() {
+		on, mark = p.theme.Selected, text.Const("▎")
+	}
+	lead := text.Const("  ")
+	if p.plain {
+		lead = text.Const(" ")
+	}
+	var dir string
+	if at := p.rows[row]; at >= 0 {
+		dir, _ = parts(p.files[at].Path)
+	}
+	style := func(s draw.Style) draw.Style { s.Ground = on.Ground; return s }
+	start := p.pen.Line(draw.Run{Text: mark, Style: style(draw.Style{Ink: on.Frame, Bold: true})}, draw.Run{Text: lead, Style: style(draw.Style{})})
+	name := p.pen.CutStart(text.Name(dir), max(p.width-start.Width()-1, 0))
+	return p.pen.Fit(draw.Join(start, p.pen.Line(draw.Run{Text: name, Style: style(draw.Style{Ink: on.Faint})})), p.width, on.Ground)
 }
 
 // row is a row of the list, w cells wide, and what a press on it is on.
@@ -55,9 +99,6 @@ func (p *Pane) row(row, w int) (draw.Line, any) {
 			if row == p.cursor {
 				c.lead = p.pen.Line(run(text.Const("▎"), draw.Style{Ink: on.Frame, Bold: true}), run(sign, draw.Style{Ink: on.Faint}))
 			}
-			if f.path == p.waiting {
-				c.note = p.tapAgain(on)
-			}
 		}
 		return p.assemble(c, w, on), folderTarget{f.path}
 	}
@@ -78,10 +119,8 @@ func (p *Pane) row(row, w int) (draw.Line, any) {
 			mark = run(text.Const("▎"), draw.Style{Ink: on.Frame, Bold: true})
 		}
 		c.lead = p.pen.Line(mark, run(letter, draw.Style{Ink: ink, Bold: true}), run(blank, draw.Style{}))
-		c.name, c.keepEnd = run(text.Name(f.Path), draw.Style{Ink: named, Bold: row == p.cursor}), true
-		if f.Path == p.waiting {
-			c.note = p.tapAgain(on)
-		}
+		_, base := parts(f.Path)
+		c.name, c.keepEnd = run(text.Name(base), draw.Style{Ink: named, Bold: row == p.cursor}), true
 		return draw.Join(p.assemble(c, w-1, on), draw.Blank(1, on.Ground)), fileTarget{f.Path}
 	}
 	dir, base := parts(f.Path)
@@ -104,10 +143,6 @@ func letterOf(k Kind, on theme.Surface) (text.Line, color.Color) {
 		return text.Const("R"), on.Modified
 	}
 	return text.Const("M"), on.Modified
-}
-
-func (p *Pane) tapAgain(on theme.Surface) draw.Line {
-	return p.pen.Line(draw.Run{Text: text.Const(" tap again to open"), Style: draw.Style{Ink: on.Comment, Ground: on.Ground}})
 }
 
 func (p *Pane) commentsIn(f folder) int {
@@ -157,22 +192,21 @@ func (p *Pane) counts(f File, on theme.Surface) draw.Line {
 	return p.pen.Line(runs...)
 }
 
-// cells are the parts of a row: what it starts with, the name, a note right
-// after it, and what stands at the right.
+// cells are the parts of a row: what it starts with, the name, and what stands
+// at the right.
 type cells struct {
 	lead draw.Line
 	name draw.Run
-	note draw.Line
 	tail draw.Line
-	// keepEnd has a name that is too long lose its start and not its end. The
-	// end of a path tells the files of a folder apart.
+	// keepEnd has a name that is too long lose its start and not its end, which
+	// tells the files of a folder apart, as with _test.go.
 	keepEnd bool
 }
 
 // assemble puts the parts in a row of w cells. The name is cut before anything
 // else is, down to two cells.
 func (p *Pane) assemble(c cells, w int, on theme.Surface) draw.Line {
-	room := w - c.lead.Width() - c.note.Width() - c.tail.Width()
+	room := w - c.lead.Width() - c.tail.Width()
 	if c.tail.Width() > 0 {
 		room--
 	}
@@ -184,7 +218,7 @@ func (p *Pane) assemble(c cells, w int, on theme.Surface) draw.Line {
 	if name.Width() > room {
 		name = p.pen.Fit(name, room, on.Ground)
 	}
-	left := draw.Join(c.lead, name, c.note)
+	left := draw.Join(c.lead, name)
 	gap := max(w-left.Width()-c.tail.Width(), 0)
 	if c.tail.Width() > 0 {
 		gap = max(gap, 1)
