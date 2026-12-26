@@ -53,7 +53,7 @@ rexiew install
 rex config reload
 ```
 
-That sets the key `shift+cmd+r`, which opens rexiew beside the pane you are in, and closes it again. [docs/install.md](docs/install.md) tells which files are written, how to change the key or have rexiew in a layout, and how to do it with home-manager. `rexiew uninstall` takes it out of Rex.
+That sets the key `shift+cmd+r`, which opens rexiew beside the pane you are in, and closes it again. [docs/install.md](docs/install.md) tells which files are written, how to change the key or have rexiew in a layout, and how to do it with home-manager or a plugin manager. `rexiew uninstall` takes it out of Rex.
 
 A released build asks GitHub once a day for a newer version, and tells you once when there is one. [docs/install.md](docs/install.md#new-versions) tells how to stop that.
 

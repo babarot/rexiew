@@ -82,15 +82,31 @@ func TestPluginModule(t *testing.T) {
 		}
 	})
 
+	// Such a line can be left in init.lua, where an error would take all of it.
+	t.Run("setup from init.lua is only logged", func(t *testing.T) {
+		l, _ := start(t, true)
+		if err := l.DoString(`
+			local logged = {}
+			rex.log = function(level, message) logged[#logged + 1] = level .. " " .. message end
+			PLUGIN.setup{}
+			assert(not next(ACTIONS), "an action is defined")
+			PLUGIN.setup({ key = "cmd+e" }, { dir = DIR })
+			PLUGIN.setup{}
+			assert(BOUND["cmd+e"] and not BOUND["shift+cmd+r"], "the settings are not kept")
+			assert(#logged == 2 and logged[1]:find("^error rexiew: setup in init.lua is ignored"), logged[1])`); err != nil {
+			t.Error(err)
+		}
+	})
+
 	for _, tt := range []struct {
 		name, call string
 		built      bool
 		want       string
 	}{
-		{"setup without a context", `PLUGIN.setup({})`, true, "the context that a plugin manager passes"},
-		{"setup without a directory", `PLUGIN.setup({}, {})`, true, "the directory of the checkout"},
+		{"setup without a directory", `PLUGIN.setup({}, {})`, true, "no directory of the checkout"},
 		{"setup without the program", `PLUGIN.setup({}, { dir = DIR })`, false, "run go build -trimpath -o rexiew ."},
-		{"command before setup", `PLUGIN.command()`, true, "before setup"},
+		{"command before setup", `PLUGIN.command()`, true, "before the plugin manager has set rexiew up"},
+		{"command after a failed setup", `pcall(PLUGIN.setup, {}, { dir = DIR }); PLUGIN.command()`, false, "there is no program at"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			l, _ := start(t, tt.built)
