@@ -160,7 +160,7 @@ local function open(ctx, settings, here, kept)
   if not ctx.server then
     local file = io.open(BIN, "rb")
     if not file then
-      error("rexiew: there is no program at " .. BIN .. "; run rexiew install again", 0)
+      error("rexiew: there is no program at " .. BIN .. "; run rexiew install again, or have your plugin manager build it again", 0)
     end
     file:close()
   end

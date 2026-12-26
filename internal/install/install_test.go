@@ -218,6 +218,7 @@ func TestInstallLeavesInitLua(t *testing.T) {
 		{"pcall", "\npcall(require, \"rexiew\")\n", "loads rexiew already, on line 2"},
 		{"a file", "dofile('/nix/store/x/rexiew.lua')\n", "loads rexiew already, on line 1"},
 		{"a loader of the user's", "local r = plugin(\"rexiew\")\n", "names rexiew on line 1, and is not changed. If that does not load it, add:\n" + added},
+		{"a plugin manager", "amber.setup({\n  { \"babarot/rexiew\", opts = {} },\n})\n", "names rexiew on line 2, and is not changed"},
 		{"a return at the end", "if x then return end\nreturn 1\n", "! ~/.config/rex/init.lua is not changed: it ends with a return"},
 		{"an open comment", "x = 1\n--[==[ ]] \n", "the comment on line 2 has no end"},
 		{"an open string", "x = 'a\n", "the string on line 1 has no end"},
@@ -232,6 +233,10 @@ func TestInstallLeavesInitLua(t *testing.T) {
 	}
 	h := newHome(t)
 	h.write(h.Init, "f(function() if x then return end end)\nwhile x do return end\nrepeat return until x\n")
+	want(t, h.install(), "added to")
+	// The path of the program loads nothing.
+	h = newHome(t)
+	h.write(h.Init, "pane{ \"/opt/bin/rexiew\", \"~/bin/rexiew\", \"./rexiew\" }\n")
 	want(t, h.install(), "added to")
 }
 
@@ -279,6 +284,7 @@ func TestUsedInAnotherFile(t *testing.T) {
 		"setup":      {"-- keys\nrequire(\"rexiew\").setup{ key = \"cmd+g\" }\n", true},
 		"command":    {"\nlocal c = require 'rexiew'.command()\n", true},
 		"plugin":     {"\nplugin(\"rexiew\")\n", true},
+		"manager":    {"\nreturn { \"babarot/rexiew\" }\n", true},
 		"broken":     {"\nlocal s = 'rexiew\n", true},
 		"a comment":  {"\n-- rexiew comes later\n", false},
 		"other code": {"\nrex.bind(\"cmd+g\", \"x\")\n", false},

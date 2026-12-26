@@ -2,8 +2,14 @@ package install
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
+
+// repository is rexiew as a plugin manager is told to load it, by the owner
+// and the name on GitHub, whose owner can be that of a fork. A path, such as
+// that of the program in a layout, is none.
+var repository = regexp.MustCompile(`^[A-Za-z0-9-]+/rexiew$`)
 
 // quote is s as a Lua string. Go's own quoting has escapes, such as \u200b,
 // that the Lua of Rex does not know.
@@ -30,7 +36,8 @@ type source struct {
 	src    string
 	tokens []token
 	// loads are the tokens that name the module where it is loaded, as in
-	// require("rexiew"), and names those that may, as in plugin("rexiew").
+	// require("rexiew"), and names those that may, as in plugin("rexiew") or
+	// the "owner/rexiew" of a plugin manager.
 	loads, names []int
 	// returns is set when the file ends with a return, after which Lua allows
 	// nothing.
@@ -62,7 +69,7 @@ func readLua(src string) (source, error) {
 	}
 	depth := 0
 	for i, t := range l.tokens {
-		if t.kind == str && (t.text == "rexiew" || strings.HasSuffix(t.text, "/rexiew.lua")) {
+		if t.kind == str && (t.text == "rexiew" || strings.HasSuffix(t.text, "/rexiew.lua") || repository.MatchString(t.text)) {
 			if l.isLoad(i) {
 				l.loads = append(l.loads, i)
 			} else {

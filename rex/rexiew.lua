@@ -5,6 +5,7 @@ local M = {}
 
 local MARK = '"@rexiew@"'
 local module
+local failed -- why the last setup did not load the module
 
 local function load_module(dir)
   local program = dir .. "/rexiew"
@@ -28,15 +29,27 @@ local function load_module(dir)
 end
 
 function M.setup(opts, ctx)
-  if not ctx or not ctx.dir then
-    error("rexiew: setup needs the context that a plugin manager passes, with the directory of the checkout", 0)
+  -- Without a context it is init.lua that calls, as with a line left from
+  -- rexiew install. Nothing catches an error there, and it would take all the
+  -- other keys and actions of Rex with it.
+  if not ctx then
+    rex.log("error", "rexiew: setup in init.lua is ignored, as a plugin manager loads rexiew; remove it, and give the settings to the plugin manager")
+    return
   end
-  module = load_module(ctx.dir)
+  if not ctx.dir then
+    error("rexiew: the plugin manager passes no directory of the checkout", 0)
+  end
+  local ok, loaded = pcall(load_module, ctx.dir)
+  if not ok then
+    module, failed = nil, loaded
+    error(loaded, 0)
+  end
+  module, failed = loaded, nil
   module.setup(opts)
 end
 
 function M.command()
-  if not module then error("rexiew: command is called before setup", 0) end
+  if not module then error(failed or "rexiew: command is called before the plugin manager has set rexiew up", 0) end
   return module.command()
 end
 
