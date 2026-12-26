@@ -40,6 +40,9 @@ release:
   use_existing_draft: true
   # A re-run after a failure partway through uploads to the same draft again
   replace_existing_artifacts: true
+  # The first line of a new config file leads to it, see SchemaURL
+  extra_files:
+    - glob: docs/config.schema.json
   footer: >-
     ### Installation
 
