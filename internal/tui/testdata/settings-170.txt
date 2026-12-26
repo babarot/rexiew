@@ -4,23 +4,23 @@
 │   21  21   // line 21                                                                                          │    theme.dark                              ‹ mocha › ││
 │   22  22   // line 22                                                                                          │    theme.light                             ‹ latte › ││
 │   23  23   // line 23                                                                                          │    diff.view                             ‹ unified › ││
-│▎  24     - // Total adds up the prices of the items.                                                           │    diff.wrap                                  ‹ on › ││
-│       24 + // Total adds up the price times the quantity of each item.                                         │    diff.signs                                 ‹ on › ││
-│   25  25   func (c *Cart) Total() (int, error) {                                                               │    diff.sent_comments                         ‹ on › ││
-│   26  26       if len(c.items) == 0 {                                                                          │    panes.frame                           ‹ rounded › ││
-│   27  27           return 0, ErrEmpty                                                                          │    file_list.position                      ‹ right › ││
-│   28  28       }                                                                                               │    pr_info.position                        ‹ right › ││
-│   29  29       sum := 0                                                                                        │    start.scope                       ‹ uncommitted › ││
-│   30  30       for _, it := range c.items {                                                                    │    start.markdown                         ‹ source › ││
-│   31     -         sum += it.Price                                                                             │    agent.focus_after_send                     ‹ on › ││
-│       31 +         sum += it.Price * it.Qty                                                                    │    agent.submit_after_send                   ‹ off › ││
-│   32  32       }                                                                                               │    release.check                              ‹ on › ││
-│   33  33       return sum, nil                                                                                 │                                                      ││
-│   34  34   }                                                                                                   │ Values apply as you change them.                     ││
-│       35 +                                                                                                     │                                                      ││
-│       36 + // Remove takes the item with the SKU out of the cart. It reports whether                           │  save   revert                                close  ││
-│       37 + // the cart had the item.                                                                           ╰──────────────────────────────────────────────────────╯│
-│       38 + func (c *Cart) Remove(sku string) bool {                                                                              │ │                                   │
+│▎  24     - // Total adds up the prices of the items.                                                           │    diff.files                                ‹ one › ││
+│       24 + // Total adds up the price times the quantity of each item.                                         │    diff.wrap                                  ‹ on › ││
+│   25  25   func (c *Cart) Total() (int, error) {                                                               │    diff.signs                                 ‹ on › ││
+│   26  26       if len(c.items) == 0 {                                                                          │    diff.sent_comments                         ‹ on › ││
+│   27  27           return 0, ErrEmpty                                                                          │    panes.frame                           ‹ rounded › ││
+│   28  28       }                                                                                               │    file_list.position                      ‹ right › ││
+│   29  29       sum := 0                                                                                        │    pr_info.position                        ‹ right › ││
+│   30  30       for _, it := range c.items {                                                                    │    start.scope                       ‹ uncommitted › ││
+│   31     -         sum += it.Price                                                                             │    start.markdown                         ‹ source › ││
+│       31 +         sum += it.Price * it.Qty                                                                    │    agent.focus_after_send                     ‹ on › ││
+│   32  32       }                                                                                               │    agent.submit_after_send                   ‹ off › ││
+│   33  33       return sum, nil                                                                                 │    release.check                              ‹ on › ││
+│   34  34   }                                                                                                   │                                                      ││
+│       35 +                                                                                                     │ Values apply as you change them.                     ││
+│       36 + // Remove takes the item with the SKU out of the cart. It reports whether                           │                                                      ││
+│       37 + // the cart had the item.                                                                           │  save   revert                                close  ││
+│       38 + func (c *Cart) Remove(sku string) bool {                                                            ╰──────────────────────────────────────────────────────╯│
 │       39 +     for i, it := range c.items {                                                                                      │ │                                   │
 │       40 +         if it.SKU == sku {                                                                                            │ │                                   │
 │       41 +             c.items = append(c.items[:i], c.items[i+1:]...)                                                           │ │                                   │

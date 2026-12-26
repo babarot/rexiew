@@ -45,6 +45,9 @@
 │                   "ctl+h" is not a key; h and  │
 │                   left are used                │
 │   l right         scroll right; open a fold    │
+│   x               fold the file, or open it    │
+│   Z               fold all files, or open      │
+│                   them                         │
 │   enter           comment on the lines         │
 │                   chosen, or the line; open a  │
 │                   fold                         │

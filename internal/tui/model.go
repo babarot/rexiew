@@ -138,8 +138,9 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 	m.pr.pane, m.pr.blank = prpane.New(t), diffpane.New(t, o.Settings.Diff)
 	here, away := newSheets(t, o.Settings.Diff)
 	m.desk = desk{sheet: here, list: listpane.New(t), places: map[string]diffpane.Place{}}
-	if o.Stacked {
-		m.stack = &stack{folded: map[string]bool{}}
+	m.folded = map[string]bool{}
+	if o.Settings.Diff.Files == config.FilesAll {
+		m.stack = &stack{folded: m.folded}
 	}
 	m.away = desk{sheet: away, list: listpane.NewPlain(t), places: map[string]diffpane.Place{}}
 	return m, nil

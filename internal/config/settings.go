@@ -52,6 +52,7 @@ func DarkThemes() []string {
 // Diff is how the diff is shown.
 type Diff struct {
 	View      string // ViewUnified or ViewSplit
+	Files     string // FilesOne or FilesAll
 	Wrap      bool
 	Signs     bool
 	ScrollOff int
@@ -63,6 +64,12 @@ type Diff struct {
 const (
 	ViewUnified = "unified"
 	ViewSplit   = "split"
+)
+
+// The values of diff.files.
+const (
+	FilesOne = "one"
+	FilesAll = "all"
 )
 
 // Panes is how the panes are drawn.
@@ -146,7 +153,7 @@ type Release struct{ Check bool }
 func Default() Settings {
 	return Settings{
 		Theme:    Theme{Mode: ModeAuto, Light: "latte", Dark: "mocha"},
-		Diff:     Diff{View: ViewUnified, Wrap: true, Signs: true, ScrollOff: 3, SentComments: true},
+		Diff:     Diff{View: ViewUnified, Files: FilesOne, Wrap: true, Signs: true, ScrollOff: 3, SentComments: true},
 		Panes:    Panes{Frame: FrameRounded},
 		FileList: FileList{Position: PositionRight},
 		PRInfo:   PRInfo{Position: PositionRight},
@@ -229,6 +236,9 @@ func All() []Setting {
 		{Name: "diff.view", Kind: Choice, Values: []string{ViewUnified, ViewSplit},
 			Does:  "One column, or the old and the new side by side where the diff has 135 columns or more.",
 			field: func(s *Settings) any { return &s.Diff.View }},
+		{Name: "diff.files", Kind: Choice, Values: []string{FilesOne, FilesAll},
+			Does:  "The Changes tab shows one file at a time, or all files one below another, where each can be folded.",
+			field: func(s *Settings) any { return &s.Diff.Files }},
 		{Name: "diff.wrap", Kind: Bool,
 			Does:  "Wrap long lines; without it they are cut and scroll sideways.",
 			field: func(s *Settings) any { return &s.Diff.Wrap }},

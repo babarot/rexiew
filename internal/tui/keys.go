@@ -416,6 +416,13 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 		if lines {
 			return m.stepped(m.diff.Left()), true
 		}
+	case keymap.FoldFile, keymap.FoldFiles:
+		switch {
+		case m.settings.Diff.Files != config.FilesAll:
+			return m.say(text.Const("only with diff.files = all is there a file to fold")), true
+		case m.tab == filesTab:
+			return m.say(text.Const("files are folded only in Changes")), true
+		}
 	default:
 		return nil, false
 	}
@@ -551,6 +558,8 @@ func (m *model) exists(a keymap.Action) bool {
 		keymap.ScopeNext, keymap.BasePick, keymap.CommitPick,
 		keymap.TabChanges, keymap.TabAllFiles, keymap.TabPR, keymap.OpenPR, keymap.Search, keymap.Find, keymap.GotoLine:
 		return true
+	case keymap.FoldFile, keymap.FoldFiles:
+		return m.settings.Diff.Files == config.FilesAll
 	case keymap.Focus, keymap.Fold, keymap.Unfold, keymap.Split, keymap.ListPosition,
 		keymap.ListGrow, keymap.ListShrink, keyhelp.DragCopy, keyhelp.DragBorder:
 		return !m.narrow()

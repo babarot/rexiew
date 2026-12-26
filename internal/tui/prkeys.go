@@ -50,7 +50,7 @@ func (m *model) doInPull(a keymap.Action) (tea.Cmd, bool) {
 	case keymap.GotoLine:
 		return m.refuse(text.Const("no lines here")), true
 	case keymap.Edit, keymap.Delete, keymap.NextChange, keymap.PrevChange, keymap.Select, keymap.SelectDown,
-		keymap.Split, keymap.Wrap, keymap.Rendered:
+		keymap.Split, keymap.Wrap, keymap.Rendered, keymap.FoldFile, keymap.FoldFiles:
 		return m.say(text.Const("that key is for the lines in Changes and Files")), true
 	case keymap.OpenPR:
 		return m.browseChosen(), true
