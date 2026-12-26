@@ -147,7 +147,9 @@ func (m *model) arrange() {
 	if m.bar != nil {
 		m.bar.arrange(in.w)
 	}
-	m.diff.SetSize(in.w, in.h, l.narrow)
+	for _, s := range m.sheets() {
+		s.diff.SetSize(in.w, in.h, l.narrow)
+	}
 
 	m.arrangePull(l)
 

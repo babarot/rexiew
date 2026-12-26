@@ -173,7 +173,7 @@ func (m *model) sendHint(in keymap.Place) hint {
 
 // commentWords tell what the key for a comment does on the cursor's line.
 func (m *model) commentWords() text.Line {
-	if c, ok := m.diff.Chosen(); ok && m.current() {
+	if c, ok := m.diff.Chosen(); ok && m.current(m.sheet) {
 		if b, there := m.page.At(c.From, c.To); there && !m.lost[b.ID] {
 			return text.Const("edit comment")
 		}

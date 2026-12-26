@@ -180,7 +180,7 @@ func (m *model) settle(was config.Settings, here bool) tea.Cmd {
 	bring(&d.Signs, was.Diff.Signs, now.Diff.Signs)
 	bring(&d.ScrollOff, was.Diff.ScrollOff, now.Diff.ScrollOff)
 	bring(&d.SentComments, was.Diff.SentComments, now.Diff.SentComments)
-	m.diff.SetSettings(d)
+	m.setDiff(d)
 	if now.Diff.SentComments != was.Diff.SentComments {
 		m.showComments()
 	}
@@ -252,7 +252,9 @@ func (m *model) takeKeys() tea.Cmd {
 	}
 	m.settings.Keys = keys
 	m.unask()
-	m.diff.SetSourceKey(m.sourceKey())
+	for _, s := range m.sheets() {
+		s.diff.SetSourceKey(m.sourceKey())
+	}
 	if p, ok := m.over.(*keysPopup); ok {
 		p.help.SetKeys(p.told())
 	}

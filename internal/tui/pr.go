@@ -51,7 +51,8 @@ type pulls struct {
 	// blank tells why there is no pull request to show.
 	blank *diffpane.Pane
 
-	open bool // the tab is on the screen
+	open    bool      // the tab is on the screen
+	pressed time.Time // when its pane was pressed last
 
 	tick  timer // for when to read again
 	spin  spinner

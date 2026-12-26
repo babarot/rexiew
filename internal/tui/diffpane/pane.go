@@ -79,10 +79,14 @@ type lines struct{ from, to int }
 
 // New makes a pane without a size and without a file.
 func New(t *theme.Theme, s config.Diff) *Pane {
-	p := &Pane{theme: t, settings: s}
+	p := &Pane{theme: t, settings: s, unfolded: map[string]bool{}}
 	p.Show(Content{}, Place{})
 	return p
 }
+
+// ShareOpened has the comments that were sent open in both panes, or in none of
+// them. A pane that shows one takes it in with the comments it is given next.
+func (p *Pane) ShareOpened(with *Pane) { p.unfolded = with.unfolded }
 
 // SetTheme changes the colors.
 func (p *Pane) SetTheme(t *theme.Theme) { p.theme = t }

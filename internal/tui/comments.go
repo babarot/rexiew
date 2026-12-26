@@ -23,10 +23,6 @@ import (
 type comments struct {
 	store Comments
 	set   *comment.Set
-	// page is the comments of the file on the screen, as the pane has them.
-	page *comment.Page
-	// draft is what the pane writes in, while it does.
-	draft comment.Draft
 	// revision counts what changes where comments are, so that a Follow of
 	// those before it is known to be out of date.
 	revision int
@@ -253,8 +249,10 @@ func (m *model) keepAll(ctx context.Context) error {
 	defer m.mu.Unlock()
 	if !m.ended {
 		m.ended = true
-		if c, ok := m.diff.Writing(); ok && m.diff.Changed() {
-			m.set.Save(m.draft, c.Text)
+		for _, s := range m.sheets() {
+			if c, ok := s.diff.Writing(); ok && s.diff.Changed() {
+				m.set.Save(s.draft, c.Text)
+			}
 		}
 	}
 	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), lastSave)
@@ -288,23 +286,25 @@ func keep(ctx context.Context, set *comment.Set, store interface {
 	return nil
 }
 
-// current reports whether the lines on the screen are those of the changes as
-// they were last read. Only then do comments have a place on them.
-func (m *model) current() bool {
-	return m.lines != nil && m.shown.Path != "" && m.chosen == m.shown &&
-		(m.tab == filesTab || m.byPath[m.shown.Path] == m.shown)
+// current reports whether the lines of a sheet of the tab on the screen are those
+// of the changes as they were last read. Only then do comments have a place on
+// them.
+func (m *model) current(s *sheet) bool {
+	return s.lines != nil && s.shown.Path != "" && s.chosen == s.shown &&
+		(m.tab == filesTab || m.byPath[s.shown.Path] == s.shown)
 }
 
-// boxes are the comments of the file on the screen, for the pane.
-func (m *model) boxes() []diffpane.Comment {
-	m.page = m.set.Page(m.seen(), commented(m.shown), m.lines.Rows)
-	out := make([]diffpane.Comment, 0, len(m.page.Boxes))
-	for _, b := range m.page.Boxes {
+// boxes are the comments of the file of a sheet of the tab on the screen, for its
+// pane.
+func (m *model) boxes(s *sheet) []diffpane.Comment {
+	s.page = m.set.Page(m.seen(), commented(s.shown), s.lines.Rows)
+	out := make([]diffpane.Comment, 0, len(s.page.Boxes))
+	for _, b := range s.page.Boxes {
 		if !m.lost[b.ID] {
-			out = append(out, diffpane.Comment{ID: b.ID, From: b.From, To: b.To, Where: where(m.shown.Path, b.Place.Range), Text: b.Text, Stale: b.Place.Stale})
+			out = append(out, diffpane.Comment{ID: b.ID, From: b.From, To: b.To, Where: where(s.shown.Path, b.Place.Range), Text: b.Text, Stale: b.Place.Stale})
 		}
 	}
-	return append(out, m.sentBoxes()...)
+	return append(out, m.sentBoxes(s)...)
 }
 
 // placing tells that a comment is there, on lines that are still to be looked
@@ -317,8 +317,8 @@ func (m *model) placing() tea.Cmd {
 // that are not those of now keep what they have until they are.
 func (m *model) showComments() {
 	m.countComments()
-	if m.current() {
-		m.diff.SetComments(m.boxes())
+	if s := m.sheet; m.current(s) {
+		s.diff.SetComments(m.boxes(s))
 	}
 }
 

@@ -46,7 +46,6 @@ type model struct {
 	terminal      theme.Terminal
 	theme         *theme.Theme
 
-	diff *diffpane.Pane
 	// over is the popup that is open, or nil.
 	over popup
 
@@ -70,8 +69,7 @@ type model struct {
 	message message
 	drag    drag
 	turning turning
-	dragOn  timer     // for what a drag does by itself, and ends with it
-	pressed time.Time // when the diff was pressed last
+	dragOn  timer // for what a drag does by itself, and ends with it
 
 	asking  question
 	askOver timer
@@ -137,10 +135,10 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 		return nil, err
 	}
 	m.theme = t
-	m.diff = diffpane.New(t, o.Settings.Diff)
 	m.pr.pane, m.pr.blank = prpane.New(t), diffpane.New(t, o.Settings.Diff)
-	m.desk = desk{list: listpane.New(t), places: map[string]diffpane.Place{}}
-	m.away = desk{list: listpane.NewPlain(t), places: map[string]diffpane.Place{}}
+	here, away := newSheets(t, o.Settings.Diff)
+	m.desk = desk{sheet: here, list: listpane.New(t), places: map[string]diffpane.Place{}}
+	m.away = desk{sheet: away, list: listpane.NewPlain(t), places: map[string]diffpane.Place{}}
 	return m, nil
 }
 
@@ -176,7 +174,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // goOn does what can be done now that a message was taken in.
 func (m *model) goOn() tea.Cmd {
-	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(), m.landed(), m.arriveVisit(), m.lookElsewhere(), m.takeKeys(), m.tellNews())
+	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(m.sheet), m.landed(), m.arriveVisit(), m.lookElsewhere(), m.takeKeys(), m.tellNews())
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
@@ -352,7 +350,9 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 
 func (m *model) setPen(p draw.Pen) {
 	m.pen = p
-	m.diff.SetPen(p)
+	for _, s := range m.sheets() {
+		s.diff.SetPen(p)
+	}
 	m.pr.pane.SetPen(p)
 	m.pr.blank.SetPen(p)
 	for _, l := range m.lists() {

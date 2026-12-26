@@ -132,8 +132,8 @@ func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
 	case pullTextPlace:
 		h.Target = t.target
 		now := time.Now()
-		soon := now.Sub(m.pressed) < doublePress
-		m.pressed = now
+		soon := now.Sub(m.pr.pressed) < doublePress
+		m.pr.pressed = now
 		did := p.PressBody(h)
 		if i, _ := p.Chosen(); did == prpane.Again && soon && i.Kind == prpane.Thread {
 			return m.visitThread(false)

@@ -88,7 +88,7 @@ func (m *model) openComments() tea.Cmd {
 	}
 	m.looking.due = true // what they are compared with may have moved
 	m.openPopup(p)
-	if m.current() {
+	if m.current(m.sheet) {
 		c, _ := m.diff.Cursor()
 		if p.choose(c.Comment) {
 			return nil

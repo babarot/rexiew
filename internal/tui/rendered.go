@@ -17,26 +17,18 @@ type rendering struct {
 	// it: a file is split into blocks beside the screen, which shows the source
 	// until then, and nothing changes under a comment that is being written.
 	rendered bool
-	// md is the file shown as Markdown, or why it cannot be, and nil while it
-	// is shown as its source for another reason.
-	md *changes.Markdown
-	// splitting tells that the file shown is being split, and came is what
-	// that gave.
-	splitting bool
-	came      markdownMsg
-	splits    latest // the blocks, and then the colors of their code
-	// toldSource is the file that the user was told of why it is not rendered.
-	toldSource string
 }
 
 type (
 	markdownMsg struct {
-		file changes.File
-		md   *changes.Markdown
+		sheet *sheet
+		file  changes.File
+		md    *changes.Markdown
 	}
 	codeMsg struct {
-		md   *changes.Markdown
-		code *changes.Code
+		sheet *sheet
+		md    *changes.Markdown
+		code  *changes.Code
 	}
 )
 
@@ -80,72 +72,61 @@ func (m *model) prepare(f changes.File) func(ctx context.Context) (prepared, err
 	}
 }
 
-// render brings the pane to what is asked for. Update calls it after every
-// message.
-func (m *model) render() tea.Cmd {
-	f := m.shown
+// render brings the pane of a sheet to what is asked for. Update calls it after
+// every message.
+func (m *model) render(s *sheet) tea.Cmd {
+	f := s.shown
 	switch wanted := m.renders(f); {
-	case m.lines == nil || m.writing():
+	case s.lines == nil || m.writing():
 		return nil
-	case wanted == (m.md != nil):
-		if !wanted && m.splitting {
-			m.endRender()
+	case wanted == (s.md != nil):
+		if !wanted && s.splitting {
+			s.endRender()
 		}
 		return nil
 	case !wanted:
-		m.unrender()
-		m.diff.SetAsSource(text.Line{})
-		m.diff.SetRendered(nil)
+		s.unrender()
+		s.diff.SetAsSource(text.Line{})
+		s.diff.SetRendered(nil)
 		return nil
 	}
 	md := m.files.ReadyMarkdown(f)
-	if md == nil && m.came.file == f {
-		md = m.came.md
+	if md == nil && s.came.file == f {
+		md = s.came.md
 	}
 	if md != nil {
-		m.came = markdownMsg{}
-		r, cmd := m.blocks(md)
-		m.diff.SetAsSource(m.asSource())
-		m.diff.SetRendered(r)
-		return tea.Batch(cmd, m.tellSource(f, true))
+		s.came = markdownMsg{}
+		r, cmd := m.blocks(s, md)
+		s.diff.SetAsSource(s.asSource())
+		s.diff.SetRendered(r)
+		return tea.Batch(cmd, m.tellSource(s, f, true))
 	}
-	if m.splitting {
+	if s.splitting {
 		return nil
 	}
-	m.endRender()
-	ctx, _ := m.splits.begin(m.jobs.ctx)
-	t := m.lines
-	m.splitting = true
+	s.endRender()
+	ctx, _ := s.splits.begin(m.jobs.ctx)
+	t := s.lines
+	s.splitting = true
 	return m.jobs.run(func() tea.Msg {
 		md, err := m.files.Markdown(ctx, f, t)
 		if err != nil { // it is not wanted any more
 			return nil
 		}
-		return markdownMsg{f, md}
+		return markdownMsg{s, f, md}
 	})
 }
 
 func (m *model) onMarkdown(msg markdownMsg) {
-	if msg.file == m.shown {
-		m.splitting, m.came = false, msg
+	if s := msg.sheet; msg.file == s.shown {
+		s.splitting, s.came = false, msg
 	}
 }
 
-func (m *model) endRender() {
-	m.splits.end()
-	m.splitting, m.came = false, markdownMsg{}
-}
-
-// unrender forgets the file shown as Markdown.
-func (m *model) unrender() {
-	m.endRender()
-	m.md = nil
-}
-
-// blocks takes md as that of the file shown. It gives what the pane is to have
-// of it, nil when that is the source, and asks for the colors of its code.
-func (m *model) blocks(md *changes.Markdown) (*diffpane.Rendered, tea.Cmd) {
-	m.md = md
+// blocks takes md as that of the file a sheet shows. It gives what the pane is to
+// have of it, nil when that is the source, and asks for the colors of its code.
+func (m *model) blocks(s *sheet, md *changes.Markdown) (*diffpane.Rendered, tea.Cmd) {
+	s.md = md
 	if md == nil || md.Why != nil {
 		return nil, nil
 	}
@@ -155,39 +136,32 @@ func (m *model) blocks(md *changes.Markdown) (*diffpane.Rendered, tea.Cmd) {
 	if all {
 		return r, nil
 	}
-	m.endRender()
-	ctx, _ := m.splits.begin(m.jobs.ctx)
+	s.endRender()
+	ctx, _ := s.splits.begin(m.jobs.ctx)
 	return r, m.jobs.run(func() tea.Msg {
 		c, err := m.files.Code(ctx, md)
 		if err != nil {
 			return nil
 		}
-		return codeMsg{md, c}
+		return codeMsg{s, md, c}
 	})
 }
 
 func (m *model) onCode(msg codeMsg) {
-	if msg.md == m.md {
-		m.diff.SetCode(msg.code.Lines)
+	if s := msg.sheet; msg.md == s.md {
+		s.diff.SetCode(msg.code.Lines)
 	}
 }
 
-// asSource is why the file shown is not rendered though it is to be.
-func (m *model) asSource() text.Line {
-	if m.md == nil || m.md.Why == nil {
-		return text.Line{}
-	}
-	return text.Clean(m.md.Why.Error()).Line()
-}
-
-// tellSource says that. The frame of the pane tells it too, so what was not
-// asked for just now is said only where there is no frame, and once.
-func (m *model) tellSource(f changes.File, asked bool) tea.Cmd {
-	why := m.asSource()
-	if why.String() == "" || !asked && (m.toldSource == f.Path || !m.narrow()) {
+// tellSource says why the file of a sheet is not rendered though it is to be. The
+// frame of the pane tells it too, so what was not asked for just now is said only
+// where there is no frame, and once.
+func (m *model) tellSource(s *sheet, f changes.File, asked bool) tea.Cmd {
+	why := s.asSource()
+	if why.String() == "" || !asked && (s.toldSource == f.Path || !m.narrow()) {
 		return nil
 	}
-	m.toldSource = f.Path
+	s.toldSource = f.Path
 	return m.say(why)
 }
 
@@ -202,7 +176,7 @@ func (m *model) toggleRendered() tea.Cmd {
 		return m.say(m.asSource())
 	}
 	m.rendered = !m.rendered
-	return m.render()
+	return m.render(m.sheet)
 }
 
 // renderHint is the way to the other view of a Markdown file, and empty where

@@ -169,14 +169,14 @@ func TestRenderedSimulation(t *testing.T) {
 						w.pass(time.Second)
 						w.keys("m")
 						w.pass(time.Second)
-						inTurn = w.m.view.Scope == comment.LastTurn && w.m.current() && w.m.diff.Rendered()
+						inTurn = w.m.view.Scope == comment.LastTurn && w.m.current(w.m.sheet) && w.m.diff.Rendered()
 					}
 					for range 300 {
 						s.step()
-						if w.m.current() && len(w.m.boxes()) > 0 {
+						if w.m.current(w.m.sheet) && len(w.m.boxes(w.m.sheet)) > 0 {
 							looks[look{w.m.tab, w.m.diff.Rendered()}] = true
 						}
-						inTurn = inTurn || w.m.tab == changesTab && w.m.view.Scope == comment.LastTurn && w.m.current() && w.m.diff.Rendered()
+						inTurn = inTurn || w.m.tab == changesTab && w.m.view.Scope == comment.LastTurn && w.m.current(w.m.sheet) && w.m.diff.Rendered()
 					}
 					s.quiet()
 					if len(looks) == 4 {
@@ -1125,7 +1125,7 @@ func (s *simulation) boxed() {
 	s.t.Helper()
 	m := s.m
 	unsent, sent := 0, 0
-	for _, b := range m.boxes() {
+	for _, b := range m.boxes(m.sheet) {
 		if b.Sent == nil {
 			unsent++
 		} else {

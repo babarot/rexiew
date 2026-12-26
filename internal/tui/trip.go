@@ -110,7 +110,7 @@ func (m *model) goNear(t trip) tea.Cmd {
 	}
 	said := m.land()
 	next := m.follow()
-	if next == nil && m.current() { // or the next read would still look for it
+	if next == nil && m.current(m.sheet) { // or the next read would still look for it
 		next = m.arrive()
 	}
 	return tea.Batch(said, next)
@@ -148,7 +148,7 @@ func (m *model) arrive() tea.Cmd {
 			m.diff.ToLine(t.line)
 		}
 		return nil
-	case !m.current():
+	case !m.current(m.sheet):
 		return nil
 	}
 	var cmd tea.Cmd

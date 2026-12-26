@@ -11,8 +11,8 @@ import (
 	"github.com/babarot/rexiew/internal/tui/listpane"
 )
 
-// review is what is being looked at: the changes as they were last read, and
-// what is asked for of the file on the screen, whichever tab it is of.
+// review is what is being looked at: the changes as they were last read, and what
+// reads them.
 type review struct {
 	reader Reader
 	files  Preparer
@@ -20,9 +20,6 @@ type review struct {
 	state  *changes.State // nil until the changes were read once
 	err    error          // why the last read failed
 	byPath map[string]changes.File
-
-	asked latest // the text of a file, and then its colors
-	slow  timer  // for that text
 
 	spin spinner
 
@@ -32,12 +29,18 @@ type review struct {
 
 type (
 	updateMsg struct{ changes.Update }
-	textMsg   struct {
+	// textMsg and colorsMsg are for the sheet that asked, while it is still for
+	// that file.
+	textMsg struct {
+		sheet   *sheet
 		request int
+		file    changes.File
 		prepared
 	}
 	colorsMsg struct {
+		sheet   *sheet
 		request int
+		file    changes.File
 		colors  *changes.Colors
 	}
 )
@@ -162,73 +165,74 @@ func (m *model) setFiles(s *changes.State) tea.Cmd {
 	return tea.Batch(m.land(), m.follow())
 }
 
-// forget drops what is asked for of a file.
+// forget drops what is asked for of the file on the screen.
 func (m *model) forget() {
-	m.asked.end()
-	m.slow.stop()
+	m.endAsked()
 	m.all.reading = false
 }
 
 // open shows a file, at once when it is known and else as soon as it is.
-func (m *model) open(f changes.File) tea.Cmd {
-	m.forget()
-	m.chosen = f
+func (m *model) open(s *sheet, f changes.File) tea.Cmd {
+	s.endAsked()
+	m.all.reading = false
+	s.chosen = f
 	if p, c := m.readyOf(f); m.enough(f, p) {
-		return m.show(f, p, c)
+		return m.show(s, f, p, c)
 	}
 	if m.ready.file == f && m.enough(f, m.ready.prepared) {
-		return m.show(f, m.ready.prepared, nil)
+		return m.show(s, f, m.ready.prepared, nil)
 	}
-	ctx, n := m.asked.begin(m.jobs.ctx)
+	ctx, n := s.asked.begin(m.jobs.ctx)
 	prepare := m.prepare(f)
 	run := m.jobs.run(func() tea.Msg {
 		p, err := prepare(ctx)
 		if err != nil { // another file was asked for
 			return nil
 		}
-		return textMsg{n, p}
+		return textMsg{s, n, f, p}
 	})
-	if f.Path == m.shown.Path {
+	if f.Path == s.shown.Path {
 		return run
 	}
-	return tea.Batch(run, m.slowly())
+	return tea.Batch(run, m.slowly(s))
 }
 
 func (m *model) onText(msg textMsg) tea.Cmd {
-	if msg.request != m.asked.n {
+	s := msg.sheet
+	if msg.request != s.asked.n || msg.file != s.chosen {
 		return nil
 	}
-	if !m.enough(m.chosen, msg.prepared) { // it is to be rendered since it was asked for
-		return m.open(m.chosen)
+	if !m.enough(s.chosen, msg.prepared) { // it is to be rendered since it was asked for
+		return m.open(s, s.chosen)
 	}
-	return m.show(m.chosen, msg.prepared, nil)
+	return m.show(s, s.chosen, msg.prepared, nil)
 }
 
 func (m *model) onColors(msg colorsMsg) {
-	if msg.request == m.asked.n {
-		m.diff.SetColors(msg.colors.Row)
+	if s := msg.sheet; msg.request == s.asked.n && msg.file == s.shown {
+		s.diff.SetColors(msg.colors.Row)
 	}
 }
 
 // onSlow tells that the file takes its time, in place of the one before.
-func (m *model) onSlow() {
-	if m.shown.Path != m.chosen.Path {
-		at := m.leave(m.chosen)
-		m.shown = changes.File{File: m.chosen.File}
-		m.shown.Old.ID, m.shown.New.ID = "", "" // it is there by its name only
-		m.lines = nil
-		m.unrender()
-		c := named(m.chosen)
+func (m *model) onSlow(s *sheet) {
+	if s.shown.Path != s.chosen.Path {
+		at := m.leave(s, s.chosen)
+		s.shown = changes.File{File: s.chosen.File}
+		s.shown.Old.ID, s.shown.New.ID = "", "" // it is there by its name only
+		s.lines = nil
+		s.unrender()
+		c := named(s.chosen)
 		c.Note = diffpane.Note{Head: text.Const("Loading the file…"), Tone: diffpane.Quiet}
-		m.diff.Show(c, at)
+		s.diff.Show(c, at)
 	}
 }
 
-// leave keeps where one is in the file on the screen, for as long as that file
+// leave keeps where one is in the file of a sheet, for as long as that file
 // is there. It gives the place to be at in f, which can be the same file under
 // a new name.
-func (m *model) leave(f changes.File) diffpane.Place {
-	was, at := m.shown.Path, m.diff.Place()
+func (m *model) leave(s *sheet, f changes.File) diffpane.Place {
+	was, at := s.shown.Path, s.diff.Place()
 	if m.has(was) {
 		m.places[was] = at
 	}
@@ -238,40 +242,40 @@ func (m *model) leave(f changes.File) diffpane.Place {
 	return at
 }
 
-// show puts a file on the screen, and asks for its colors when they are not
-// known: the text is what one waits for.
-func (m *model) show(f changes.File, p prepared, c *changes.Colors) tea.Cmd {
-	return m.put(f, p, c, m.leave(f))
+// show puts a file on a sheet of the tab on the screen, and asks for its colors
+// when they are not known: the text is what one waits for.
+func (m *model) show(s *sheet, f changes.File, p prepared, c *changes.Colors) tea.Cmd {
+	return m.put(s, f, p, c, m.leave(s, f))
 }
 
-func (m *model) put(f changes.File, p prepared, c *changes.Colors, at diffpane.Place) tea.Cmd {
-	if f.Path != m.shown.Path {
-		m.toldSource = ""
+func (m *model) put(s *sheet, f changes.File, p prepared, c *changes.Colors, at diffpane.Place) tea.Cmd {
+	if f.Path != s.shown.Path {
+		s.toldSource = ""
 	}
-	m.shown, m.lines = f, p.text
+	s.shown, s.lines = f, p.text
 	put := content(f, p.text, c)
 	if m.tab == filesTab {
 		put = whole(f, p.text, c)
 	}
-	m.endRender()
+	s.endRender()
 	if !m.renders(f) {
 		p.md = nil
 	}
-	blocks, code := m.blocks(p.md)
-	put.Rendered, put.AsSource = blocks, m.asSource()
-	put.Comments = m.boxes()
-	m.diff.Show(put, at)
-	arrived := tea.Batch(m.arrive(), code, m.tellSource(f, false))
+	blocks, code := m.blocks(s, p.md)
+	put.Rendered, put.AsSource = blocks, s.asSource()
+	put.Comments = m.boxes(s)
+	s.diff.Show(put, at)
+	arrived := tea.Batch(m.arrive(), code, m.tellSource(s, f, false))
 	if c != nil {
 		return arrived
 	}
-	ctx, n := m.asked.begin(m.jobs.ctx)
+	ctx, n := s.asked.begin(m.jobs.ctx)
 	return tea.Batch(arrived, m.jobs.run(func() tea.Msg {
 		c, err := m.files.Colors(ctx, f)
 		if err != nil {
 			return nil
 		}
-		return colorsMsg{n, c}
+		return colorsMsg{s, n, f, c}
 	}))
 }
 
