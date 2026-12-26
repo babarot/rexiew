@@ -29,9 +29,9 @@ type stack struct {
 	// onHead tells that the cursor is on the heading of that file, and enters that
 	// it goes on to the lines as soon as they are there.
 	onHead, enters bool
-	// folded are the files that were folded, by path. They stay so for as long as
-	// the program runs, in every scope.
-	folded map[string]bool
+	// seek is where in its lines.
+	seek   seek
+	folded map[string]bool // that of the tabs
 
 	height int  // of what is in sight
 	framed bool // each file has a frame, and else a band as its heading
@@ -42,6 +42,18 @@ type stack struct {
 	// last one at the end.
 	recent []string
 }
+
+// seek is where the cursor goes in a file that is gone on to: to where it was, or
+// to what was looked for.
+type seek uint8
+
+const (
+	seekPlace seek = iota
+	seekFirstChange
+	seekLastChange
+	seekFirstComment
+	seekLastComment
+)
 
 // stacked is a file in the stack.
 type stacked struct {
@@ -250,7 +262,7 @@ func (m *model) stackFiles() tea.Cmd {
 		// Who was in the lines of a file that is gone goes on in those of this one:
 		// enter is for a comment there, and not for the heading.
 		lines := first || !s.onHead || s.enters
-		s.onHead, s.enters = true, lines && !s.folded[files[s.at].file.Path]
+		s.onHead, s.enters, s.seek = true, lines && !s.folded[files[s.at].file.Path], seekPlace
 		s.measure()
 		s.scrollTo(s.starts[s.at])
 	}
@@ -277,7 +289,7 @@ func (m *model) sheetOf(i int) *sheet {
 // goes on there: the bar is not to close under the hands of who types, as the next
 // letter would be a key then.
 func (m *model) setSheet(s *sheet) {
-	if m.bar != nil && !m.bar.line {
+	if m.bar != nil && !m.bar.line && m.tab == changesTab {
 		m.diff.EndFind()
 		s.diff.StartFind()
 		s.diff.Mark(m.bar.text())
@@ -298,7 +310,7 @@ func (m *model) turnTo(i int) tea.Cmd {
 	s.measure() // the box that was written in is gone
 	top := s.top()
 	s.files[s.at].been = true
-	s.at, s.enters = i, false
+	s.at, s.enters, s.seek = i, false, seekPlace
 	m.setSheet(m.sheetOf(i))
 	m.pressed = time.Time{}
 	s.measure()
@@ -465,14 +477,128 @@ func (m *model) toFile(path string) tea.Cmd {
 	delete(s.folded, path)
 	s.measure()
 	s.scrollTo(s.starts[i])
-	s.enters = true
+	s.enters, s.seek = true, seekPlace
 	return cmd
+}
+
+// jump goes to the next change or comment, or to the one before, in whichever file
+// it is. For a change what is folded is passed over, and for a comment it is opened.
+func (m *model) jump(a keymap.Action) tea.Cmd {
+	s := m.stack
+	var none text.Line
+	var in seek
+	by, here := 1, false
+	switch a {
+	case keymap.NextChange:
+		in, none = seekFirstChange, text.Const("no change below")
+		here = !s.onHead && m.diff.NextChange()
+	case keymap.PrevChange:
+		by, in, none = -1, seekLastChange, text.Const("no change above")
+		here = !s.onHead && m.diff.PrevChange()
+	case keymap.NextComment:
+		in, none = seekFirstComment, text.Const("no comment below")
+		here = !s.onHead && m.diff.NextComment()
+	default:
+		by, in, none = -1, seekLastComment, text.Const("no comment above")
+		here = !s.onHead && m.diff.PrevComment()
+	}
+	if here {
+		return nil
+	}
+	if m.diff.Choosing() { // a comment is on lines of one file
+		return m.say(none)
+	}
+	has := func(i int) bool {
+		f := s.files[i].file
+		return !s.folded[f.Path] && why(f) == hasLines && f.Added+f.Deleted > 0
+	}
+	if in == seekFirstComment || in == seekLastComment {
+		with := m.withComments()
+		has = func(i int) bool { return with[s.files[i].file.Path] }
+	}
+	i := s.at
+	if !s.onHead || by < 0 {
+		i += by
+	}
+	for i >= 0 && i < len(s.files) && !has(i) {
+		i += by
+	}
+	if i < 0 || i >= len(s.files) {
+		return m.say(none)
+	}
+	cmd := m.toHeading(i)
+	delete(s.folded, s.files[i].file.Path)
+	s.measure()
+	if !s.inSight(s.cursor()) {
+		s.scrollTo(s.starts[i])
+	}
+	s.enters, s.seek = true, in
+	return cmd
+}
+
+// withComments are the changed files with a comment that is shown in them.
+func (m *model) withComments() map[string]bool {
+	items := m.set.List(nil)
+	if m.settings.Diff.SentComments {
+		items = append(items, m.sentItems()...)
+	}
+	out := map[string]bool{}
+	for _, i := range items {
+		if !m.lost[i.ID] && i.ShownIn(m.seen()) {
+			out[i.Place.Path] = true
+		}
+	}
+	return out
+}
+
+// restack has the changes be one below another, or one at a time. The file one is
+// in stays, with what is being written in it. It runs with the desk of the changes
+// at hand.
+func (m *model) restack(all bool) tea.Cmd {
+	if all == (m.stack != nil) {
+		return nil
+	}
+	var cmds []tea.Cmd
+	if all {
+		m.stack = &stack{folded: m.folded}
+		m.slow.stop()
+		if p := m.chosen.Path; p != "" && p == m.shown.Path && m.lines != nil {
+			delete(m.folded, p)
+			m.stack.files = []*stacked{{file: m.chosen, on: m.sheet}}
+		} else {
+			// One is on the way into that file, and a folded one is not read.
+			if l, ok := m.list.Shown(); ok {
+				delete(m.folded, l.Path)
+			}
+			cmds = append(cmds, m.release(m.sheet))
+		}
+		return tea.Batch(append(cmds, m.stackFiles())...)
+	}
+	s := m.stack
+	for i, f := range s.files {
+		if i == s.at || f.on == nil {
+			continue
+		}
+		if f.read() && f.been {
+			m.places[f.file.Path] = f.on.diff.Place()
+		}
+		cmds = append(cmds, m.release(f.on))
+	}
+	m.stack = nil
+	m.diff.SetAround(diffpane.Around{})
+	m.diff.Follow()
+	if len(s.files) > 0 && m.tab == changesTab && !m.current(m.sheet) {
+		cmds = append(cmds, m.open(m.sheet, s.files[s.at].file))
+	}
+	return tea.Batch(cmds...)
 }
 
 // fold folds a file or opens it, with the cursor on its heading. That stays where
 // it is, or at the top.
 func (m *model) fold(i int, folded bool) tea.Cmd {
 	s := m.stack
+	m.unask()
+	m.diff.ClearChoice()
 	cmd := m.toHeading(i)
 	s.enters = false
 	m.strayFrom("")
@@ -546,10 +672,22 @@ func (m *model) readStack() tea.Cmd {
 		if s.enterable(s.at) {
 			s.onHead = false
 			s.measure()
+			switch s.seek {
+			case seekPlace:
+			case seekFirstChange:
+				m.diff.FirstChange()
+			case seekLastChange:
+				m.diff.LastChange()
+			case seekFirstComment:
+				m.diff.FirstComment()
+			case seekLastComment:
+				m.diff.LastComment()
+			}
 			if !s.inSight(s.cursor()) {
 				m.reveal()
 			}
 		}
+		s.seek = seekPlace
 	}
 	if !s.onHead && m.current(m.sheet) && !s.enterable(s.at) { // its lines are gone
 		s.onHead = true
@@ -661,6 +799,14 @@ func (m *model) doInStack(a keymap.Action) (tea.Cmd, bool) {
 	case keymap.HalfUp:
 		return m.pageStack(-(page + 1) / 2), true
 	}
+	switch a {
+	case keymap.NextChange, keymap.PrevChange, keymap.NextComment, keymap.PrevComment:
+		return m.jump(a), true
+	case keymap.FoldFile:
+		return m.toggleFile(s.at), true
+	case keymap.FoldFiles:
+		return m.toggleFiles(), true
+	}
 	if !s.onHead {
 		return nil, false
 	}
@@ -675,7 +821,7 @@ func (m *model) doInStack(a keymap.Action) (tea.Cmd, bool) {
 		return m.fold(s.at, true), true
 	case keymap.ScrollRight:
 		return m.fold(s.at, false), true
-	case keymap.Select, keymap.SelectDown, keymap.Delete, keymap.NextComment, keymap.PrevComment, keymap.NextChange, keymap.PrevChange, keymap.Escape:
+	case keymap.Select, keymap.SelectDown, keymap.Delete, keymap.Escape:
 		return nil, true
 	case keymap.Edit:
 		return m.openEditor(), true

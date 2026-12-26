@@ -32,6 +32,7 @@ A mistake never keeps rexiew from starting. The setting with the mistake has its
 | `theme.light` | `"latte"` | `,` | the theme on a light background: `latte`, `github-light`, `tokyonight-day`, `gruvbox-light` or `terminal` |
 | `theme.dark` | `"mocha"` | `,` | the theme on a dark background: `mocha`, `github-dark`, `tokyonight`, `gruvbox-dark`, `terminal` or `nord` |
 | `diff.view` | `"unified"` | `,` | `split` has the old and the new side by side, where the diff has 135 columns or more |
+| `diff.files` | `"one"` | `,` | `one` has the Changes tab show one file at a time, `all` has [all files one below another](usage.md#all-files-one-below-another), where each can be folded |
 | `diff.wrap` | `true` | `,` | wrap long lines; without it they are cut and scroll sideways |
 | `diff.signs` | `true` | `,` | mark changed lines with + and -; without it, with a bar |
 | `diff.scrolloff` | `3` | | the lines to keep in sight above and below the cursor |

@@ -128,6 +128,8 @@ func TestFollowWithMistakes(t *testing.T) {
 			{"a table becomes something else", "file_list = 1\nkeys = 1\n", "unified true 3 20 x y R"},
 			{"a key from before is given away", "keys.send = 1\nkeys.copy = [\"x\"]\n", "unified true 3 0 s x r"},
 			{"all is taken out", "", "unified true 3 0 s y r"},
+			{"a key that one of later has by itself", "keys.send = [\"x\"]\n", "unified true 3 0 x y r"},
+			{"and it becomes wrong", "keys.send = 1\n", "unified true 3 0 x y r"},
 		} {
 			write(t, path, wrong+step.src)
 			f, err := follower.Next(t.Context())

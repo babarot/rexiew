@@ -37,7 +37,7 @@ func TestProgramSettings(t *testing.T) {
 	p.press(x, y)
 	p.release(x, y)
 	p.wants("theme.mode", "Values apply as you change them.")
-	p.types("jjjjjjj\x1b[C") // panes.frame
+	p.types("jjjjjjjj\x1b[C") // panes.frame
 	p.wants("‹ square ›", "● panes.frame", "┌", "1 setting not saved.")
 	p.types("jlkkkkhh") // file_list.position, then diff.wrap twice
 	p.wants("‹ left ›")
@@ -75,7 +75,7 @@ func TestProgramSettingsByLink(t *testing.T) {
 	}
 	p := startAt(t, repository(t), home)
 	p.wants("good morning")
-	p.types(",jjjjls")
+	p.types(",jjjjjls")
 	p.wants("saved 1 setting to")
 	p.configIs("# mine\n[diff]\nwrap = false # long lines\n")
 	if to, err := os.Readlink(link); err != nil || to != "../../dotfiles/rexiew.toml" {
@@ -100,7 +100,7 @@ func TestProgramSettingsReadOnly(t *testing.T) {
 		}
 	})
 	p.wants("good morning")
-	p.types(",jjjjls")
+	p.types(",jjjjjls")
 	p.wants("save settings", "cannot be written", "[diff]", "wrap = false", "y copy")
 	p.types("y")
 	p.wantsCopied("[diff]\nwrap = false\n")

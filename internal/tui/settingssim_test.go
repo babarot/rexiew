@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/babarot/rexiew/internal/config"
@@ -66,6 +67,11 @@ func (s *simulation) setting() string {
 		err := []error{nil, nil, errors.New("no luck"), &config.Unwritable{Path: "/nix/store/x", Err: config.ErrNix}}[s.rnd.IntN(4)]
 		s.conf.fail(err)
 		return fmt.Sprintf("saves of the settings give %v", err)
+	case 3: // as the file can have it, also while something is written
+		on := s.m.settings.Diff.Files != config.FilesAll
+		s.run(s.m.try(filesSetting(), filesOf(on)))
+		s.take(nil)
+		return fmt.Sprint("all files: ", on)
 	}
 	m := s.m
 	bound := m.settings.Keys.Bound(keymap.Settings)
@@ -119,12 +125,13 @@ func (s *simulation) quietSettings() {
 		s.t.Error("a save of the settings never ended")
 	}
 	tried := m.settings.unsaved()
-	s.writeConfig("# other\n")
+	other := "# other\n[diff]\nfiles = " + strconv.Quote(filesOf(s.rnd.IntN(2) == 0)) + "\n"
+	s.writeConfig(other)
 	was := m.settings.file
 	s.pass(5 * time.Second)
 	for _, d := range offered() {
 		// What changed in the file is that of the file, and the rest stays.
-		want := d.Get(config.Default())
+		want := d.Get(config.Parse([]byte(other)).Settings)
 		i := slices.IndexFunc(tried, func(c config.Change) bool { return c.Name == d.Name })
 		if i >= 0 && d.Get(was) == want {
 			want = tried[i].Value

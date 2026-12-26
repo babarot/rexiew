@@ -4,23 +4,23 @@
 │   21  21   // line 21                    │    theme.dark                              ‹ mocha › ││
 │   22  22   // line 22                    │    theme.light                             ‹ latte › ││
 │   23  23   // line 23                    │    diff.view                             ‹ unified › ││
-│▎  24     - // Total adds up the prices of│    diff.wrap                                  ‹ on › ││
-│       24 + // Total adds up the price tim│    diff.signs                                 ‹ on › ││
-│   25  25   func (c *Cart) Total() (int, e│    diff.sent_comments                         ‹ on › ││
-│   26  26       if len(c.items) == 0 {    │    panes.frame                           ‹ rounded › ││
-│   27  27           return 0, ErrEmpty    │    file_list.position                      ‹ right › ││
-│   28  28       }                         │    pr_info.position                        ‹ right › ││
-│   29  29       sum := 0                  │    start.scope                       ‹ uncommitted › ││
-│   30  30       for _, it := range c.items│    start.markdown                         ‹ source › ││
-│   31     -         sum += it.Price       │    agent.focus_after_send                     ‹ on › ││
-│       31 +         sum += it.Price * it.Q│    agent.submit_after_send                   ‹ off › ││
-│   32  32       }                         │    release.check                              ‹ on › ││
-│   33  33       return sum, nil           │                                                      ││
-│   34  34   }                             │ Values apply as you change them.                     ││
-│       35 +                               │                                                      ││
-│       36 + // Remove takes the item with │  save   revert                                close  ││
-│            reports whether               ╰──────────────────────────────────────────────────────╯│
-│       37 + // the cart had the item.                                    │ │                      │
+│▎  24     - // Total adds up the prices of│    diff.files                                ‹ one › ││
+│       24 + // Total adds up the price tim│    diff.wrap                                  ‹ on › ││
+│   25  25   func (c *Cart) Total() (int, e│    diff.signs                                 ‹ on › ││
+│   26  26       if len(c.items) == 0 {    │    diff.sent_comments                         ‹ on › ││
+│   27  27           return 0, ErrEmpty    │    panes.frame                           ‹ rounded › ││
+│   28  28       }                         │    file_list.position                      ‹ right › ││
+│   29  29       sum := 0                  │    pr_info.position                        ‹ right › ││
+│   30  30       for _, it := range c.items│    start.scope                       ‹ uncommitted › ││
+│   31     -         sum += it.Price       │    start.markdown                         ‹ source › ││
+│       31 +         sum += it.Price * it.Q│    agent.focus_after_send                     ‹ on › ││
+│   32  32       }                         │    agent.submit_after_send                   ‹ off › ││
+│   33  33       return sum, nil           │    release.check                              ‹ on › ││
+│   34  34   }                             │                                                      ││
+│       35 +                               │ Values apply as you change them.                     ││
+│       36 + // Remove takes the item with │                                                      ││
+│            reports whether               │  save   revert                                close  ││
+│       37 + // the cart had the item.     ╰──────────────────────────────────────────────────────╯│
 │       38 + func (c *Cart) Remove(sku string) bool {                     │ │                      │
 │       39 +     for i, it := range c.items {                             │ │                      │
 │       40 +         if it.SKU == sku {                                   │ │                      │

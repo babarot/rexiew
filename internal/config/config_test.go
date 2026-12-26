@@ -23,6 +23,7 @@ dark = "mocha"
 
 [diff]
 view = "unified"
+files = "one"
 wrap = true
 signs = true
 scrolloff = 3
@@ -105,6 +106,8 @@ select = ["v"]
 "select-down" = ["space"]
 "scroll-left" = ["h", "left"]
 "scroll-right" = ["l", "right"]
+fold-file = ["x"]
+fold-files = ["Z"]
 
 [keys.list]
 fold = ["h", "left"]
@@ -114,7 +117,7 @@ unfold = ["l", "right"]
 func TestDefaults(t *testing.T) {
 	want := []string{
 		"theme.mode=auto", "theme.light=latte", "theme.dark=mocha",
-		"diff.view=unified", "diff.wrap=true", "diff.signs=true", "diff.scrolloff=3", "diff.sent_comments=true",
+		"diff.view=unified", "diff.files=one", "diff.wrap=true", "diff.signs=true", "diff.scrolloff=3", "diff.sent_comments=true",
 		"panes.frame=rounded",
 		"file_list.position=right", "file_list.width=0",
 		"pr_info.position=right",
@@ -150,6 +153,7 @@ func TestValues(t *testing.T) {
 		"theme.light":        {"latte", "github-light", "tokyonight-day", "gruvbox-light", "terminal"},
 		"theme.dark":         {"mocha", "github-dark", "tokyonight", "gruvbox-dark", "terminal", "nord"},
 		"diff.view":          {"unified", "split"},
+		"diff.files":         {"one", "all"},
 		"panes.frame":        {"none", "rounded", "square"},
 		"file_list.position": {"right", "left", "top", "bottom"},
 		"pr_info.position":   {"right", "left", "top", "bottom"},

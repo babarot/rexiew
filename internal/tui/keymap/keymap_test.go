@@ -21,6 +21,7 @@ func TestDefaultKeys(t *testing.T) {
 		"keys.diff.next-change": "]", "keys.diff.prev-change": "[", "keys.diff.next-comment": "n", "keys.diff.prev-comment": "N",
 		"keys.diff.goto-line": ":", "keys.diff.find": "ctrl+f", "keys.diff.select": "v", "keys.diff.select-down": "space",
 		"keys.diff.scroll-left": "h left", "keys.diff.scroll-right": "l right",
+		"keys.diff.fold-file": "x", "keys.diff.fold-files": "Z",
 		"keys.list.fold": "h left", "keys.list.unfold": "l right",
 	}
 	m := Default()
@@ -100,7 +101,7 @@ func TestLookup(t *testing.T) {
 		// The settings change a value to the side, and have two letters of their own.
 		{"l", InSettings, ScrollRight}, {"left", InSettings, ScrollLeft}, {"j", InSettings, Down}, {",", InSettings, Settings},
 		{"s", InSettings, SaveSettings}, {"r", InSettings, RevertSettings}, {"y", InSettings, Copy}, {"c", InSettings, ""},
-		{"x", InDiff, ""}, {"", InDiff, ""},
+		{"Y", InDiff, ""}, {"", InDiff, ""},
 	} {
 		got, ok := m.Lookup(tt.key, tt.in)
 		if got != tt.want || ok != (tt.want != "") {
@@ -196,7 +197,7 @@ func TestBindProblems(t *testing.T) {
 			map[Action]string{Edit: "e", Comment: "c"}},
 		{"swapped", all(one("keys.diff.edit", "c"), one("keys.diff.comment", "e")), nil, map[Action]string{Edit: "c", Comment: "e"}},
 		{"both in the file", all(one("keys.diff.edit", "x"), one("keys.diff.comment", "y", "x")),
-			[]string{"keys.diff.comment 1 1 taken|", "keys.diff.edit 0 0 taken|"}, map[Action]string{Edit: "e", Comment: "c"}},
+			[]string{"keys.diff.comment 1 1 taken|", "keys.diff.edit 0 0 taken|"}, map[Action]string{Edit: "e", Comment: "c", FoldFile: "x"}},
 
 		// edit is back at e, which find was given.
 		{"a default that is taken", all(one("keys.diff.edit", "enter"), one("keys.diff.find", "e")),
@@ -206,6 +207,13 @@ func TestBindProblems(t *testing.T) {
 		{"defaults that are taken in turn", all(one("keys.diff.edit", "x"), one("keys.diff.comment", "x"), one("keys.diff.find", "e", "y"), one("keys.diff.select", "ctrl+f")),
 			[]string{"keys.diff.comment 1 0 taken|", "keys.diff.edit 0 0 taken|", "keys.diff.find 2 0 taken|", "keys.diff.select 3 0 taken|"},
 			map[Action]string{Edit: "e", Comment: "c", Find: "ctrl+f", Select: "v"}},
+
+		// Those that came later leave a key to what the file has it do.
+		{"a key of a later action", one("keys.diff.comment", "x"), nil, map[Action]string{Comment: "x", FoldFile: "", FoldFiles: "Z"}},
+		{"and in any pane", one("keys.send", "Z", "s"), nil, map[Action]string{Send: "Z s", FoldFile: "x", FoldFiles: ""}},
+		{"but in the list", one("keys.list.fold", "x"), nil, map[Action]string{Fold: "x", FoldFile: "x"}},
+		{"a later action and another", all(one("keys.diff.comment", "x"), one("keys.diff.fold-file", "x")),
+			[]string{"keys.diff.comment 0 0 taken|", "keys.diff.fold-file 1 0 taken|"}, map[Action]string{Comment: "c", FoldFile: "x"}},
 
 		// whats-new meets only what the list of keys reads.
 		{"whats-new and a pane", one("keys.whats-new", "s"), nil, map[Action]string{WhatsNew: "s", Send: "s"}},
@@ -235,7 +243,7 @@ func TestBindProblems(t *testing.T) {
 				}
 			}
 			for _, d := range Defs() {
-				if len(m.Bound(d.Action)) == 0 {
+				if len(m.Bound(d.Action)) == 0 && !slices.Contains(later(), d.Action) {
 					t.Errorf("%s has no key", d.Name())
 				}
 			}

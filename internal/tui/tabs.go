@@ -33,6 +33,9 @@ type desk struct {
 type tabs struct {
 	tab tab
 	desk
+	// folded are the changed files that were folded, by path. They stay so for as long
+	// as the program runs, in every scope.
+	folded map[string]bool
 	// away is the desk of the other tab.
 	away desk
 	// strayed tells that comments may not be on the lines of the changes as they

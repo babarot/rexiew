@@ -25,6 +25,6 @@
                                                   
                                                   
                                                   
+                                                  
 ──────────────────────────────────────────────────
- c comment · z files · , settings · ? keys        
- q quit                                           
+ z files · , settings · ? keys · q quit           

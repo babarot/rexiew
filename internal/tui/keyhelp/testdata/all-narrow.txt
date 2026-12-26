@@ -18,6 +18,9 @@
 │   space           select the line and go down  │
 │   h left          scroll left; fold; old side  │
 │   l right         scroll right; open a fold    │
+│   x               fold the file, or open it    │
+│   Z               fold all files, or open      │
+│                   them                         │
 │   enter           comment on the lines         │
 │                   chosen, or the line; open a  │
 │                   fold                         │
