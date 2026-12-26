@@ -13,6 +13,17 @@
 -- require("rexiew").command().
 local BIN = "@rexiew@"
 
+-- What sh runs to start rexiew on a machine that may not be this one, with BIN
+-- as $0. BIN comes first: where it is there too, it is the same program as
+-- here, also when the PATH does not lead to it.
+local ANYWHERE = [[
+if [ -f "$0" ] && [ -x "$0" ]; then exec "$0" "$@"; fi
+if command -v rexiew >/dev/null 2>&1; then exec rexiew "$@"; fi
+echo "rexiew was not found on $(uname -n): it is not at $0, and not in the PATH of the login shell." >&2
+echo "Install it on that machine. A PATH set only in ~/.zshrc or ~/.bashrc is not seen here." >&2
+exit 127
+]]
+
 local M = {}
 
 local ACTION = "rexiew_toggle"
@@ -24,6 +35,11 @@ local DIRECTIONS = { right = "horizontal", down = "vertical" }
 -- How long, in seconds, a pane just opened counts as rexiew before rexiew has
 -- said that it runs, so that a quick second press closes it.
 local STARTING = 10
+
+-- How long, in milliseconds, a rexiew on another machine may take to fail and
+-- still leave its pane open. The time its login shell takes counts too, and
+-- with Rex's own limit a slow one would close the pane on the error.
+local REMOTE_FAILURE = 10000
 
 -- A failed call to Rex returns nil and a message.
 local function must(result, err)
@@ -156,14 +172,19 @@ local function target(blocks, kept, here)
 end
 
 local function open(ctx, settings, here, kept)
-  -- With ctx.server the pane runs on another machine, so this one cannot tell.
-  if not ctx.server then
+  local command, exit = { BIN }, nil
+  if ctx.server then
+    -- The pane runs on another machine, where BIN may not be.
+    command, exit = M.command(), { quick_exit_threshold_ms = REMOTE_FAILURE }
+  else
     local file = io.open(BIN, "rb")
     if not file then
       error("rexiew: there is no program at " .. BIN .. "; run rexiew install again, or have your plugin manager build it again", 0)
     end
     file:close()
   end
+  command[#command + 1] = "--agent"
+  command[#command + 1] = here.id
   local process = rex.block.call(TERMINAL, "process", { block_id = here.id }) or {}
   -- The shell flavor starts rexiew in the environment of a login shell, with
   -- its PATH and EDITOR.
@@ -171,7 +192,8 @@ local function open(ctx, settings, here, kept)
     flavor = TERMINAL .. ".shell",
     label = "rexiew",
     options = {
-      command = { BIN, "--agent", here.id },
+      command = command,
+      exit = exit,
       cwd = (process.foreground or {}).cwd or (process.child or {}).cwd,
     },
   }
@@ -311,9 +333,10 @@ function M.setup(given)
 end
 
 -- command is the program and its arguments, for a pane of a layout. There is
--- nothing to pass: rexiew reads its own settings.
+-- nothing to pass: rexiew reads its own settings. A layout does not say which
+-- machine it is for, so the command works on any.
 function M.command()
-  return { BIN }
+  return { "sh", "-c", ANYWHERE, BIN }
 end
 
 return M

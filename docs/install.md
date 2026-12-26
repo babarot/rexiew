@@ -50,6 +50,20 @@ rex.layout.block{
 }
 ```
 
+## On another machine
+
+Rex can show a session that runs on another machine. The key then comes from the settings of the machine you sit at, but rexiew runs beside the agent, on the other one. So rexiew has to be installed on both; `rexiew install` is needed only where you press the key.
+
+On the other machine, the path in the module is tried first, and then the `rexiew` in the `PATH` of the login shell. A `PATH` that is set only in `~/.zshrc` or `~/.bashrc` is not seen there: set it in `~/.zprofile`, `~/.bash_profile` or `~/.profile`. To check, run this on the other machine:
+
+```sh
+"$SHELL" -lc 'command -v rexiew'
+```
+
+When neither is found, the pane says so, and the key closes it. A layout finds rexiew in the same way, but with a slow login shell its pane can close before you have read why.
+
+After an update from a version that did not look in the `PATH`, run `rexiew install` and `rex config reload` once more, as the module is what has changed.
+
 ## New versions
 
 Once a day rexiew asks GitHub which release is the latest, and tells you once when there is a new one. The request says nothing about you or your repository. `check = false` under `[release]`, or `REXIEW_NO_UPDATE_CHECK=1` in the environment, stops it. rexiew never updates itself: `?` shows how to, and `w` there shows what is new.
