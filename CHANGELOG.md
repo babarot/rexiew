@@ -1,5 +1,21 @@
 # Changelog
 
+## [v0.3.0](https://github.com/babarot/rexiew/compare/v0.2.0...v0.3.0) - 2026-12-26
+
+### New Features
+- Add a setting to show all changed files in one scroll by @babarot in https://github.com/babarot/rexiew/pull/21
+### Bug fixes
+- Fix init.lua breaking when a plugin manager loads rexiew by @babarot in https://github.com/babarot/rexiew/pull/22
+### Improvements
+- Add a file bar for switching files on a phone by @babarot in https://github.com/babarot/rexiew/pull/13
+- Show a new pull request soon after a push by @babarot in https://github.com/babarot/rexiew/pull/23
+### Refactorings
+- Keep the state of the shown file in one place by @babarot in https://github.com/babarot/rexiew/pull/15
+- Add a view with all changed files in one scroll by @babarot in https://github.com/babarot/rexiew/pull/17
+- Release files that are far from the screen by @babarot in https://github.com/babarot/rexiew/pull/19
+### Others
+- Let a plugin manager load rexiew from a checkout by @pattobrien in https://github.com/babarot/rexiew/pull/20
+
 ## [v0.2.0](https://github.com/babarot/rexiew/compare/v0.1.0...v0.2.0) - 2026-12-25
 
 ### New Features
