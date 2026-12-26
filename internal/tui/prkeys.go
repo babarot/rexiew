@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -8,6 +9,7 @@ import (
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/forge"
 	"github.com/babarot/rexiew/internal/text"
+	"github.com/babarot/rexiew/internal/tui/diffpane"
 	"github.com/babarot/rexiew/internal/tui/draw"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 	"github.com/babarot/rexiew/internal/tui/prpane"
@@ -131,6 +133,10 @@ func (m *model) pressPull(h draw.Hit, e tea.Mouse) tea.Cmd {
 		return m.browsePull()
 	case pullTextPlace:
 		h.Target = t.target
+		if _, ok := h.Target.(diffpane.NoteButton); ok {
+			cmd, _ := m.doInPull(keymap.Refresh)
+			return cmd
+		}
 		now := time.Now()
 		soon := now.Sub(m.pr.pressed) < doublePress
 		m.pr.pressed = now
@@ -198,7 +204,11 @@ func (m *model) pullHints() []hint {
 	}
 	i, ok := p.Chosen()
 	if !ok {
-		if !m.pr.next.Status().Loading {
+		switch st := m.pr.next.Status(); {
+		case st.Loading:
+		case errors.Is(st.Err, forge.ErrNoPR): // nothing failed
+			add(keymap.Refresh, text.Const("refresh"))
+		default:
 			add(keymap.Refresh, text.Const("try again"))
 		}
 		add(keymap.TabChanges, text.Const("changes"))
@@ -271,7 +281,7 @@ func (m *model) pullParts() (body, info part) {
 	info.of = func(t any) panePlace { return pullInfoPlace{t} }
 	if m.pr.ready == nil {
 		v := m.pr.blank.View()
-		body.lines, body.title = v.Lines, m.pr.blank.Title()
+		body.lines, body.places, body.title = v.Lines, v.Places, m.pr.blank.Title()
 	} else {
 		v := p.BodyView()
 		body.lines, body.places, body.title = v.Lines, v.Places, p.Title()

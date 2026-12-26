@@ -191,7 +191,7 @@ The diff shows the files as they are now. To see only what the agent did about y
 
 ## The pull request
 
-`3` shows the pull request of the branch that is checked out. On a comment there that is on a line of the code, `enter` goes to that line, and `c` begins a comment for the agent that quotes it. `o` opens what is chosen in the browser. Resolved threads and the checks that passed are folded: `l` opens what is folded, first in what is chosen and then all over, and `h` folds it again.
+`3` shows the pull request of the branch that is checked out. When there is none, it is looked for again by itself, more often for two minutes after a commit or a push, and at once with `r` or the `Refresh` button. On a comment there that is on a line of the code, `enter` goes to that line, and `c` begins a comment for the agent that quotes it. `o` opens what is chosen in the browser. Resolved threads and the checks that passed are folded: `l` opens what is folded, first in what is chosen and then all over, and `h` folds it again.
 
 It is one text to scroll, with its description, checks and comments, and `n` and `N` go from comment to comment. A long comment is cut: click it to choose it, and again to read all of it. A double click on a comment goes to its line, and a drag copies text.
 

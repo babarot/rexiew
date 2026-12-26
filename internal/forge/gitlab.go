@@ -208,7 +208,7 @@ func (c *Client) findGitLab(ctx context.Context, p Place) (project string, numbe
 				return base, n, err
 			}
 		}
-		return "", 0, noPR(p.base)
+		return "", 0, noPR(p, p.base)
 	}
 
 	if n, err := find(base, 0, "opened"); n != 0 || err != nil {
@@ -237,7 +237,7 @@ func (c *Client) findGitLab(ctx context.Context, p Place) (project string, numbe
 			return parent, n, err
 		}
 	}
-	return "", 0, noPR(searched...)
+	return "", 0, noPR(p, searched...)
 }
 
 // gitLabChecks reads the jobs of a pipeline into pr. Those that were started

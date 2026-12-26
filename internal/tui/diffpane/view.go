@@ -40,6 +40,11 @@ func (p *Pane) View() View {
 			}
 			v.Lines[y] = p.pen.Fit(l, p.width, ground)
 		}
+		if y := at + len(lines) - 1; p.content.Note.hasButton() && y < p.height {
+			w := p.pen.Line(p.noteButton()).Width()
+			x := max((p.width-1-w)/2, 0)
+			v.Places = draw.Places{{X: x, Y: y, W: min(w, p.width-x), H: 1, Target: NoteButton{}, Small: true}}
+		}
 		return v
 	}
 
@@ -133,7 +138,23 @@ func (p *Pane) noteRows() []draw.Line {
 	for _, t := range n.Why {
 		say(t, draw.Style{Ink: in.Faint})
 	}
+	switch {
+	case n.Doing.String() != "":
+		lines = append(lines, draw.Line{})
+		say(n.Doing, draw.Style{Ink: in.Faint})
+	case n.hasButton():
+		l := p.pen.Line(p.noteButton())
+		lines = append(lines, draw.Line{}, draw.Join(draw.Blank(max((room-l.Width())/2, 0), in.Ground), l))
+	}
 	return lines
+}
+
+func (n Note) hasButton() bool { return n.Button.String() != "" && n.Doing.String() == "" }
+
+// noteButton is the button of the note as it is drawn.
+func (p *Pane) noteButton() draw.Run {
+	in, pad := p.theme.Selected, text.Const("  ")
+	return draw.Run{Text: text.Concat(pad, p.content.Note.Button, pad), Style: draw.Style{Ink: in.Text, Ground: in.Ground, Bold: true}}
 }
 
 // draw draws the rows of the screen of item i from one up to another.

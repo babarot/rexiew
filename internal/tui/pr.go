@@ -194,13 +194,20 @@ func (m *model) showPull() tea.Cmd {
 	m.pr.pane.SetTrouble(trouble)
 	var cmd tea.Cmd
 	switch {
-	case !st.Loading || !m.pr.open:
+	case !m.pullTurns():
 		m.pr.spin.step = 0
 	case !m.pr.spin.runs:
-		cmd = m.pr.spin.turn(patience, func() bool { return m.pr.open && m.pr.next.Status().Loading }, m.showPullNote)
+		cmd = m.pr.spin.turn(patience, m.pullTurns, m.showPullNote)
 	}
 	m.showPullNote()
 	return cmd
+}
+
+// pullTurns tells whether the spinner is to turn: while nothing is known yet, and
+// while the user waits for what they asked for where there was none.
+func (m *model) pullTurns() bool {
+	st := m.pr.next.Status()
+	return m.pr.open && (st.Loading || m.pr.asked && errors.Is(st.Err, forge.ErrNoPR))
 }
 
 // showPullNote says in place of a pull request why there is none.
@@ -215,17 +222,21 @@ func (m *model) showPullNote() {
 func (m *model) tellPull(was forge.Status, over bool) tea.Cmd {
 	st := m.pr.next.Status()
 	asked := m.pr.asked
+	var cmd tea.Cmd
 	if over {
 		m.pr.asked = false
+		cmd = m.showPull()
 	}
 	switch {
 	case !m.pr.open || !over:
 	case st.PR != nil && st.Err != nil && (asked || was.Err == nil):
-		return m.say(text.Concat(text.Const("refresh failed: "), pullTrouble(st.Err)))
+		return tea.Batch(cmd, m.say(text.Concat(text.Const("refresh failed: "), pullTrouble(st.Err))))
 	case st.PR != nil && asked:
-		return m.say(text.Const("read the PR again"))
+		return tea.Batch(cmd, m.say(text.Const("read the PR again")))
+	case errors.Is(st.Err, forge.ErrNoPR) && asked:
+		return tea.Batch(cmd, m.say(text.Const("still no pull request")))
 	}
-	return nil
+	return cmd
 }
 
 // pullTrouble is why the pull request on the screen may be out of date.
@@ -260,7 +271,7 @@ func (m *model) pullNote() (diffpane.Note, bool) {
 	case st.Loading:
 		return diffpane.Note{Head: text.Concat(m.pr.spin.mark(), text.Const(" Loading the pull request…")), Tone: diffpane.Quiet}, true
 	case isNone:
-		n := diffpane.Note{Head: text.Const("No pull request for this branch")}
+		n := m.noPullNote(none.Branch)
 		if len(none.Repositories) > 0 {
 			in := text.Const("Looked in ")
 			for i, r := range none.Repositories {
@@ -273,7 +284,7 @@ func (m *model) pullNote() (diffpane.Note, bool) {
 		}
 		return n, true
 	case errors.Is(st.Err, forge.ErrNoPR):
-		return diffpane.Note{Head: text.Const("No pull request for this branch")}, true
+		return m.noPullNote(text.Line{}), true
 	case errors.Is(st.Err, forge.ErrNoForge):
 		return diffpane.Note{Head: text.Const("The PR tab needs a GitHub or GitLab remote")}, true
 	case errors.Is(st.Err, forge.ErrNoBranch):
@@ -293,6 +304,18 @@ func (m *model) pullNote() (diffpane.Note, bool) {
 	}
 	return diffpane.Note{Head: text.Const("Could not read the pull request"), Tone: diffpane.Bad,
 		Why: []text.Line{text.Clean(st.Err.Error()).Line(), text.Const("rexiew keeps trying by itself.")}}, true
+}
+
+// noPullNote is that a branch has no pull request, with the way to look again.
+func (m *model) noPullNote(branch text.Line) diffpane.Note {
+	if branch == (text.Line{}) {
+		branch = text.Const("this branch")
+	}
+	n := diffpane.Note{Head: text.Concat(text.Const("No pull request for "), branch), Button: text.Const("Refresh")}
+	if m.pr.asked && m.pr.spin.step > 0 {
+		n.Doing = text.Concat(m.pr.spin.mark(), text.Const(" Looking…"))
+	}
+	return n
 }
 
 // openPull shows the PR tab, as it was left.
