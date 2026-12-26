@@ -539,19 +539,9 @@ func (w *world) check() {
 			w.t.Fatalf("a comment is written on %s, which is not on the screen", s.shown.Path)
 		}
 	}
-	if m := w.m; m.current(m.sheet) {
-		for _, b := range m.boxes(m.sheet) {
-			i, _ := m.itemOf(b.ID)
-			rows := i.Code.Rows
-			// Another view may not have the deleted lines, and in their own they
-			// are elsewhere once lines came in between.
-			if m.seen() != i.Code.View || m.lines.Rows[b.From].New != 0 && !i.Place.New.None() {
-				rows = slices.DeleteFunc(slices.Clone(rows), func(r diff.Row) bool { return r.New == 0 })
-			}
-			if got := m.lines.Rows[b.From].Text; !i.Place.Stale && (len(rows) == 0 || got != rows[0].Text) {
-				w.t.Fatalf("a comment on %+v is on %q", rows, got)
-			}
-		}
+	w.checkStack()
+	for _, on := range w.m.desk.sheets() {
+		w.checkComments(on)
 	}
 	p := w.m.screen()
 	if len(p.lines) != w.m.height {
@@ -692,5 +682,57 @@ func golden(t *testing.T, name, got string) {
 	}
 	if got != string(want) {
 		t.Errorf("the screen is not that of %s; look at it, and run go test -update to take it.\ngot:\n%swant:\n%s", path, got, want)
+	}
+}
+
+// checkComments fails when a comment on a sheet is on other lines than it was
+// written on.
+func (w *world) checkComments(s *sheet) {
+	w.t.Helper()
+	m := w.m
+	if !m.current(s) {
+		return
+	}
+	for _, b := range m.boxes(s) {
+		i, _ := m.itemOf(b.ID)
+		rows := i.Code.Rows
+		// Another view may not have the deleted lines, and in their own they
+		// are elsewhere once lines came in between.
+		if m.seen() != i.Code.View || s.lines.Rows[b.From].New != 0 && !i.Place.New.None() {
+			rows = slices.DeleteFunc(slices.Clone(rows), func(r diff.Row) bool { return r.New == 0 })
+		}
+		if got := s.lines.Rows[b.From].Text; !i.Place.Stale && (len(rows) == 0 || got != rows[0].Text) {
+			w.t.Fatalf("a comment on %+v is on %q", rows, got)
+		}
+	}
+}
+
+// checkStack fails when the files one below another do not agree with the rest.
+func (w *world) checkStack() {
+	w.t.Helper()
+	m := w.m
+	if !m.inStack() {
+		return
+	}
+	s := m.stack
+	if s.files[s.at].on != m.sheet {
+		w.t.Fatalf("the cursor is in %s, and the sheet is that of %s", s.files[s.at].file.Path, m.chosen.Path)
+	}
+	if l, _ := m.list.Shown(); m.chosen.Path != l.Path && m.trip.stage == nowhere {
+		w.t.Fatalf("the cursor is in %s, and the list shows %s", m.chosen.Path, l.Path)
+	}
+	for _, f := range s.files {
+		if f.on != nil && (f.on.chosen.Path != f.file.Path || f.read() && f.on.shown.Path != f.file.Path) {
+			w.t.Fatalf("below the heading of %s are the lines of %s", f.file.Path, f.on.shown.Path)
+		}
+	}
+	if s.height <= covered {
+		return
+	}
+	if top := s.top(); top < 0 || top > max(s.total()-s.height, 0) {
+		w.t.Fatalf("the top is %d of %d rows, %d in sight", top, s.total(), s.height)
+	}
+	if !m.staysPut() && !m.diff.Choosing() && !s.inSight(s.cursor()) {
+		w.t.Fatalf("the cursor is in row %d, on a heading: %v, and %d rows from %d on are in sight", s.cursor(), s.onHead, s.height, s.top())
 	}
 }

@@ -80,7 +80,10 @@ func (m *model) waiting() bool {
 	case m.pr.open: // it can be read whatever the tab below waits for
 		return false
 	}
-	return m.loading() || m.chosen.Path != m.shown.Path || m.trip.looksFor()
+	if m.onHeading() && !m.stack.enters && !m.entering() && m.trip.stage != landing { // there is nothing to wait for
+		return m.trip.looksFor()
+	}
+	return m.loading() || m.chosen.Path != m.shown.Path || m.trip.looksFor() || m.entering()
 }
 
 // nextUpdate waits for what the reader tells next. It is called once at the start,
@@ -159,10 +162,11 @@ func (m *model) setFiles(s *changes.State) tea.Cmd {
 		m.list.SetFiles(list)
 	}
 	maps.DeleteFunc(m.places, func(p string, _ diffpane.Place) bool { return !m.has(p) })
+	var said tea.Cmd
 	if len(s.Files) == 0 && m.trip.stage == landing { // the note tells that there are no changes
-		m.cancel()
+		said = m.goneBefore()
 	}
-	return tea.Batch(m.land(), m.follow())
+	return tea.Batch(said, m.stackFiles(), m.land(), m.follow())
 }
 
 // forget drops what is asked for of the file on the screen.
@@ -191,7 +195,7 @@ func (m *model) open(s *sheet, f changes.File) tea.Cmd {
 		}
 		return textMsg{s, n, f, p}
 	})
-	if f.Path == s.shown.Path {
+	if f.Path == s.shown.Path || m.inStack() {
 		return run
 	}
 	return tea.Batch(run, m.slowly(s))
@@ -252,6 +256,7 @@ func (m *model) put(s *sheet, f changes.File, p prepared, c *changes.Colors, at 
 	if f.Path != s.shown.Path {
 		s.toldSource = ""
 	}
+	top, first := s.diff.Top(), m.inStack() && s.shown.Path == ""
 	s.shown, s.lines = f, p.text
 	put := content(f, p.text, c)
 	if m.tab == filesTab {
@@ -265,7 +270,17 @@ func (m *model) put(s *sheet, f changes.File, p prepared, c *changes.Colors, at 
 	put.Rendered, put.AsSource = blocks, s.asSource()
 	put.Comments = m.boxes(s)
 	s.diff.Show(put, at)
-	arrived := tea.Batch(m.arrive(), code, m.tellSource(s, f, false))
+	if first { // it is where it was, whatever is in it
+		s.diff.SetTop(top)
+	}
+	if m.inStack() {
+		m.stack.measure()
+	}
+	var arrived tea.Cmd
+	if s == m.sheet && (!m.inStack() || m.pending == nil) {
+		arrived = m.arrive()
+	}
+	arrived = tea.Batch(arrived, code, m.tellSource(s, f, false))
 	if c != nil {
 		return arrived
 	}

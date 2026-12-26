@@ -211,7 +211,7 @@ func saysWheel(t *testing.T) map[string]bool {
 // and with less. A new pane or popup fails it until it is in turnedOnes.
 func TestWheelEverywhere(t *testing.T) {
 	t.Parallel()
-	said := map[string]bool{"fileBarPlace": true} // see TestFileBarWheel
+	said := map[string]bool{"fileBarPlace": true, "headPlace": true, "stackBarPlace": true} // see TestFileBarWheel and TestStackWheel
 	for _, c := range turnedOnes() {
 		for _, n := range c.of {
 			said[n] = true

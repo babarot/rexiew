@@ -107,8 +107,19 @@ func (m *model) parts() (main, side part) {
 	if m.pr.open {
 		return m.pullParts()
 	}
-	v, rows := m.diff.View(), m.list.View()
-	return part{m.diff.Title(), v.Lines, v.Places, v.Cursor, func(t any) panePlace { return diffPlace{t} }},
+	rows := m.list.View()
+	if m.inStack() {
+		in := m.stackRows(m.layout().diff.w)
+		return part{nil, in.lines, in.places, in.cursor, func(t any) panePlace {
+				if t, ok := t.(panePlace); ok {
+					return t
+				}
+				return diffPlace{target: t}
+			}},
+			part{m.list.Title(), rows.Lines, rows.Places, nil, func(t any) panePlace { return listPlace{t} }}
+	}
+	v := m.diff.View()
+	return part{m.diff.Title(), v.Lines, v.Places, v.Cursor, func(t any) panePlace { return diffPlace{target: t} }},
 		part{m.list.Title(), rows.Lines, rows.Places, nil, func(t any) panePlace { return listPlace{t} }}
 }
 
@@ -116,13 +127,27 @@ func (m *model) parts() (main, side part) {
 func (m *model) panes(p *picture, l layout) {
 	main, side := m.parts()
 	at := m.inside(l.diff, l.narrow)
+	if m.inStack() { // its files have their frames
+		at = l.diff
+	}
 	if m.bar != nil && at.h > 0 {
 		row, places := m.bar.view()
 		main.lines = append(slices.Clip(main.lines), row)
 		main.places = append(slices.Clip(main.places), places.Move(0, len(main.lines)-1)...)
 		main.cursor = &draw.Point{X: m.bar.cursor().X, Y: len(main.lines) - 1}
 	}
-	diff := m.pane(l.diff, l.narrow, main.title, main.lines, !m.listFocused())
+	var diff []draw.Line
+	if m.inStack() {
+		for y := range l.diff.h {
+			var row draw.Line
+			if y < len(main.lines) {
+				row = main.lines[y]
+			}
+			diff = append(diff, m.pen.Fit(row, l.diff.w, m.theme.Plain.Ground))
+		}
+	} else {
+		diff = m.pane(l.diff, l.narrow, main.title, main.lines, !m.listFocused())
+	}
 	p.places = append(p.places, draw.Place{X: l.diff.x, Y: l.diff.y, W: l.diff.w, H: l.diff.h, Target: main.of(nil)})
 	p.add(main.places, at.x, at.y, func(t any) any { return main.of(t) })
 	if main.cursor != nil {

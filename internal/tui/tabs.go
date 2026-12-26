@@ -23,6 +23,8 @@ const (
 type desk struct {
 	list *listpane.Pane
 	*sheet
+	// stack is the files one below another, and nil where one is shown at a time.
+	stack *stack
 	// places are where one was in each file.
 	places map[string]diffpane.Place
 }
@@ -100,6 +102,10 @@ func (m *model) switchTab(t tab, to trip) tea.Cmd {
 	// The sheet stays behind, and nobody could go on writing on it, or see what is
 	// chosen there.
 	left := tea.Batch(m.leaveDraft(), m.lostRelease())
+	for _, s := range m.desk.sheets() {
+		s.endAsked()
+		s.unrender()
+	}
 	m.unask()
 	m.diff.ClearChoice()
 	m.forget()
@@ -144,6 +150,10 @@ func (m *model) backToChanges() tea.Cmd {
 		return nil
 	}
 	said := m.land()
+	if m.inStack() {
+		m.showComments()
+		return tea.Batch(said, m.followAnyway())
+	}
 	f, _ := m.list.Shown()
 	file := m.byPath[f.Path]
 	if file == m.shown && m.lines != nil {
@@ -166,22 +176,36 @@ func (m *model) follow() tea.Cmd {
 	l, ok := m.list.Shown()
 	switch {
 	case !ok:
+		var said tea.Cmd
 		if m.trip.stage == arriving { // its file is gone
-			m.cancel()
+			said = m.goneBefore()
 		}
 		m.forget()
 		m.unrender()
 		m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
+		return said
 	case m.tab == filesTab && l.Path != m.chosen.Path:
 		if m.all.due || m.all.reading { // the comments on the file one leaves counted on that
 			m.looking.due = true
 		}
 		m.chosen = changes.File{File: git.File{Path: l.Path}}
 		return tea.Batch(m.readWhole(), m.slowly(m.sheet))
+	case m.inStack() && (l.Path != m.chosen.Path || m.stack.onHead && m.trip.stage == landing && m.trip.path == l.Path):
+		return m.toFile(l.Path)
 	case m.tab == changesTab && m.byPath[l.Path] != m.chosen:
 		return m.open(m.sheet, m.byPath[l.Path])
 	}
 	return nil
+}
+
+// followAnyway is follow for a trip, which goes on in the file that is there too. In
+// the stack readStack has it do so.
+func (m *model) followAnyway() tea.Cmd {
+	next := m.follow()
+	if next == nil && m.current(m.sheet) && !m.inStack() { // or the next read would still look for it
+		next = m.arrive()
+	}
+	return next
 }
 
 // lists are those of both tabs.

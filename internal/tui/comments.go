@@ -317,8 +317,10 @@ func (m *model) placing() tea.Cmd {
 // that are not those of now keep what they have until they are.
 func (m *model) showComments() {
 	m.countComments()
-	if s := m.sheet; m.current(s) {
-		s.diff.SetComments(m.boxes(s))
+	for _, s := range m.desk.sheets() {
+		if m.current(s) {
+			s.diff.SetComments(m.boxes(s))
+		}
 	}
 }
 

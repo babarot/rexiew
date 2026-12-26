@@ -37,7 +37,7 @@ func (fileBarPlace) wheel(m *model) wheeled { return diffPlace{}.wheel(m) }
 // hasFileBar reports whether the ways to the other files are above the keys, where
 // a thumb reaches. While something is written the rows are left to that.
 func (m *model) hasFileBar() bool {
-	if !m.narrow() || m.pr.open || m.writing() || m.bar != nil || m.height < leastBarred || m.width < leastBarWidth {
+	if !m.narrow() || m.pr.open || m.inStack() || m.writing() || m.bar != nil || m.height < leastBarred || m.width < leastBarWidth {
 		return false
 	}
 	_, blank := m.note()

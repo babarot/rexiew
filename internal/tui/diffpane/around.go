@@ -68,6 +68,9 @@ func (p *Pane) CursorRow() (int, bool) {
 	return p.tops[p.at()] + p.within, true
 }
 
+// Follow scrolls as little as it takes to have the cursor in sight.
+func (p *Pane) Follow() { p.follow(p.settings.ScrollOff) }
+
 // Enter puts the cursor in a row, or where it cannot be there, in the next one it
 // can be in the direction of by. Nothing is scrolled.
 func (p *Pane) Enter(row, by int) {

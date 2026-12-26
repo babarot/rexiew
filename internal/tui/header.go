@@ -213,7 +213,7 @@ func (m *model) narrowHeader(p *picture) {
 	// With three tabs one way round is enough, and leaves all of the row from the
 	// name on to a finger.
 	p.row(m.ends(left, count), append(scopes, draw.Place{X: at, W: m.width - at, H: 1, Target: next, Small: true}))
-	if m.pr.open {
+	if m.pr.open || m.inStack() {
 		return
 	}
 

@@ -80,8 +80,9 @@ func (p *Pane) follow(margin int) {
 		last = first
 	}
 	margin = min(max(margin, 0), (p.sight()-1)/2)
-	if first-margin < p.seen() {
-		p.top = first - margin - p.around.Covered
+	// What is above the file is no context of its first lines.
+	if above := max(first-margin, 0); above < p.seen() {
+		p.top = above - p.around.Covered
 	}
 	if last+margin >= p.top+p.height {
 		p.top = last + margin - p.height + 1

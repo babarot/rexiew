@@ -33,6 +33,9 @@ type Chosen struct {
 	How      How
 }
 
+// Choosing reports whether lines are chosen, and not only the one of the cursor.
+func (p *Pane) Choosing() bool { return p.choice.how != ByCursor }
+
 // Chosen is the lines a comment is asked for on: those chosen, else the line
 // of the cursor. It is false where there is none, as on a fold and on the box
 // of a comment.
