@@ -404,8 +404,13 @@ func (p *settingsPopup) buttons() (draw.Line, draw.Places) {
 			save, revert = t.ButtonFaint, t.ButtonFaint
 		}
 		left = []draw.Label{draw.Button(text.Const("save"), save, keymap.SaveSettings), m.label(text.Const(" "), nil, false, ""),
-			draw.Button(text.Const("revert"), revert, keymap.RevertSettings), m.label(text.Const(" "), nil, false, ""),
-			draw.Button(text.Const("edit"), t.Button, keymap.EditConfig)}
+			draw.Button(text.Const("revert"), revert, keymap.RevertSettings)}
+		// On a phone an editor is hard to use, and to get out of when it was opened
+		// by mistake. The key works all the same: a pane beside others can be as
+		// narrow, with a keyboard.
+		if !m.narrow() {
+			left = append(left, m.label(text.Const(" "), nil, false, ""), draw.Button(text.Const("edit"), t.Button, keymap.EditConfig))
+		}
 		last = text.Const("close")
 	}
 	l, places := m.pen.Labels(left...)

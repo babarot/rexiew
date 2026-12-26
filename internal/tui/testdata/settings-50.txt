@@ -33,7 +33,7 @@
 │ Values apply as you change them.               │
 │ Keys and the rest are in config.toml.          │
 │                                                │
-│  save   revert   edit                   close  │
+│  save   revert                          close  │
 ╰────────────────────────────────────────────────╯
 ──────────────────────────────────────────────────
  esc close                                        

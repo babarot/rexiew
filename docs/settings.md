@@ -10,7 +10,7 @@ A rexiew that runs follows the file, so a change is there without a restart, for
 
 Only the values that you changed are written. Your comments and everything else in the file stay. When the file cannot be written, as one in the Nix store, rexiew shows the lines to put in by hand.
 
-`e` opens the file in your editor, for the keys and all else that is not on the screen. It makes the file when there is none, and goes to the first mistake when there is one. An editor without a window of its own takes the terminal until you close it, and the settings are there again then, with what the file has now.
+`e`, or the `edit` button of a screen of 72 columns or more, opens the file in your editor, for the keys and all else that is not on the screen. It makes the file when there is none, and goes to the first mistake when there is one. An editor without a window of its own takes the terminal until you close it, and the settings are there again then, with what the file has now.
 
 ## On the command line
 

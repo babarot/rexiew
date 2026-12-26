@@ -617,6 +617,21 @@ func TestEditConfig(t *testing.T) {
 	})
 }
 
+// TestEditOnANarrowScreen has no button there, and the key all the same.
+func TestEditOnANarrowScreen(t *testing.T) {
+	t.Parallel()
+	in(t, 50, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.keys(",")
+		w.want(" save   revert ", "Keys and the rest are in config.toml.")
+		w.wantNot(" edit ")
+		w.keys("e")
+		if n := len(w.desk.files); n != 1 {
+			t.Errorf("%d editors were opened", n)
+		}
+	})
+}
+
 // TestEditRefused tells of a config file that cannot be written, and opens no
 // editor for it.
 func TestEditRefused(t *testing.T) {
