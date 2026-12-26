@@ -252,7 +252,7 @@ func (m *model) arriveVisit() tea.Cmd {
 		m.cancel()
 		return nil
 	}
-	if !m.current() {
+	if !m.current(m.sheet) {
 		return nil
 	}
 	if _, ok := m.diff.Cursor(); !ok {

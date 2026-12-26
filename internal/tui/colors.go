@@ -84,7 +84,9 @@ func (m *model) retheme() tea.Cmd {
 	}
 	was := m.theme.Name
 	m.theme = t
-	m.diff.SetTheme(t)
+	for _, s := range m.sheets() {
+		s.diff.SetTheme(t)
+	}
 	m.pr.pane.SetTheme(t)
 	m.pr.blank.SetTheme(t)
 	for _, l := range m.lists() {

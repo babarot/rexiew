@@ -161,6 +161,7 @@ type (
 
 // wholeMsg is a file as it was read, ready to be shown.
 type wholeMsg struct {
+	sheet    *sheet
 	request  int
 	revision int
 	entry    changes.Entry
@@ -457,8 +458,9 @@ func (m *model) readWhole() tea.Cmd {
 		return nil
 	}
 	m.all.reading = true
-	ctx, n := m.asked.begin(m.jobs.ctx)
-	out := wholeMsg{request: n, revision: m.revision}
+	s := m.sheet
+	ctx, n := s.asked.begin(m.jobs.ctx)
+	out := wholeMsg{sheet: s, request: n, revision: m.revision}
 	renders := m.rendered && changes.IsMarkdown(path)
 	items := slices.DeleteFunc(m.everyItem(), func(i comment.Item) bool { return i.Place.Path != path || !i.Code.Now() })
 	return m.jobs.run(func() tea.Msg {
@@ -489,7 +491,8 @@ func (m *model) readWhole() tea.Cmd {
 }
 
 func (m *model) onWhole(msg wholeMsg) tea.Cmd {
-	if msg.request != m.asked.n || m.tab != filesTab {
+	s := msg.sheet
+	if s != m.sheet || msg.request != s.asked.n || msg.entry.Path != s.chosen.Path {
 		return nil
 	}
 	m.all.reading = false
@@ -499,8 +502,8 @@ func (m *model) onWhole(msg wholeMsg) tea.Cmd {
 		m.all.due = true
 		return nil
 	}
-	again := m.shown.Path == msg.entry.Path
-	same := msg.text != nil && msg.text == m.lines && msg.entry.File == m.shown
+	again := s.shown.Path == msg.entry.Path
+	same := msg.text != nil && msg.text == s.lines && msg.entry.File == s.shown
 	var cmds []tea.Cmd
 	m.all.followed = ""
 	if msg.text != nil {
@@ -514,7 +517,7 @@ func (m *model) onWhole(msg wholeMsg) tea.Cmd {
 			cmds = append(cmds, m.say(movedWords(moved.Files)))
 		}
 	}
-	m.chosen = msg.entry.File
+	s.chosen = msg.entry.File
 	if msg.text == nil { // nobody told of the comments that were on it
 		m.looking.due = true
 	}
@@ -523,16 +526,16 @@ func (m *model) onWhole(msg wholeMsg) tea.Cmd {
 		m.showComments()
 		cmds = append(cmds, m.arrive())
 	case msg.text == nil:
-		at := m.leave(m.chosen)
-		m.unrender()
-		m.shown, m.lines = m.chosen, &changes.Text{}
-		c := diffpane.Content{Name: text.Name(m.chosen.Path), Note: entryNote(msg.entry, msg.err)}
-		m.page = m.set.Page(m.seen(), commented(m.shown), nil)
-		m.diff.Show(c, at)
+		at := m.leave(s, s.chosen)
+		s.unrender()
+		s.shown, s.lines = s.chosen, &changes.Text{}
+		c := diffpane.Content{Name: text.Name(s.chosen.Path), Note: entryNote(msg.entry, msg.err)}
+		s.page = m.set.Page(m.seen(), commented(s.shown), nil)
+		s.diff.Show(c, at)
 		cmds = append(cmds, m.arrive())
 	default:
-		_, colors := m.files.Ready(m.chosen)
-		cmds = append(cmds, m.show(m.chosen, msg.prepared, colors))
+		_, colors := m.files.Ready(s.chosen)
+		cmds = append(cmds, m.show(s, s.chosen, msg.prepared, colors))
 	}
 	m.keepPlaces()
 	m.countComments()
@@ -557,9 +560,9 @@ func (m *model) forgetGone() {
 }
 
 // slowly says that the file that was asked for takes its time, once it does.
-func (m *model) slowly() tea.Cmd {
-	return m.slow.after(patience, func() tea.Cmd {
-		m.onSlow()
+func (m *model) slowly(s *sheet) tea.Cmd {
+	return s.slow.after(patience, func() tea.Cmd {
+		m.onSlow(s)
 		return nil
 	})
 }

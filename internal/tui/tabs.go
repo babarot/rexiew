@@ -19,16 +19,10 @@ const (
 )
 
 // desk is where one is in a tab: its list, the file of it on the screen, and
-// the places in the others.
+// the places in the others. The sheet is never nil.
 type desk struct {
 	list *listpane.Pane
-
-	// chosen is the file to show, and shown the one the pane has. They differ
-	// while the lines of the chosen one are being prepared: until then the
-	// pane keeps what it has, so that nothing flickers.
-	chosen, shown changes.File
-	// lines is what the pane has of the file shown, or nil.
-	lines *changes.Text
+	*sheet
 	// places are where one was in each file.
 	places map[string]diffpane.Place
 }
@@ -103,6 +97,9 @@ func (m *model) switchTab(t tab, to trip) tea.Cmd {
 		m.places[m.shown.Path] = m.diff.Place()
 	}
 	m.closeBar()
+	// The sheet stays behind, and nobody could go on writing on it, or see what is
+	// chosen there.
+	left := tea.Batch(m.leaveDraft(), m.lostRelease())
 	m.unask()
 	m.diff.ClearChoice()
 	m.forget()
@@ -123,7 +120,7 @@ func (m *model) switchTab(t tab, to trip) tea.Cmd {
 		cmd = m.backToChanges()
 	}
 	m.countComments()
-	return tea.Batch(cmd, m.waitForSpinner())
+	return tea.Batch(left, cmd, m.waitForSpinner())
 }
 
 // backToChanges shows the changes as they were left. What was read since then
@@ -155,12 +152,12 @@ func (m *model) backToChanges() tea.Cmd {
 		if m.enough(file, p) {
 			m.forget()
 			m.chosen = file // another one can have been on its way when the tab was left
-			return tea.Batch(said, m.put(file, p, colors, m.places[file.Path]))
+			return tea.Batch(said, m.put(m.sheet, file, p, colors, m.places[file.Path]))
 		}
 	}
-	// The pane has a file of the other tab.
+	// The pane has the file as it was, or another one.
 	m.shown, m.lines = changes.File{}, nil
-	return tea.Batch(said, m.open(file))
+	return tea.Batch(said, m.open(m.sheet, file))
 }
 
 // follow opens the file the list shows, when it is not the one on the screen
@@ -180,9 +177,9 @@ func (m *model) follow() tea.Cmd {
 			m.looking.due = true
 		}
 		m.chosen = changes.File{File: git.File{Path: l.Path}}
-		return tea.Batch(m.readWhole(), m.slowly())
+		return tea.Batch(m.readWhole(), m.slowly(m.sheet))
 	case m.tab == changesTab && m.byPath[l.Path] != m.chosen:
-		return m.open(m.byPath[l.Path])
+		return m.open(m.sheet, m.byPath[l.Path])
 	}
 	return nil
 }

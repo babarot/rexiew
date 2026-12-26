@@ -530,12 +530,17 @@ func (w *world) pass(d time.Duration) {
 	w.settle()
 }
 
-// check fails when the screen is not exactly as large as the terminal, or a
-// comment is on other lines than it was written on.
+// check fails when the screen is not exactly as large as the terminal, a comment
+// is on other lines than it was written on, or one is written where nobody sees it.
 func (w *world) check() {
 	w.t.Helper()
-	if m := w.m; m.current() {
-		for _, b := range m.boxes() {
+	for _, s := range w.m.sheets() {
+		if _, ok := s.diff.Writing(); ok && s != w.m.sheet {
+			w.t.Fatalf("a comment is written on %s, which is not on the screen", s.shown.Path)
+		}
+	}
+	if m := w.m; m.current(m.sheet) {
+		for _, b := range m.boxes(m.sheet) {
 			i, _ := m.itemOf(b.ID)
 			rows := i.Code.Rows
 			// Another view may not have the deleted lines, and in their own they

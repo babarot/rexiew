@@ -22,8 +22,6 @@ import (
 type records struct {
 	store Records
 	set   *comment.Set
-	// page is those of the file on the screen.
-	page *comment.Page
 
 	saving, retrying bool
 	told             string // the last failure the user was told of
@@ -231,42 +229,41 @@ func (m *model) sentItems() []comment.Item {
 	return slices.DeleteFunc(m.sent.set.List(m.list.Paths()), func(i comment.Item) bool { return m.set.Unsent(i.Comment) })
 }
 
-// sentBoxes are the comments of the file on the screen that were sent, for the
-// pane.
-func (m *model) sentBoxes() []diffpane.Comment {
-	m.sent.page = nil
+// sentBoxes are the comments of the file of a sheet that were sent, for its pane.
+func (m *model) sentBoxes(s *sheet) []diffpane.Comment {
+	s.sentPage = nil
 	if !m.settings.Diff.SentComments {
 		return nil
 	}
-	m.sent.page = m.sent.set.Page(m.seen(), commented(m.shown), m.lines.Rows)
+	s.sentPage = m.sent.set.Page(m.seen(), commented(s.shown), s.lines.Rows)
 	var out []diffpane.Comment
-	for _, b := range m.sent.page.Boxes {
+	for _, b := range s.sentPage.Boxes {
 		if m.lost[b.ID] || m.set.Unsent(b.Comment) {
 			continue
 		}
-		s := &diffpane.Sent{At: sentAt(b.Sent.At), First: firstLine(b.Text)}
-		s.Change, s.Weight = m.changeOf(b.Item)
+		of := &diffpane.Sent{At: sentAt(b.Sent.At), First: firstLine(b.Text)}
+		of.Change, of.Weight = m.changeOf(b.Item)
 		for _, r := range b.Sent.Replies {
-			s.Replies = append(s.Replies, diffpane.Reply{At: sentAt(r.At), Text: r.Text})
+			of.Replies = append(of.Replies, diffpane.Reply{At: sentAt(r.At), Text: r.Text})
 		}
 		if b.Place.Change == comment.Rewritten {
-			s.Was = quoteLines(b.Code)
+			of.Was = quoteLines(b.Code)
 		}
-		out = append(out, diffpane.Comment{ID: b.ID, From: b.From, To: b.To, Where: where(m.shown.Path, b.Place.Range), Text: b.Text, Sent: s})
+		out = append(out, diffpane.Comment{ID: b.ID, From: b.From, To: b.To, Where: where(s.shown.Path, b.Place.Range), Text: b.Text, Sent: of})
 	}
 	return out
 }
 
 // sentBox is a comment that was sent and is on the screen.
 func (m *model) sentBox(id string) (comment.Box, bool) {
-	if m.sent.page == nil || !m.current() {
+	if m.sentPage == nil || !m.current(m.sheet) {
 		return comment.Box{}, false
 	}
-	i := slices.IndexFunc(m.sent.page.Boxes, func(b comment.Box) bool { return b.ID == id })
+	i := slices.IndexFunc(m.sentPage.Boxes, func(b comment.Box) bool { return b.ID == id })
 	if i < 0 {
 		return comment.Box{}, false
 	}
-	return m.sent.page.Boxes[i], true
+	return m.sentPage.Boxes[i], true
 }
 
 // changeOf is what became of the lines of a comment since it was sent, in words.

@@ -104,9 +104,6 @@ func (p *Pane) toggle() {
 	if p.unfolded[p.on] {
 		delete(p.unfolded, p.on)
 	} else {
-		if p.unfolded == nil {
-			p.unfolded = map[string]bool{}
-		}
 		p.unfolded[p.on] = true
 	}
 	p.within = 0

@@ -51,9 +51,10 @@ func (m *model) answers(a keymap.Action) bool {
 // ask waits for the second time. For what the pane of the diff asks q is empty.
 func (m *model) ask(q question) tea.Cmd {
 	m.asking, m.askedBy = q, m.pressNo
+	s := m.sheet
 	return m.askOver.after(askTime, func() tea.Cmd {
 		m.asking = question{}
-		m.diff.EndWait()
+		s.diff.EndWait()
 		return nil
 	})
 }
@@ -62,11 +63,6 @@ func (m *model) ask(q question) tea.Cmd {
 func (m *model) unask() {
 	m.asking = question{}
 	m.diff.Dismiss()
-}
-
-func (m *model) writing() bool {
-	_, ok := m.diff.Writing()
-	return ok
 }
 
 // comment begins to write: on the lines chosen, on the line of the cursor, or
@@ -87,7 +83,7 @@ func (m *model) comment() tea.Cmd {
 	case at.Folded > 0:
 		return m.refuse(text.Const("these lines are folded away: open them first"))
 	}
-	if !ok || !m.current() {
+	if !ok || !m.current(m.sheet) {
 		return m.refuse(text.Const("no lines to comment on here"))
 	}
 	if b, there := m.page.At(c.From, c.To); there && m.lost[b.ID] {
@@ -99,7 +95,7 @@ func (m *model) comment() tea.Cmd {
 
 // rewrite opens a comment that is on the screen to be changed.
 func (m *model) rewrite(id string) tea.Cmd {
-	if m.current() && !m.lost[id] {
+	if m.current(m.sheet) && !m.lost[id] {
 		for _, b := range m.page.Boxes {
 			if d, ok := m.page.Edit(id, m.diff.Folded); ok && b.ID == id {
 				m.write(d, b.From, b.To)
@@ -169,11 +165,12 @@ var (
 
 // saveDraft saves what is written, and says how when it is a new comment.
 func (m *model) saveDraft(how text.Line) tea.Cmd {
-	c, ok := m.diff.Writing()
-	if !ok {
+	s := m.writer()
+	if s == nil {
 		return nil
 	}
-	_, did := m.set.Save(m.draft, c.Text)
+	c, _ := s.diff.Writing()
+	_, did := m.set.Save(s.draft, c.Text)
 	m.endDraft()
 	switch did {
 	case comment.Nothing:
@@ -191,17 +188,21 @@ func (m *model) saveDraft(how text.Line) tea.Cmd {
 
 // endDraft closes the box, with the comments as they are now.
 func (m *model) endDraft() {
-	m.draft = comment.Draft{}
+	s := m.writer()
+	if s == nil {
+		return
+	}
+	s.draft = comment.Draft{}
 	m.asking = question{}
 	m.revision++
 	m.strayed = true
 	m.countComments()
-	m.diff.Done(m.boxes())
+	s.diff.Done(m.boxes(s))
 }
 
 // leaveDraft is for going elsewhere: nothing that was written is lost by that.
 func (m *model) leaveDraft() tea.Cmd {
-	if m.writing() && !m.diff.Changed() {
+	if s := m.writer(); s != nil && !s.diff.Changed() {
 		m.endDraft()
 		return nil
 	}
@@ -241,13 +242,15 @@ func (m *model) control(name string) tea.Cmd {
 		return m.do(a)
 	}
 	m.asking = question{}
-	m.diff.Key(name)
+	if s := m.writer(); s != nil {
+		s.diff.Key(name)
+	}
 	return nil
 }
 
 func (m *model) insert(s string) tea.Cmd {
 	m.asking = question{}
-	if m.diff.Insert(s) {
+	if w := m.writer(); w == nil || w.diff.Insert(s) {
 		return nil
 	}
 	return m.say(text.Concat(text.Const("not all of it fits: a comment holds "), text.Int(diffpane.MaxComment>>10), text.Const(" KB")))
@@ -298,11 +301,12 @@ func (m *model) pressDiff(h draw.Hit, e tea.Mouse) tea.Cmd {
 	m.pressed = now
 	asked := m.asking
 	m.asking = question{}
-	switch m.diff.Press(h, soon) {
+	pane := m.diff
+	switch pane.Press(h, soon) {
 	case diffpane.OnBar:
-		m.hold(func(h draw.Hit) { m.diff.Press(h, false) }, h, e.Y)
+		m.hold(func(h draw.Hit) { pane.Press(h, false) }, h, e.Y)
 	case diffpane.OnLine:
-		m.drag = &chooseDrag{at: e, choose: m.diff.Drag}
+		m.drag = &chooseDrag{at: e, choose: pane.Drag}
 		if c, ok := m.diff.Chosen(); ok && c.How == diffpane.ByMouse { // lines, by one press each
 			link = ""
 		}

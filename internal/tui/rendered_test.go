@@ -335,7 +335,7 @@ func TestLateForAnother(t *testing.T) {
 		}
 		w.files(notesFile(), other)
 		w.keys("m")
-		w.send(markdownMsg{other, md})
+		w.send(markdownMsg{w.m.sheet, other, md})
 		w.want("**any**")
 		w.wantNot("Another")
 		w.pass(2 * time.Second)

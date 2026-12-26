@@ -316,7 +316,7 @@ func (m *model) do(a keymap.Action) tea.Cmd {
 	case keymap.Wrap:
 		s := m.diff.Settings()
 		s.Wrap = !s.Wrap
-		m.diff.SetSettings(s)
+		m.setDiff(s)
 		return m.inSource()
 	case keymap.Rendered:
 		return m.toggleRendered()
@@ -358,7 +358,7 @@ func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
 		return nil, true
 	}
 	_, lines := m.diff.Cursor()
-	if !lines && m.current() {
+	if !lines && m.current(m.sheet) {
 		switch a {
 		case keymap.Select, keymap.SelectDown, keymap.Delete, keymap.NextChange, keymap.PrevChange:
 			return m.say(text.Const("no lines to comment on here")), true
@@ -480,7 +480,7 @@ func (m *model) toggleSplit() tea.Cmd {
 	} else {
 		d.View = config.ViewSplit
 	}
-	m.diff.SetSettings(d)
+	m.setDiff(d)
 	switch {
 	case m.tab == filesTab: // its source is in one column too
 		return m.say(text.Const("side by side is for Changes: Files has one version"))

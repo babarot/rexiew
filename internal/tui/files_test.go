@@ -423,7 +423,7 @@ func TestCommentStaleInFileFromChanges(t *testing.T) {
 		if i := w.m.set.List(nil)[0]; i.Place.Stale || i.Place.New.Start != 101 {
 			t.Errorf("it is at %+v", i.Place)
 		}
-		if n := len(w.m.boxes()); n != 1 {
+		if n := len(w.m.boxes(w.m.sheet)); n != 1 {
 			t.Errorf("%d comments are on the screen", n)
 		}
 	})
@@ -898,11 +898,11 @@ func TestThereAndBackBeforeFollowed(t *testing.T) {
 		w.take(keyPress("1")) // and away again before an answer comes
 		w.keys("2")
 		w.take(keyPress("1"))
-		if n := len(w.m.boxes()); w.m.tab != changesTab || w.m.shown.Path != "a.go" || n != 0 {
+		if n := len(w.m.boxes(w.m.sheet)); w.m.tab != changesTab || w.m.shown.Path != "a.go" || n != 0 {
 			t.Errorf("%d comments are shown on %q, and where they are is not known", n, w.m.shown.Path)
 		}
 		w.settle()
-		if n := len(w.m.boxes()); n != 1 {
+		if n := len(w.m.boxes(w.m.sheet)); n != 1 {
 			t.Errorf("%d comments are shown", n)
 		}
 		w.want("mine")
