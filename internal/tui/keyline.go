@@ -342,10 +342,14 @@ func (m *model) keyRows() []keyRow {
 			rows = append(rows, nil)
 		}
 	}
+	var joins []int
+	if m.hasFileBar() && (m.over == nil || m.overFiles()) { // else a popup is over it
+		joins = m.fileBarJoins()
+		rows = m.steadyKeys(rows, room)
+	}
 	var rule []keyRow
 	if m.height >= leastRuled {
-		line := text.Const("─").Repeat(max(m.width, 0))
-		rule = []keyRow{{line: m.pen.Line(draw.Run{Text: line, Style: draw.Style{Ink: m.theme.Border, Ground: ground}})}}
+		rule = []keyRow{{line: m.rule(text.Const("┴"), joins)}}
 	}
 	out := make([]keyRow, len(rows))
 	if m.message.shown() {

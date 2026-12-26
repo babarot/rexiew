@@ -148,7 +148,7 @@ func TestScreens(t *testing.T) {
 		{"below", shop(), [][2]int{{124, 8}}, false, func(p *Pane) { p.Down(7) }},
 		{"odd", odd, [][2]int{{37, 16}, {24, 16}}, false, nil},
 		{"none", nil, [][2]int{{27, 6}}, false, nil},
-		{"popup", shop(), [][2]int{{50, 13}}, true, func(p *Pane) { press(t, p, "round_test.go") }},
+		{"popup", shop(), [][2]int{{50, 24}}, true, func(p *Pane) { press(t, p, "round_test.go") }},
 		{"popup-odd", odd, [][2]int{{50, 9}}, true, nil},
 		{"popup-more", many, [][2]int{{50, 12}}, true, func(p *Pane) { p.Down(15) }},
 		{"popup-end", many, [][2]int{{50, 12}}, true, func(p *Pane) { p.Down(99) }},
@@ -287,11 +287,11 @@ func TestColors(t *testing.T) {
 	p.Fold()
 	check("the folder with the file shown", ".github", ".github/workflows/", draw.Style{Ink: on.Text, Ground: on.Ground, Bold: true})
 
-	p.SetSize(60, 20, true)
-	press(t, p, "cart/cart.go")
-	check("the mark in the popup", "cart/cart.go", "▎", draw.Style{Ink: on.Frame, Ground: on.Ground, Bold: true})
-	check("the path", "cart/cart.go", "cart/cart.go", draw.Style{Ink: on.Text, Ground: on.Ground, Bold: true})
-	check("what is waited for", "cart/cart.go", "tap", draw.Style{Ink: on.Comment, Ground: on.Ground})
+	p.SetSize(60, 22, true)
+	press(t, p, "cart.go")
+	check("the mark in the popup", "cart.go", "▎", draw.Style{Ink: on.Frame, Ground: on.Ground, Bold: true})
+	check("the name in the popup", "cart.go", "cart.go", draw.Style{Ink: on.Text, Ground: on.Ground, Bold: true})
+	check("the folder below it", "▎  cart/", "cart/", draw.Style{Ink: on.Faint, Ground: on.Ground})
 }
 
 // TestGround paints every cell when the theme is for the other background than
@@ -410,19 +410,15 @@ func TestIgnored(t *testing.T) {
 	}
 
 	// The popup has no folders but these.
-	p.SetSize(40, 14, true)
+	p.SetSize(40, 28, true)
 	p.Set(withIgnored(), 0)
-	if p.Rows() != 6+4 {
+	if p.Rows() != 2*(6+4) {
 		t.Errorf("the popup has %d rows", p.Rows())
 	}
-	if press(t, p, "build/") != Waits {
-		t.Error("one press opens a folder")
-	}
-	inSight(t, p, "one press", "tap again to open")
 	if press(t, p, "build/") != Toggled {
-		t.Error("the second does not")
+		t.Error("a press does not open a folder")
 	}
-	asks("two presses", Folder{"build/", true})
+	asks("a press in the popup", Folder{"build/", true})
 
 	// There can be nothing else.
 	p = NewPlain(panetest.Mocha(t))

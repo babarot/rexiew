@@ -85,18 +85,26 @@ func (m *model) controlOf(w writer, name string) tea.Cmd {
 	return w.key(name)
 }
 
-// popupRows are the rows a popup can take: all above the keys.
-func (m *model) popupRows() int { return max(m.height-m.layout().keys, 0) }
+// popupRows are the rows a popup can take: all above the keys, but for the list of
+// the files, which has the file bar below it.
+func (m *model) popupRows(p popup) int {
+	l := m.layout()
+	rows := m.height - l.keys
+	if isFiles(p) {
+		rows -= l.files
+	}
+	return max(rows, 0)
+}
 
 // framedPopup is the frame of the popup that is open.
-func (m *model) framedPopup() area { return m.over.place(m.popupRows()) }
+func (m *model) framedPopup() area { return m.over.place(m.popupRows(m.over)) }
 
 // lay puts the popup over the screen, down to the keys: those are the keys of
-// the popup, and can be pressed. The rest is drawn faint, so that only the
+// the popup, and can be pressed, as can the file bar below the list of the files. The rest is drawn faint, so that only the
 // popup has colors, but for that of the settings, which are tried to see what they
 // do. Nothing in it can be pressed.
 func (m *model) lay(under picture) picture {
-	rows := min(m.popupRows(), len(under.lines))
+	rows := min(m.popupRows(m.over), len(under.lines))
 	at := m.framedPopup()
 	ink := m.theme.Plain
 	_, clear := m.over.(*settingsPopup)
@@ -172,14 +180,23 @@ func (p listPopup) do(a keymap.Action) tea.Cmd {
 	case keymap.Search, keymap.Find, keymap.GotoLine, keymap.BasePick, keymap.Comment: // what is typed next is for those
 		p.m.closePopup()
 		return p.m.do(a)
+	case keymap.NextFile, keymap.PrevFile:
+		if isFiles(p) {
+			return p.toFile(a)
+		}
 	default:
 		p.move(a)
 	}
 	return nil
 }
 
-// place is a quarter down the text, where a thumb reaches.
+// place is right above the file bar, and without one a quarter down the text, where
+// a thumb reaches.
 func (p listPopup) place(rows int) area {
+	if isFiles(p) && p.m.hasFileBar() {
+		h := min(p.rows()+2, max(rows-1, 0))
+		return area{0, rows - h, p.m.width, h}
+	}
 	const header = 2
 	room := max(rows-header, 0)
 	y := room / 4
@@ -188,7 +205,7 @@ func (p listPopup) place(rows int) area {
 
 // arrangeList gives a list its size on a narrow screen.
 func (m *model) arrangeList(p listPopup) {
-	at := p.place(m.popupRows())
+	at := p.place(m.popupRows(p))
 	p.arrange(at.w-2, at.h-2)
 }
 

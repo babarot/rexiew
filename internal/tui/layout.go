@@ -32,11 +32,12 @@ type area struct{ x, y, w, h int }
 func (a area) empty() bool { return a.w <= 0 || a.h <= 0 }
 
 // layout is where everything is. The rows from the top are the header, the
-// panes, and the keys.
+// panes, the file bar, and the keys.
 type layout struct {
 	narrow  bool
 	stacked bool // the list is above or below the diff
 	header  int
+	files   int // the file bar of a narrow screen, above the keys
 	keys    int
 	// diff and list are the panes with their frames, and gap is what is
 	// between them. Without the list both are empty.
@@ -49,14 +50,17 @@ func (m *model) layout() layout {
 	l := layout{narrow: m.narrow(), header: 1, keys: 1}
 	if l.narrow {
 		l.keys = len(m.keyRows())
-		if !m.pr.open {
+		switch {
+		case m.hasFileBar(): // that tells which file it is
+			l.files = fileBarRows
+		case !m.pr.open:
 			l.header = 2
 		}
 	}
 	if m.earlierTurn() {
 		l.header++
 	}
-	body := area{0, l.header, m.width, max(m.height-l.header-l.keys, 0)}
+	body := area{0, l.header, m.width, max(m.height-l.header-l.files-l.keys, 0)}
 	l.diff = body
 	if !m.hasList() {
 		return l

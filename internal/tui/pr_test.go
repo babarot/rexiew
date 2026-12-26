@@ -918,11 +918,12 @@ func TestKeysApart(t *testing.T) {
 	}{{50, 40, true}, {50, leastRuled, true}, {50, leastRuled - 1, false}, {124, 40, false}} {
 		in(t, at.width, at.height, nil, func(w *world) {
 			w.openPR(shopPR())
+			joint := strings.NewReplacer("┴", "─")                     // of the file bar above it
 			for _, key := range []string{"1", "2", "3", "shift+tab"} { // the last one only has a message
 				w.keys(key)
 				l, lines := w.m.layout(), w.m.screen().lines
 				keys := lines[len(lines)-l.keys:]
-				if ruled := keys[0].Plain() == strings.Repeat("─", at.width); ruled != at.ruled {
+				if ruled := joint.Replace(keys[0].Plain()) == strings.Repeat("─", at.width); ruled != at.ruled {
 					t.Errorf("%dx%d after %s: ruled is %v:\n%s", at.width, at.height, key, ruled, w.text())
 				}
 				for _, row := range keys {

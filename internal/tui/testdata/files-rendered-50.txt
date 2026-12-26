@@ -1,5 +1,4 @@
  uncommitted        2 Files ›                 2/3 
- ‹  AGENTS.md  ›                               ●1 
      Shop                                         
                                                   
     A small shop that runs in the terminal.       
@@ -33,8 +32,9 @@
                                                   
                                                   
                                                   
-                                                  
-                                                  
-──────────────────────────────────────────────────
+────────────┬────────────────────────┬────────────
+     ‹      │      AGENTS.md ▴       │     ›      
+  GUIDE.md  │        1/3  ●1         │   go.mod   
+────────────┴────────────────────────┴────────────
  comment added                                    
                                                   

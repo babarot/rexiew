@@ -227,7 +227,7 @@ func TestSightWithoutFocus(t *testing.T) {
 }
 
 func TestPopup(t *testing.T) {
-	p := flat(t, shop(), 48, 11)
+	p := flat(t, shop(), 48, 22)
 	first := ".github/workflows/test.yml"
 	want(t, p, "opening", first, first)
 	p.Down(2)
@@ -237,40 +237,18 @@ func TestPopup(t *testing.T) {
 	}
 	want(t, p, "enter", "cart/cart.go", "cart/cart.go")
 
-	if got := press(t, p, "go.mod"); got != Waits {
-		t.Errorf("the first press did %v", got)
+	// One press is enough, on the name and on the folder below it.
+	if got := press(t, p, "round_test.go"); got != Showed {
+		t.Errorf("a press on a name did %v", got)
 	}
-	want(t, p, "the first press", "go.mod", "cart/cart.go")
-	inSight(t, p, "the first press", "go.mod tap again to open")
-	if got := press(t, p, "README.md"); got != Waits {
-		t.Errorf("a press on another file did %v", got)
+	want(t, p, "a press on a name", "internal/price/round_test.go", "internal/price/round_test.go")
+	x, y := place(t, p, "legacy.go")
+	if got := p.Press(p.View().Places.At(x, y+1)); got != Showed {
+		t.Errorf("a press on a folder below a name did %v", got)
 	}
-	if got := press(t, p, "README.md"); got != Showed {
-		t.Errorf("the second press did %v", got)
-	}
-	want(t, p, "the second press", "README.md", "README.md")
-
-	for name, stop := range map[string]func(){
-		"a key":          func() { p.Down(1); p.Down(-1) },
-		"left":           func() { p.Fold() },
-		"right":          func() { p.Unfold() },
-		"the time":       p.StopWaiting,
-		"another place":  func() { p.Press(draw.Hit{}) },
-		"opening it":     func() { p.ToShown() },
-		"the file going": func() { p.SetFiles(files("x")); p.SetFiles(shop()) },
-	} {
-		p.StopWaiting()
-		if got := press(t, p, "go.mod"); got != Waits {
-			t.Errorf("before %s the press did %v", name, got)
-		}
-		stop()
-		if got := press(t, p, "go.mod"); got != Waits {
-			t.Errorf("after %s the press did %v", name, got)
-		}
-	}
-	p.SetFiles(append(shop(), File{Path: "new"}))
-	if got := press(t, p, "go.mod"); got != Showed {
-		t.Errorf("a new list with the file forgot the first press: %v", got)
+	want(t, p, "a press below a name", "cart/legacy.go", "cart/legacy.go")
+	if got := p.Press(draw.Hit{}); got != Nothing {
+		t.Errorf("a press beside the files did %v", got)
 	}
 	if p.Fold() || p.Unfold() || p.OnFolder() {
 		t.Error("there are folders in the popup")
@@ -284,12 +262,55 @@ func TestForms(t *testing.T) {
 	press(t, p, "go.mod")
 	press(t, p, "cart/")
 	rows := p.Rows()
-	p.SetSize(48, 11, true)
+	p.SetSize(48, 22, true)
 	want(t, p, "getting narrow", "go.mod", "go.mod")
 	p.SetSize(40, 20, false)
 	want(t, p, "getting wide", "go.mod", "go.mod")
 	if p.Rows() != rows {
 		t.Errorf("%d rows, before %d", p.Rows(), rows)
+	}
+}
+
+// TestRoom has as many files in sight as there is room for with two rows each, and
+// the chosen one among them.
+func TestRoom(t *testing.T) {
+	t.Parallel()
+	fs := files("a", "b", "c", "d", "e", "f")
+	for h, want := range []int{0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6} {
+		p := flat(t, fs, 30, h)
+		if got := len(p.View().Places); got != want {
+			t.Errorf("%d files in %d rows, not %d", got, h, want)
+		}
+		if p.Rows() != 2*len(fs) {
+			t.Errorf("the list takes %d rows", p.Rows())
+		}
+		for range fs {
+			if lines := screen(t, p); h > 0 && !slices.ContainsFunc(lines, func(l string) bool { return strings.HasPrefix(l, "▎") }) {
+				t.Errorf("%q is not in sight in %d rows", at(p), h)
+			}
+			p.Down(1)
+		}
+	}
+}
+
+// TestBeside tells which files the next and the previous one are.
+func TestBeside(t *testing.T) {
+	t.Parallel()
+	p := flat(t, files("a", "b", "c"), 30, 5)
+	for _, want := range []struct {
+		at         int
+		prev, next string
+	}{{1, "c", "b"}, {2, "a", "c"}, {3, "b", "a"}, {1, "c", "b"}} {
+		prev, next := p.Beside()
+		if at, n := p.At(); at != want.at || n != 3 || prev.Path != want.prev || next.Path != want.next {
+			t.Errorf("%d of %d, between %q and %q, not %+v", at, n, prev.Path, next.Path, want)
+		}
+		p.NextFile()
+	}
+	p.SetFiles(nil)
+	prev, next := p.Beside()
+	if at, n := p.At(); at != 0 || n != 0 || prev != (File{}) || next != (File{}) {
+		t.Errorf("no files are %d of %d, between %q and %q", at, n, prev.Path, next.Path)
 	}
 }
 

@@ -59,6 +59,11 @@ func (m *model) screen() picture {
 		p.row(m.earlierRow(), nil)
 	}
 	m.panes(&p, l)
+	if l.files > 0 {
+		lines, places := m.fileBar()
+		p.add(places, 0, len(p.lines), nil)
+		p.lines = append(p.lines, lines...)
+	}
 	if l.narrow {
 		for _, r := range m.keyRows() {
 			p.row(r.line, r.places)

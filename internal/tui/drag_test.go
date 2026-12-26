@@ -445,15 +445,6 @@ func TestFinger(t *testing.T) {
 			w.clickOn(tap.on)
 			w.want(tap.to)
 		}
-		// The ways to the other files stand off from the name.
-		x, y = w.at("‹  cart/cart.go  ›")
-		wide := len("‹  cart/cart.go  ›") - 4
-		for i, want := range map[int]any{-1: keymap.PrevFile, 0: keymap.PrevFile, 1: keymap.PrevFile, 2: keymap.ListHide, 3: keymap.ListHide,
-			wide - 3: keymap.ListHide, wide - 2: keymap.NextFile, wide - 1: keymap.NextFile, wide + 2: keymap.NextFile} {
-			if got := w.owner(x+i, y); got != want {
-				t.Errorf("cell %d of the file is for %v, not %v", i, got, want)
-			}
-		}
 		// The dot between two hints is of the left one.
 		x, y = w.at(" · ")
 		for w.m.screen().places.At(x, y).Target == nil || y < 30 {

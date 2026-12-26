@@ -176,8 +176,10 @@ const leastCompared = 12
 // leastSubject is the narrowest that the subject of a commit is worth showing.
 const leastSubject = 10
 
-// narrowHeader is where one is, and below it the file on the screen. The pull
-// request is one text, which has no second row.
+// narrowHeader is where one is, and below it the file on the screen where the file
+// bar does not tell that. The pull request is one text, which has no second row.
+// The list can be opened from there on a low screen, but not while something is
+// written.
 func (m *model) narrowHeader(p *picture) {
 	ink := m.theme.Plain
 	word, at3, next := text.Const("1 Changes"), text.Const("1/3 "), keymap.TabAllFiles
@@ -219,34 +221,17 @@ func (m *model) narrowHeader(p *picture) {
 		p.row(m.pen.Fit(draw.Join(draw.Blank(1, ink.Ground), m.pen.Line(m.list.Title()...)), m.width, ink.Ground), nil)
 		return
 	}
-	f := m.chosen
-	var noted text.Line
-	if n := m.set.Count(m.seen())[f.Path]; n > 0 {
-		noted = text.Concat(text.Const("●"), text.Int(n), text.Const(" "))
+	if m.hasFileBar() {
+		return
 	}
-	counts, _ := m.pen.Labels(m.label(noted, ink.Comment, true, ""))
-	if m.tab == changesTab && why(f) == hasLines {
-		changed, _ := m.pen.Labels(
-			m.label(text.Concat(text.Const("+"), text.Int(f.Added)), ink.Added, false, ""),
-			m.label(text.Concat(text.Const(" -"), text.Int(f.Deleted), text.Const(" ")), ink.Deleted, false, ""))
-		counts = draw.Join(counts, changed)
+	counts, _ := m.pen.Labels(append(m.fileCounts(), m.label(text.Const(" "), nil, false, ""))...)
+	file := m.label(m.pen.CutStart(text.Name(m.chosen.Path), max(m.width-2-counts.Width(), 1)), m.theme.Plain.Name, false, "")
+	var places draw.Places
+	if !m.writing() && m.bar == nil {
+		places = draw.Places{{W: m.width, H: 1, Target: keymap.ListHide}}
 	}
-	line, places := m.between(text.Name(f.Path), m.width-1-counts.Width())
-	p.row(m.ends(line, counts), places)
-}
-
-// between is a name with the ways to the one before and the next beside it, in at
-// most room columns. They stand off from it, so that a finger on the name, which
-// opens the list, is not on one of them. The name gives way when there is no room
-// for all.
-func (m *model) between(name text.Line, room int) (draw.Line, draw.Places) {
-	ink := m.theme.Plain
-	apart := m.label(text.Const("  "), nil, false, "")
-	back := m.label(text.Const("‹"), ink.Faint, false, keymap.PrevFile)
-	on := m.label(text.Const("›"), ink.Faint, false, keymap.NextFile)
-	const beside = 1 + 2*(1+2) // the blank before them all, and both ways
-	return m.pen.Labels(m.label(text.Const(" "), nil, false, ""), back, apart,
-		m.label(m.cut(name, room-beside), ink.Name, false, keymap.ListHide), apart, on)
+	row, _ := m.pen.Labels(m.label(text.Const(" "), nil, false, ""), file)
+	p.row(m.ends(row, counts), places)
 }
 
 // comparedShort is compared for a narrow screen, and what a tap on it does.

@@ -206,17 +206,16 @@ func TestProgramFinger(t *testing.T) {
 	if err := pty.Setsize(p.pty, &pty.Winsize{Cols: 50, Rows: 30}); err != nil {
 		t.Fatal(err)
 	}
-	p.wants("‹  greeting.go  ›")
+	p.wants("greeting.go ▴")
 	tap := func(x, y int) { p.press(x, y); p.release(x, y) }
-	x, y := p.find("greeting.go  ›")
-	tap(x+len("greeting.go  ")+3, y) // 3 cells right of it
-	p.wants("‹  parting.go  ›", "see you")
-	tap(1, y)
-	p.wants("‹  greeting.go  ›", "good morning")
-	x, y = p.find("greeting.go  ›")
-	tap(x-1, y) // the blank at the name is of the name
-	p.wants("files (2)")
-	x, y = p.find("esc close")
+	_, bar := p.find("greeting.go ▴")
+	tap(49, bar+1) // a corner of the way to the next file
+	p.wants("parting.go ▴", "see you")
+	tap(0, bar-1)
+	p.wants("greeting.go ▴", "good morning")
+	tap(25, bar+1)
+	p.wants("files (2)", "greeting.go ▾")
+	x, y := p.find("esc close")
 	tap(x+len("esc close")+1, y)
 	p.until("the list closes", func() bool { return !strings.Contains(p.screen(), "files (2)") })
 	x, y = p.find("1/3")
