@@ -64,7 +64,7 @@ func newSheets(t *theme.Theme, s config.Diff) (*sheet, *sheet) {
 
 // sheets are all there are, the one on the screen first. How a file is drawn is
 // the same in all of them, so whatever changes that goes to each.
-func (m *model) sheets() []*sheet { return []*sheet{m.sheet, m.away.sheet} }
+func (m *model) sheets() []*sheet { return append(m.desk.sheets(), m.away.sheets()...) }
 
 // setDiff changes how the diffs are shown.
 func (m *model) setDiff(d config.Diff) {

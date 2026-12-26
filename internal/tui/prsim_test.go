@@ -223,5 +223,7 @@ func (s *simulation) quietPull() {
 	}
 	s.send(tea.WindowSizeMsg{Width: w, Height: h})
 	s.run(m.fromPull(m.tab))
+	s.send(nil) // as the key does that closes it: files can have come below it, and are read now
+	s.pass(5 * time.Second)
 	s.settle()
 }

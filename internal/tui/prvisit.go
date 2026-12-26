@@ -277,6 +277,7 @@ func (m *model) arriveVisit() tea.Cmd {
 		m.end()
 		return m.say(text.Const("another comment is being written: save or drop it first"))
 	}
+	m.intoLines()
 	m.diff.ToLine(v.at.End)
 	if !t.typed {
 		m.end()

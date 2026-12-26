@@ -71,6 +71,9 @@ func (m *model) comment() tea.Cmd {
 	if m.coming() {
 		return m.refuse(text.Const("the file is still loading: press it again after that"))
 	}
+	if m.onHeading() {
+		return m.refuse(text.Const("no lines to comment on here"))
+	}
 	c, ok := m.diff.Chosen()
 	switch at, _ := m.diff.Cursor(); {
 	case ok:

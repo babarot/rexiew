@@ -354,7 +354,11 @@ func (m *model) refresh() tea.Cmd {
 // doInDiff does what the pane of the diff has for a, and reports whether it
 // has anything.
 func (m *model) doInDiff(a keymap.Action) (tea.Cmd, bool) {
-	if move(m.diff, a) {
+	if m.inStack() {
+		if cmd, ok := m.doInStack(a); ok {
+			return cmd, true
+		}
+	} else if move(m.diff, a) {
 		return nil, true
 	}
 	_, lines := m.diff.Cursor()

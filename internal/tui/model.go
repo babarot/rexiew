@@ -138,6 +138,9 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 	m.pr.pane, m.pr.blank = prpane.New(t), diffpane.New(t, o.Settings.Diff)
 	here, away := newSheets(t, o.Settings.Diff)
 	m.desk = desk{sheet: here, list: listpane.New(t), places: map[string]diffpane.Place{}}
+	if o.Stacked {
+		m.stack = &stack{folded: map[string]bool{}}
+	}
 	m.away = desk{sheet: away, list: listpane.NewPlain(t), places: map[string]diffpane.Place{}}
 	return m, nil
 }
@@ -166,7 +169,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.held = nil
 		}
 	}
-	m.arrange()
+	cmd = tea.Batch(cmd, m.arrange())
 	m.endSteady()
 	m.notices()
 	return m, cmd
@@ -174,7 +177,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // goOn does what can be done now that a message was taken in.
 func (m *model) goOn() tea.Cmd {
-	return tea.Batch(m.bringIn(), m.bringInAll(), m.render(m.sheet), m.landed(), m.arriveVisit(), m.lookElsewhere(), m.takeKeys(), m.tellNews())
+	return tea.Batch(m.bringIn(), m.bringInAll(), m.renderAll(), m.readStack(), m.landed(), m.arriveVisit(), m.lookElsewhere(), m.takeKeys(), m.tellNews())
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {

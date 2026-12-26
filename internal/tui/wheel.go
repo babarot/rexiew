@@ -98,8 +98,14 @@ func (m *model) onWheel(e tea.Mouse) tea.Cmd {
 		across = by
 	}
 	at := m.screen().places.At(e.X, e.Y)
-	if _, ok := at.Target.(diffPlace); ok && across != 0 && m.over == nil && m.diff.Sideways(across) {
-		return m.scrolled()
+	if t, ok := at.Target.(diffPlace); ok && across != 0 && m.over == nil {
+		pane := m.diff
+		if t.sheet != nil {
+			pane = t.sheet.diff
+		}
+		if pane.Sideways(across) {
+			return m.scrolled()
+		}
 	}
 	if by == 0 {
 		return nil
@@ -132,6 +138,12 @@ func (m *model) staysPut() bool {
 
 // wheel goes from line to line in a file that is all in sight.
 func (diffPlace) wheel(m *model) wheeled {
+	if m.inStack() {
+		if m.stack.total() <= m.stack.height && !m.staysPut() {
+			return listWheel(m.stepStack)
+		}
+		return textWheel(func(rows int) tea.Cmd { return tea.Batch(m.scrollStack(rows), m.scrolled()) })
+	}
 	if m.diff.AllInSight() && !m.staysPut() {
 		return listWheel(func(by int) tea.Cmd {
 			m.diff.Down(by)

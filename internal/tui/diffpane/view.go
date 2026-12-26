@@ -31,24 +31,58 @@ func (p *Pane) View() View {
 	}
 	ground := p.theme.Plain.Ground
 	if !p.hasLines() {
-		note := p.content.Note
-		if p.content.Diff != nil && note.Head.String() == "" {
-			note = Empty()
-		}
-		for y, l := range p.note(note) {
+		lines := p.noteRows()
+		at := max((p.height-len(lines))/2-1, 0)
+		for y := range v.Lines {
+			var l draw.Line
+			if y >= at && y-at < len(lines) {
+				l = lines[y-at]
+			}
 			v.Lines[y] = p.pen.Fit(l, p.width, ground)
 		}
 		return v
 	}
 
 	room, bar := p.width-1, p.bar()
-	put := func(y int, l draw.Line) {
-		v.Lines[y] = draw.Join(p.pen.Fit(l, room, ground), bar.Cell(y, p.theme))
+	in := p.Part(p.top, p.height)
+	for y, l := range in.Lines {
+		v.Lines[y] = draw.Join(l, bar.Cell(y, p.theme))
 	}
-	y, i := 0, p.itemAt(p.top)
-	zones := p.zones(i, p.itemAt(p.top+p.height-1))
-	for skip := p.top - p.tops[i]; y < p.height && i < len(p.items); i, skip = i+1, 0 {
-		rows, places, cursor := p.draw(i, skip, min(p.heightOf(i), skip+p.height-y), zones)
+	for y := len(in.Lines); y < p.height; y++ {
+		v.Lines[y] = draw.Join(draw.Blank(room, ground), bar.Cell(y, p.theme))
+	}
+	v.Places, v.Cursor = in.Places, in.Cursor
+	if bar.Shown() {
+		v.Places = append(v.Places, draw.Place{X: room, W: 1, H: p.height, Target: barTarget{}})
+	}
+	return v
+}
+
+// Part draws up to n rows of the file, from one on, without the column of the
+// scrollbar. There are fewer where the file ends. A file without lines has the
+// rows of its note.
+func (p *Pane) Part(from, n int) View {
+	var v View
+	room, ground := p.width-1, p.theme.Plain.Ground
+	if room < 0 {
+		return v
+	}
+	to := min(from+n, p.Rows())
+	from = max(from, 0)
+	if from >= to {
+		return v
+	}
+	if !p.hasLines() {
+		for _, l := range p.noteRows()[from:to] {
+			v.Lines = append(v.Lines, p.pen.Fit(l, room, ground))
+		}
+		return v
+	}
+	first, last := p.itemAt(from), p.itemAt(to-1)
+	zones := p.zones(first, last)
+	for i := first; i <= last; i++ {
+		y := len(v.Lines)
+		rows, places, cursor := p.draw(i, max(from-p.tops[i], 0), min(p.heightOf(i), to-p.tops[i]), zones)
 		if cursor != nil {
 			v.Cursor = &draw.Point{X: max(min(cursor.X, room-1), 0), Y: y + cursor.Y}
 		}
@@ -59,21 +93,19 @@ func (p *Pane) View() View {
 			}
 		}
 		for _, l := range rows {
-			put(y, l)
-			y++
+			v.Lines = append(v.Lines, p.pen.Fit(l, room, ground))
 		}
-	}
-	for ; y < p.height; y++ {
-		put(y, draw.Line{})
-	}
-	if bar.Shown() {
-		v.Places = append(v.Places, draw.Place{X: room, W: 1, H: p.height, Target: barTarget{}})
 	}
 	return v
 }
 
-// note is a note in the middle of the pane, a little above it.
-func (p *Pane) note(n Note) []draw.Line {
+// noteRows are those of the note that is there in place of lines. View has them in
+// the middle of the pane, a little above it.
+func (p *Pane) noteRows() []draw.Line {
+	n := p.content.Note
+	if p.content.Diff != nil && n.Head.String() == "" {
+		n = Empty()
+	}
 	in := p.theme.Plain
 	room := p.width - 1
 	var lines []draw.Line
@@ -101,9 +133,7 @@ func (p *Pane) note(n Note) []draw.Line {
 	for _, t := range n.Why {
 		say(t, draw.Style{Ink: in.Faint})
 	}
-	out := make([]draw.Line, p.height)
-	copy(out[max((p.height-len(lines))/2-1, 0):], lines)
-	return out
+	return lines
 }
 
 // draw draws the rows of the screen of item i from one up to another.
@@ -119,7 +149,7 @@ func (p *Pane) draw(i, from, to int, zones []zone) ([]draw.Line, draw.Places, *d
 		rows, places := p.drawBlock(i, from, to, zones)
 		return rows, places, nil
 	}
-	cursor := p.at() == i
+	cursor := p.at() == i && !p.around.Idle
 	room, height := p.width-1, p.heightOf(i)
 	place := func(x, w, row int, numbers bool) draw.Place {
 		return draw.Place{X: x, W: w, H: to - from, Target: rowTarget{row: row, first: from, numbers: numbers, x: x}}

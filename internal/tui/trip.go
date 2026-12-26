@@ -92,6 +92,16 @@ func (m *model) cancel() {
 	}
 }
 
+// goneBefore is cancel for a file that went before the trip came to it. What is
+// typed next for a comment there is only dropped while a message tells why.
+func (m *model) goneBefore() tea.Cmd {
+	if !m.trip.typed {
+		m.cancel()
+		return nil
+	}
+	return m.giveUp(text.Concat(text.Name(m.trip.path), text.Const(" has no changes any more")))
+}
+
 // giveUp is cancel, and tells why.
 func (m *model) giveUp(why text.Line) tea.Cmd {
 	cmd := m.say(why)
@@ -109,11 +119,7 @@ func (m *model) goNear(t trip) tea.Cmd {
 		return nil
 	}
 	said := m.land()
-	next := m.follow()
-	if next == nil && m.current(m.sheet) { // or the next read would still look for it
-		next = m.arrive()
-	}
-	return tea.Batch(said, next)
+	return tea.Batch(said, m.followAnyway())
 }
 
 // land has the list go to the file, and tells when it is not there. Files looks
@@ -145,6 +151,7 @@ func (m *model) arrive() tea.Cmd {
 	case t.id == "":
 		m.end()
 		if here && t.line > 0 {
+			m.intoLines()
 			m.diff.ToLine(t.line)
 		}
 		return nil
@@ -152,6 +159,9 @@ func (m *model) arrive() tea.Cmd {
 		return nil
 	}
 	var cmd tea.Cmd
+	if here {
+		m.intoLines()
+	}
 	switch {
 	case !here:
 	case m.diff.ToComment(t.id):

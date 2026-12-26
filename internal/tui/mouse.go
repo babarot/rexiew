@@ -16,7 +16,11 @@ import (
 // if its key was pressed. A pane's own places come within its type; the target
 // in it is nil on the frame and wherever the pane has nothing to press.
 type (
-	diffPlace    struct{ target any }
+	// A place in the diff is of the sheet on the screen when it has none.
+	diffPlace struct {
+		target any
+		sheet  *sheet
+	}
 	listPlace    struct{ target any }
 	popupPlace   struct{ target any }
 	gapPlace     struct{}
@@ -182,7 +186,7 @@ func (d *chooseDrag) follow(m *model) tea.Cmd {
 		return nil
 	}
 	l := m.layout()
-	in := m.inside(l.diff, l.narrow)
+	in := m.inDiff(l)
 	if !d.choose(d.at.X-in.x, d.at.Y-in.y) || m.dragOn.runs {
 		return nil
 	}
@@ -219,7 +223,7 @@ func (m *model) click(e tea.Mouse, hit draw.Hit) tea.Cmd {
 			if !listpane.OnBar(t.target) { // that only scrolls, as the wheel does
 				return tea.Batch(m.leaveDraft(), m.press(e, hit))
 			}
-		case gapPlace, messagePlace:
+		case gapPlace, messagePlace, stackBarPlace:
 			m.unask()
 		default:
 			// Where there is hardly any room the header is in their place.
@@ -291,10 +295,22 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 	case pullTextPlace, pullInfoPlace, pullPlace:
 		return m.pressPull(hit, e)
 	}
-	if t, ok := hit.Target.(diffPlace); ok {
+	switch t := hit.Target.(type) {
+	case diffPlace:
 		m.inList = false
 		hit.Target = t.target
-		return m.pressDiff(hit, e)
+		return m.pressIn(t.sheet, hit, e)
+	case headPlace:
+		m.inList = false
+		if i, ok := m.stackIndex(func(f *stacked) bool { return f.file.Path == t.path }); ok {
+			return m.toggleFile(i)
+		}
+		return nil
+	case stackBarPlace:
+		m.inList = false
+		m.pressStackBar(hit)
+		m.hold(m.pressStackBar, hit, e.Y)
+		return nil
 	}
 	m.unask()
 	switch t := hit.Target.(type) {
@@ -318,6 +334,22 @@ func (m *model) press(e tea.Mouse, hit draw.Hit) tea.Cmd {
 		m.openSettings()
 	}
 	return nil
+}
+
+// pressIn is a press on a sheet, which has the cursor from then on. One that is gone
+// has nothing to press.
+func (m *model) pressIn(s *sheet, hit draw.Hit, e tea.Mouse) tea.Cmd {
+	if s == nil || !m.inStack() {
+		return m.pressDiff(hit, e)
+	}
+	i, ok := m.stackIndex(func(f *stacked) bool { return f.on == s })
+	if !ok || !m.stack.enterable(i) {
+		return nil
+	}
+	cmd := m.turnTo(i)
+	m.stack.onHead, m.stack.enters = false, false
+	m.stack.measure()
+	return tea.Batch(cmd, m.pressDiff(hit, e))
 }
 
 func (m *model) onDrag(e tea.Mouse) tea.Cmd {

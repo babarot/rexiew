@@ -123,7 +123,7 @@ func (p *Pane) drawBox(b *box, from, to int) (rows []draw.Line, at draw.Places, 
 		return []draw.Line{l}, at, nil
 	}
 	x, w := p.boxRoom()
-	on := !b.draft && p.on != "" && p.on == b.ID
+	on := !b.draft && p.on != "" && p.on == b.ID && !p.around.Idle
 	lit := on || b.draft
 	in := p.theme.Plain
 	edge := draw.Style{Ink: p.theme.RangeSaved, Ground: in.Ground}

@@ -101,6 +101,7 @@ func (b *bar) next(by int) {
 	if !b.line {
 		b.selected = false
 		b.m.diff.NextFound(by)
+		b.m.toFound()
 	}
 }
 
@@ -145,6 +146,7 @@ func (b *bar) written(anew bool) {
 		b.m.words = b.text()
 	}
 	b.m.diff.Find(b.text())
+	b.m.toFound()
 }
 
 // lineNumber is the number in what was typed or pasted, such as 31, :31 or L31

@@ -1,6 +1,8 @@
 package tui
 
 import (
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/babarot/rexiew/internal/config"
 )
 
@@ -53,7 +55,7 @@ func (m *model) layout() layout {
 		switch {
 		case m.hasFileBar(): // that tells which file it is
 			l.files = fileBarRows
-		case !m.pr.open:
+		case !m.pr.open && !m.inStack():
 			l.header = 2
 		}
 	}
@@ -129,9 +131,22 @@ func (m *model) inside(a area, narrow bool) area {
 	return area{a.x, a.y + 1, a.w, max(a.h-1, 0)}
 }
 
+// inDiff is the part of the large pane within its frame. The files of the stack
+// have each their own, and none is around them.
+func (m *model) inDiff(l layout) area {
+	a := l.diff
+	switch {
+	case !m.inStack():
+		return m.inside(a, l.narrow)
+	case m.framed() && !l.narrow:
+		a.x, a.w = a.x+1, max(a.w-2, 0)
+	}
+	return a
+}
+
 // diffRows is where the lines of the diff are. The bar takes the last row.
 func (m *model) diffRows(l layout) area {
-	a := m.inside(l.diff, l.narrow)
+	a := m.inDiff(l)
 	if m.bar != nil {
 		a.h = max(a.h-1, 0)
 	}
@@ -140,7 +155,7 @@ func (m *model) diffRows(l layout) area {
 
 // arrange gives the panes their sizes. It is done after every message, since
 // much can change them, and costs nothing when they stay.
-func (m *model) arrange() {
+func (m *model) arrange() (cmd tea.Cmd) {
 	m.barStays()
 	l := m.layout()
 	in := m.diffRows(l)
@@ -149,6 +164,10 @@ func (m *model) arrange() {
 	}
 	for _, s := range m.sheets() {
 		s.diff.SetSize(in.w, in.h, l.narrow)
+	}
+
+	if m.inStack() {
+		cmd = m.arrangeStack(in.h)
 	}
 
 	m.arrangePull(l)
@@ -172,4 +191,5 @@ func (m *model) arrange() {
 		at := m.framedPopup()
 		m.over.arrange(at.w-2, at.h-2)
 	}
+	return cmd
 }

@@ -72,6 +72,14 @@ func (m *model) prepare(f changes.File) func(ctx context.Context) (prepared, err
 	}
 }
 
+func (m *model) renderAll() tea.Cmd {
+	var cmds []tea.Cmd
+	for _, s := range m.desk.sheets() {
+		cmds = append(cmds, m.render(s))
+	}
+	return tea.Batch(cmds...)
+}
+
 // render brings the pane of a sheet to what is asked for. Update calls it after
 // every message.
 func (m *model) render(s *sheet) tea.Cmd {
@@ -158,7 +166,7 @@ func (m *model) onCode(msg codeMsg) {
 // where there is no frame, and once.
 func (m *model) tellSource(s *sheet, f changes.File, asked bool) tea.Cmd {
 	why := s.asSource()
-	if why.String() == "" || !asked && (s.toldSource == f.Path || !m.narrow()) {
+	if s != m.sheet || why.String() == "" || !asked && (s.toldSource == f.Path || !m.narrow()) {
 		return nil
 	}
 	s.toldSource = f.Path
@@ -176,7 +184,7 @@ func (m *model) toggleRendered() tea.Cmd {
 		return m.say(m.asSource())
 	}
 	m.rendered = !m.rendered
-	return m.render(m.sheet)
+	return m.renderAll()
 }
 
 // renderHint is the way to the other view of a Markdown file, and empty where

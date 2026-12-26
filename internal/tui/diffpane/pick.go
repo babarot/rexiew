@@ -113,7 +113,7 @@ func (p *Pane) pickFrom(row, n, x int) {
 
 // pickTo has what is chosen go on to a cell of the pane.
 func (p *Pane) pickTo(x, y int) {
-	at := min(p.top+min(max(y, 0), p.height-1), p.total()-1)
+	at := min(max(p.top+min(max(y, p.around.Covered), p.height-1), 0), p.total()-1)
 	i := p.itemAt(at)
 	if to, ok := p.spot(i, at-p.tops[i], x); ok {
 		p.picked.Move(to)

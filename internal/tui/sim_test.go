@@ -31,6 +31,11 @@ import (
 // more is for looking longer: go test -run Simulation -more 5.
 var more = flag.Uint64("more", 1, "run the simulations with so many times the seeds")
 
+// stackedFrom has the files one below another in the seeds from that one on.
+func stackedFrom(seed, seeds uint64) func(*Options) {
+	return func(o *Options) { o.Stacked = seed >= seeds }
+}
+
 // TestSimulation mixes keys, the mouse, sizes, changes of the files and
 // answers that come late, in an order made from the seed. After each step the
 // screen has to be as large as the terminal, and once all is quiet it has to
@@ -56,7 +61,7 @@ func TestSimulation(t *testing.T) {
 }
 
 func simulate(t *testing.T, quoted, news, noted, saved, rebound, wheels *atomic.Int64) {
-	for seed := range 60 * *more {
+	for seed := range 90 * *more {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {
 			t.Parallel()
 			rnd := rand.New(rand.NewPCG(seed, 1))
@@ -68,6 +73,7 @@ func simulate(t *testing.T, quoted, news, noted, saved, rebound, wheels *atomic.
 				o.Settings.Diff.View = pick(config.ViewUnified, config.ViewSplit)
 				o.Settings.Start.Markdown = pick(config.MarkdownSource, config.MarkdownRendered)
 				o.Problems = mistakes(rnd.IntN(3))
+				stackedFrom(seed, 60**more)(o)
 			}, func(w *world) {
 				w.rnd = rand.New(rand.NewPCG(seed, 2))
 				s := simulation{world: w, rnd: rnd, paths: simPaths, files: map[string]string{}, other: comment.NewSet(time.Now), deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
@@ -99,10 +105,10 @@ func TestSendSimulation(t *testing.T) {
 	t.Parallel()
 	var sent atomic.Int64
 	t.Run("seeds", func(t *testing.T) {
-		for seed := range 40 * *more {
+		for seed := range 60 * *more {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
-				in(t, widths[seed%3], 40, nil, func(w *world) {
+				in(t, widths[seed%3], 40, stackedFrom(seed, 40**more), func(w *world) {
 					w.rnd = rand.New(rand.NewPCG(seed, 4))
 					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 3)), paths: simPaths, files: map[string]string{}, other: comment.NewSet(time.Now),
 						deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, sending: true, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
@@ -140,10 +146,10 @@ func TestRenderedSimulation(t *testing.T) {
 	}
 	var all, turns, written atomic.Int64
 	t.Run("seeds", func(t *testing.T) {
-		for seed := range 20 * *more {
+		for seed := range 30 * *more {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
-				in(t, widths[seed%3], 30, nil, func(w *world) {
+				in(t, widths[seed%3], 30, stackedFrom(seed, 20**more), func(w *world) {
 					w.rnd = rand.New(rand.NewPCG(seed, 6))
 					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 5)), paths: simNotes, files: map[string]string{}, other: comment.NewSet(time.Now),
 						deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, reading: true, turned: map[string]map[string]string{}, earlier: map[string]bool{}}
@@ -838,7 +844,7 @@ func (s *simulation) nextTurn() string {
 	s.settle()
 	// The word of the new turn can take a row from the diff on a narrow screen.
 	moved := m.layout().diff == room && !reflect.DeepEqual(m.diff.Place(), place)
-	if read && !m.loading() && (m.view != view || m.shown != shown || moved) {
+	if read && !m.loading() && (m.view != view || m.shown != shown && (shown.Path != "" || !m.inStack()) || moved) {
 		s.t.Fatalf("a turn took %s of %+v from the screen, and it shows %s of %+v", shown.Path, view, m.shown.Path, m.view)
 	}
 	return fmt.Sprintf("a turn: %+v", u)
@@ -1007,7 +1013,7 @@ func (s *simulation) quiet() {
 	if len(m.held) > 0 && !m.loading() {
 		s.t.Errorf("the keys %v are still held", m.held)
 	}
-	if m.chosen != m.shown {
+	if m.chosen != m.shown && !m.onHeading() {
 		s.t.Errorf("%s is chosen and %s shown", m.chosen.Path, m.shown.Path)
 	}
 	if m.size.writing || m.size.newColumns || m.size.newRows ||
@@ -1036,7 +1042,8 @@ func (s *simulation) quiet() {
 		}
 		return
 	}
-	if i := slices.IndexFunc(m.state.Files, func(f changes.File) bool { return f.Path == m.shown.Path }); i < 0 || m.state.Files[i] != m.shown {
+	s.stackRight()
+	if i := slices.IndexFunc(m.state.Files, func(f changes.File) bool { return f.Path == m.shown.Path }); !m.onHeading() && (i < 0 || m.state.Files[i] != m.shown) {
 		s.t.Errorf("%s is not shown as it is now", m.shown.Path)
 	}
 	if n := len(m.places); n > len(m.state.Files) {
@@ -1045,7 +1052,30 @@ func (s *simulation) quiet() {
 	// The pane has the file too, and not only the model.
 	s.send(tea.WindowSizeMsg{Width: 200, Height: 60})
 	m.closePopup()
-	s.want(content(m.shown, &changes.Text{}, nil).Name.String())
+	s.want(content(m.chosen, &changes.Text{}, nil).Name.String())
+}
+
+// stackRight fails unless every file that is open and in sight is there as it is
+// now.
+func (s *simulation) stackRight() {
+	s.t.Helper()
+	m := s.m
+	if !m.inStack() {
+		return
+	}
+	k := m.stack
+	if len(k.files) != len(m.state.Files) {
+		s.t.Errorf("%d files are one below another, and %d changed", len(k.files), len(m.state.Files))
+	}
+	for i, f := range k.files {
+		if m.byPath[f.file.Path] != f.file {
+			s.t.Errorf("%s is not as it is now", f.file.Path)
+		}
+		in := k.starts[i+1] > k.top() && k.starts[i] < k.top()+k.height
+		if in && !k.folded[f.file.Path] && (!f.read() || f.on.shown != f.file || f.on.chosen != f.file) {
+			s.t.Errorf("%s is in sight and was not read", f.file.Path)
+		}
+	}
 }
 
 // lastTurnRight fails when what is on the screen is not the last turn, or has

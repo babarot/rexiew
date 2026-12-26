@@ -21,10 +21,10 @@ func TestSearchSimulation(t *testing.T) {
 	t.Parallel()
 	var landed, edited, searched atomic.Int64
 	t.Run("seeds", func(t *testing.T) {
-		for seed := range 20 * *more {
+		for seed := range 30 * *more {
 			t.Run(fmt.Sprint(seed), func(t *testing.T) {
 				t.Parallel()
-				in(t, widths[seed%3], 5+int(seed), nil, func(w *world) {
+				in(t, widths[seed%3], 5+int(seed), stackedFrom(seed, 20**more), func(w *world) {
 					w.rnd = rand.New(rand.NewPCG(seed, 8))
 					s := simulation{world: w, rnd: rand.New(rand.NewPCG(seed, 7)), paths: simPaths, turned: map[string]map[string]string{}, files: map[string]string{}, other: comment.NewSet(time.Now),
 						deleted: map[string]bool{}, sent: map[string]bool{}, quotes: map[string]bool{}, earlier: map[string]bool{}}
@@ -226,9 +226,12 @@ func (s *simulation) lands(n *atomic.Int64) {
 		}
 		s.pass(time.Second)
 		g, any := p.chosen()
+		// The line is one of the file as it is now, which the changes can be behind of.
+		behind := s.m.stack != nil || s.m.away.stack != nil
+		behind = behind && any && s.m.byPath[g.path].New.Text != s.tree.files[g.path]
 		s.send(keyPress("enter"))
 		s.pass(30 * time.Second)
-		if !any || s.m.lines == nil || len(s.m.lines.Rows) == 0 {
+		if !any || behind || s.m.lines == nil || len(s.m.lines.Rows) == 0 {
 			continue
 		}
 		c, _ := s.m.diff.Cursor()

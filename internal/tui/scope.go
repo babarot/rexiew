@@ -157,6 +157,11 @@ func (m *model) lookOn(v comment.View) (cmd tea.Cmd) {
 
 func (m *model) lookAt(v comment.View) tea.Cmd {
 	seen := m.tab == changesTab
+	for _, s := range m.desk.sheets() {
+		if m.stack != nil && s.shown.Path != "" {
+			m.places[s.shown.Path] = s.diff.Place()
+		}
+	}
 	if m.shown.Path != "" && seen {
 		m.places[m.shown.Path] = m.diff.Place()
 	}
@@ -172,6 +177,7 @@ func (m *model) lookAt(v comment.View) tea.Cmd {
 
 	m.view = v
 	m.state, m.err, m.byPath = nil, nil, nil
+	left := m.emptyStack()
 	m.chosen, m.shown, m.lines = changes.File{}, changes.File{}, nil
 	m.list.SetUnknown()
 	if m.noTurn() {
@@ -185,7 +191,7 @@ func (m *model) lookAt(v comment.View) tea.Cmd {
 		next = m.nextUpdate()
 	}
 	if !seen {
-		return next
+		return tea.Batch(left, next)
 	}
 	m.unask()
 	m.forget()
@@ -194,7 +200,7 @@ func (m *model) lookAt(v comment.View) tea.Cmd {
 	m.spin.step = 0
 	m.showNote()
 	m.countComments()
-	return tea.Batch(next, m.waitForSpinner(), m.keepPicture())
+	return tea.Batch(left, next, m.waitForSpinner(), m.keepPicture())
 }
 
 // askBase asks what the branch scope is to compare with: what was chosen in this
