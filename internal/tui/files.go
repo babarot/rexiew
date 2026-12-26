@@ -100,8 +100,8 @@ func newListed(files *git.Listing, o opened, turn int) *allListed {
 	return &allListed{files, o, turn, listpane.Prepare(out, folders...)}
 }
 
-// maxPlaces is how many files of the Files tab the place is kept of. Each holds
-// on to the text of its file.
+// maxPlaces is how many files of the Files tab the place is kept of, and of those one
+// below another. Each holds on to the text of its file.
 const maxPlaces = 32
 
 // all is what is known of all files, for the Files tab. They are listed only

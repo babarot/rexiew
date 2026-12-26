@@ -313,7 +313,7 @@ func TestStackReadsWhatIsSeen(t *testing.T) {
 		w.send(nil)
 		was := read()
 		w.keys("pgdown", "pgdown", "pgdown")
-		if n := read(); n != was {
+		if n := read(); n > was {
 			t.Fatalf("%d folded files were read", n-was)
 		}
 		w.wantSpot("below", w.m.chosen.Path)
@@ -540,4 +540,68 @@ func TestStackHoldsForAComment(t *testing.T) {
 			t.Fatalf("sent %d, %q is written", len(w.rex.got()), d.Text)
 		}
 	}, fives("a.go", "b.go", "c.go")...)
+}
+
+// TestStackLetsGoOfWhatIsFar goes through many files and back: only a few are held at
+// a time, nothing gets another height by that, and where one was is still known.
+func TestStackLetsGoOfWhatIsFar(t *testing.T) {
+	const n = 60
+	var files []changes.File
+	for i := range n {
+		files = append(files, changed(fmt.Sprintf("f%02d.go", i), numbered("line", 40), numbered("line", 40)+"more\n"))
+	}
+	inStack(t, 124, 20, func(w *world) {
+		s := w.m.stack
+		most := 0
+		for range n - 1 {
+			w.keys("f")
+			most = max(most, len(w.m.desk.sheets()))
+		}
+		if s.files[0].on != nil || most > 12 {
+			t.Fatalf("%d files are held at one time, the first at the end: %v", most, s.files[0].on != nil)
+		}
+		if k := len(w.m.places); k > maxPlaces {
+			t.Errorf("the places in %d files are kept", k)
+		}
+		total := s.total()
+		for range 20 {
+			w.keys("F")
+		}
+		if s.total() != total {
+			t.Errorf("%d rows are %d on the way back", total, s.total())
+		}
+	}, files...)
+}
+
+// TestStackComesBackToWhereItWas has the cursor and an open fold be as they were in a
+// file that was let go of.
+func TestStackComesBackToWhereItWas(t *testing.T) {
+	var files []changes.File
+	for i := range 20 {
+		files = append(files, changed(fmt.Sprintf("f%02d.go", i), numbered("line", 40), numbered("line", 40)+"more\n"))
+	}
+	inStack(t, 124, 20, func(w *world) {
+		s := w.m.stack
+		for !w.m.onHeading() {
+			w.keys("k")
+		}
+		w.keys("j", "enter", "j", "j", "j") // the fold at the start is open
+		was, rows := w.spotNow(), s.body(0)
+		if rows < 40 {
+			t.Fatalf("the fold is not open: %d rows", rows)
+		}
+		for range 15 {
+			w.keys("f")
+		}
+		if s.files[0].on != nil || s.body(0) != rows {
+			t.Fatalf("held: %v, %d rows are %d", s.files[0].on != nil, rows, s.body(0))
+		}
+		for range 15 {
+			w.keys("F")
+		}
+		w.wantSpot("back", was)
+		if s.body(0) != rows {
+			t.Errorf("%d rows are %d", rows, s.body(0))
+		}
+	}, files...)
 }
