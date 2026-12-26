@@ -38,12 +38,20 @@ type stack struct {
 	// starts is the row each file starts at, its heading, and at the end how many
 	// rows there are.
 	starts []int
+	// recent are the files whose place was kept when they went out of sight, the
+	// last one at the end.
+	recent []string
 }
 
 // stacked is a file in the stack.
 type stacked struct {
 	file changes.File
-	on   *sheet // nil until its lines are to be seen
+	on   *sheet // nil unless its lines are in sight or not far from it
+	// rows is how many rows its lines took when they were last there, or 0: what is
+	// above does not get another height by going out of sight. been tells that the
+	// cursor was in it since.
+	rows int
+	been bool
 }
 
 // inStack reports whether files are on the screen one below another.
@@ -73,6 +81,8 @@ func (s *stack) body(i int) int {
 		return 0
 	case f.read():
 		return f.on.diff.Rows()
+	case f.rows > 0:
+		return f.rows
 	case why(f.file) != hasLines:
 		return 3
 	}
@@ -222,7 +232,10 @@ func (m *model) stackFiles() tea.Cmd {
 			f = &stacked{}
 		}
 		delete(was, p)
-		if f.file = m.byPath[p]; f.on != nil && f.on == m.sheet {
+		if now := m.byPath[p]; now != f.file {
+			f.file, f.rows = now, 0
+		}
+		if f.on != nil && f.on == m.sheet {
 			at = len(files)
 		}
 		files = append(files, f)
@@ -284,6 +297,7 @@ func (m *model) turnTo(i int) tea.Cmd {
 	m.diff.ClearChoice()
 	s.measure() // the box that was written in is gone
 	top := s.top()
+	s.files[s.at].been = true
 	s.at, s.enters = i, false
 	m.setSheet(m.sheetOf(i))
 	m.pressed = time.Time{}
@@ -526,6 +540,7 @@ func (m *model) readStack() tea.Cmd {
 			more = more || on.shown == f.file
 		}
 	}
+	cmds = append(cmds, m.releaseFar())
 	if s.enters && s.onHead && m.current(m.sheet) {
 		s.enters = false
 		if s.enterable(s.at) {
@@ -545,6 +560,44 @@ func (m *model) readStack() tea.Cmd {
 		cmds = append(cmds, m.arrive())
 	}
 	return tea.Batch(cmds...)
+}
+
+// releaseFar lets go of the sheets far from what is in sight. Every one costs time
+// with each message, and holds its lines. It is further than where files are read,
+// so that going back and forth a little does neither again and again.
+func (m *model) releaseFar() tea.Cmd {
+	s := m.stack
+	top, far := s.top(), 2*s.height
+	var cmds []tea.Cmd
+	for i, f := range s.files {
+		if f.on == nil || i == s.at || s.starts[i+1] > top-far && s.starts[i] < top+s.height+far {
+			continue
+		}
+		if f.read() && m.current(f.on) {
+			f.rows = f.on.diff.Rows()
+		}
+		if f.read() && f.been {
+			m.keepPlace(f)
+		}
+		cmds = append(cmds, m.release(f.on))
+		f.on, f.been = nil, false
+	}
+	s.measure() // of one that was not read again since it changed the height is a guess now
+	return tea.Batch(cmds...)
+}
+
+// keepPlace keeps where one was in a file that goes out of sight. A place holds the
+// lines of its file, so that of the one left the longest ago goes.
+func (m *model) keepPlace(f *stacked) {
+	s, path := m.stack, f.file.Path
+	m.places[path] = f.on.diff.Place()
+	s.recent = append(slices.DeleteFunc(s.recent, func(p string) bool { return p == path }), path)
+	if n := len(s.recent) - maxPlaces; n > 0 {
+		for _, p := range s.recent[:n] {
+			delete(m.places, p)
+		}
+		s.recent = slices.Delete(s.recent, 0, n)
+	}
 }
 
 // entering reports that one is on the way into the lines of a file that is still as
