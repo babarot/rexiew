@@ -12,7 +12,6 @@
    28     }                                       
    29     sum := 0                                
    30     for _, it := range c.items {            
-   31 -     sum += it.Price                       
 ╭ settings ──────────────────────────────────────╮
 │ ▎  theme.mode                         ‹ auto › │
 │    theme.dark                        ‹ mocha › │
@@ -32,6 +31,7 @@
 │    release.check                        ‹ on › │
 │                                                │
 │ Values apply as you change them.               │
+│ Keys and the rest are in config.toml.          │
 │                                                │
 │  save   revert                          close  │
 ╰────────────────────────────────────────────────╯

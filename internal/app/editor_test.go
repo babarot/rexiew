@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/gittest"
 )
 
@@ -278,4 +279,42 @@ func TestProgramSearch(t *testing.T) {
 	if l := p.log(); strings.Contains(l, "morning") || strings.Contains(l, "part") {
 		t.Errorf("the words are in the log:\n%s", l)
 	}
+}
+
+// TestEditorOfTheConfig opens the config file from the settings: in the terminal
+// of rexiew in Rex too, with the mistakes and the keys of it there afterwards.
+func TestEditorOfTheConfig(t *testing.T) {
+	t.Parallel()
+	s, home := newSession(t, 1), t.TempDir()
+	path := filepath.Join(home, ".config", "rexiew", "config.toml")
+	args := fakeEditor(t, s.dir, "vi", "echo EDITING; read x; printf '[keys]\\nsedn = [\"x\"]\\nsettings = [\"X\"]\\n' > \"$2\"")
+	p := startWith(t, append(s.env(), "EDITOR=vi"), repository(t), home)
+	p.wants("good morning")
+	p.types(",e")
+	p.wants("EDITING")
+	if got, want := p.waitsForFile(args), "[+1]["+path+"]"; got != want {
+		t.Errorf("the editor got %q, want %q", got, want)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != config.NewFile {
+		t.Errorf("the file is %q, %v", b, err)
+	}
+	p.types("\r")
+	p.wants("keys.sedn: not an action")
+	if s.read("split") != "" {
+		t.Error("the editor got a pane")
+	}
+	if err := os.Remove(args); err != nil {
+		t.Fatal(err)
+	}
+	p.types("e")
+	if got, want := p.waitsForFile(args), "[+2]["+path+"]"; got != want {
+		t.Errorf("the editor got %q, want %q", got, want)
+	}
+	p.wants("EDITING")
+	p.types("\r")
+	p.wants("good morning", "keys.sedn")
+	p.types("\x1b")
+	p.wants("X settings")
+	p.types("q")
+	p.ends()
 }

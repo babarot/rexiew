@@ -735,15 +735,15 @@ func TestOpenEditor(t *testing.T) {
 		}
 		w.toLine("return true")
 		w.keys("e")
-		last(edited{"cart/cart.go", 42})
+		last(edited{inEditor{path: "cart/cart.go", line: 42}})
 		w.want("opened cart/cart.go:42")
 		w.toLine("sum += it.Price") // which was deleted
 		w.keys("e")
-		last(edited{"cart/cart.go", 31})
+		last(edited{inEditor{path: "cart/cart.go", line: 31}})
 		w.clickOn("⋯ 20 unmodified")
 		w.keys("h")
 		w.keys("e")
-		last(edited{"cart/cart.go", 1})
+		last(edited{inEditor{path: "cart/cart.go", line: 1}})
 
 		w.desk.err = fmt.Errorf("open: %w", ErrFileGone)
 		w.keys("e")

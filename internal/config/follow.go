@@ -87,6 +87,15 @@ func (f *Follower) Save(ctx context.Context, changes []Change) (File, error) {
 	return f.take(version{src: src}, loaded(src, nil)), nil
 }
 
+// Read reads the file now, without the wait that Next has for one that may be
+// half written. It is for when its editor has ended. Next does not tell of it
+// again.
+func (f *Follower) Read() File {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.take(f.look())
+}
+
 func (f *Follower) look() (version, File) {
 	src, err := read(f.path)
 	switch {

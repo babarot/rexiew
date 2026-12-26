@@ -86,7 +86,7 @@ func (s *simulation) setting() string {
 		if _, ok := m.over.(*settingsPopup); !ok {
 			break
 		}
-		k := []string{"j", "j", "j", "k", "l", "enter", "left", "right", "pgdown", "s", "r", "y", "esc"}[s.rnd.IntN(13)]
+		k := []string{"j", "j", "j", "k", "l", "enter", "left", "right", "pgdown", "s", "r", "y", "e", "esc"}[s.rnd.IntN(14)]
 		what += " " + k
 		s.take(keyPress(k))
 		if s.rnd.IntN(4) == 0 {

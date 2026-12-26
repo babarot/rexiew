@@ -76,9 +76,10 @@ const (
 	// These two are read only in the list of keys.
 	FoldSection Action = "fold-section"
 	ScrollPage  Action = "scroll-page"
-	// These two are read only in the settings.
+	// These are read only in the settings.
 	SaveSettings   Action = "save-settings"
 	RevertSettings Action = "revert-settings"
+	EditConfig     Action = "edit-config"
 	// DismissAll is read only in the list of comments.
 	DismissAll Action = "dismiss-all"
 )
@@ -223,7 +224,7 @@ func Fixed() []FixedKey {
 // settingsKeys are the keys that are fixed in the settings. The letters that
 // scroll to the side in the diff change a value there as well.
 var settingsKeys = []FixedKey{
-	{Key: "s", Action: SaveSettings}, {Key: "r", Action: RevertSettings},
+	{Key: "s", Action: SaveSettings}, {Key: "r", Action: RevertSettings}, {Key: "e", Action: EditConfig},
 	{Key: "left", Action: ScrollLeft}, {Key: "right", Action: ScrollRight},
 }
 

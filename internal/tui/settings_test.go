@@ -15,6 +15,7 @@ import (
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/config"
 	"github.com/babarot/rexiew/internal/forge"
+	"github.com/babarot/rexiew/internal/tui/keymap"
 )
 
 // conf is a real config file, which a test can make fail or slow to save.
@@ -105,7 +106,7 @@ func TestSettings(t *testing.T) {
 		}
 		before := row()
 		w.clickOn(", settings")
-		w.want("Values apply as you change them.", "↑↓ move  ←→ change  s save  r revert  esc close")
+		w.want("Values apply as you change them.", "↑↓ move  ←→ change  s save  r revert  e edit file  esc close")
 		if row() != before {
 			t.Error("what is behind the popup lost its colors")
 		}
@@ -554,4 +555,110 @@ func TestSettingsBetweenPresses(t *testing.T) {
 			t.Errorf("sent %+v, %d times enter", w.rex.got(), w.rex.enters)
 		}
 	})
+}
+
+// TestEditConfig opens the config file from the settings, at its first mistake,
+// and has what it is afterwards at once.
+func TestEditConfig(t *testing.T) {
+	t.Parallel()
+	in(t, 100, 40, nil, func(w *world) {
+		w.files(shop()...)
+		last := func(line int) {
+			t.Helper()
+			if got, want := w.desk.files[len(w.desk.files)-1], (edited{inEditor{line: line}}); got != want {
+				t.Errorf("the editor got %+v, want %+v", got, want)
+			}
+		}
+		w.desk.run = &handed{}
+		w.keys(",", "j", "j", "j", "l") // tried, and not saved
+		w.desk.run.runs = func() {
+			if err := os.WriteFile(w.conf.path, []byte("[keys]\nsend = [\"x\"]\n\n[diff]\nsigns = 1\nwarp = true\n"), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+		w.keys("e")
+		last(1)
+		w.want("opened ~/config.toml:1", "config.toml has 2 errors", "diff.signs: must be true or false", "1 setting not saved")
+		if w.desk.taken != 1 {
+			t.Error("the editor did not get the terminal")
+		}
+
+		w.desk.run.runs = func() {
+			if err := os.WriteFile(w.conf.path, []byte("[keys]\nsend = [\"x\"]\n"), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+		w.clickOn(" edit ")
+		last(5)
+		w.wantNot("errors")
+		w.pass(2 * time.Second)
+		if got := w.m.settings.Keys.Bound(keymap.Send); len(got) != 1 || got[0] != "x" {
+			t.Errorf("the key to send is %q", got)
+		}
+
+		// An editor that fails can have saved before.
+		w.desk.run.err = errors.New("exit status 1")
+		w.desk.run.runs = func() {
+			if err := os.WriteFile(w.conf.path, []byte("[diff]\nsigns = 1\n"), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+		w.keys("e")
+		w.want("editor: exit status 1", "config.toml has 1 error")
+
+		// It takes a moment to open, and the key can be held down.
+		n := len(w.desk.files)
+		w.desk.wait = time.Second
+		w.keys("e", "e", "s")
+		w.pass(2 * time.Second)
+		if got := len(w.desk.files) - n; got != 1 {
+			t.Errorf("%d editors were opened", got)
+		}
+	})
+}
+
+// TestEditOnANarrowScreen has no button there, and the key all the same.
+func TestEditOnANarrowScreen(t *testing.T) {
+	t.Parallel()
+	in(t, 50, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.keys(",")
+		w.want(" save   revert ", "Keys and the rest are in config.toml.")
+		w.wantNot(" edit ")
+		w.keys("e")
+		if n := len(w.desk.files); n != 1 {
+			t.Errorf("%d editors were opened", n)
+		}
+	})
+}
+
+// TestEditRefused tells of a config file that cannot be written, and opens no
+// editor for it.
+func TestEditRefused(t *testing.T) {
+	t.Parallel()
+	for _, width := range []int{170, 100, 50} {
+		in(t, width, 40, nil, func(w *world) {
+			w.files(shop()...)
+			w.desk.run = &handed{}
+			w.desk.err = &config.Unwritable{Path: "/nix/store/0123456789-home-manager-files/.config/rexiew/config.toml", Err: config.ErrNix}
+			w.keys(",", "e")
+			golden(t, fmt.Sprintf("settings-edit-refused-%d", width), w.text())
+			w.keys("y") // there is nothing to copy
+			if len(w.copied) > 0 || w.desk.taken > 0 {
+				t.Errorf("copied %q, and the terminal was given away %d times", w.copied, w.desk.taken)
+			}
+			w.keys("esc")
+			w.want("Keys and the rest are in config.toml.")
+
+			w.desk.err = &config.Unwritable{Path: "/etc/config.toml", Err: errors.New("permission denied")}
+			w.keys("e")
+			w.want("/etc/config.toml")
+			w.wantNot("Nix")
+			w.clickOn(" back ")
+			w.want("theme.mode")
+			w.desk.err = errors.New("no editor")
+			w.keys("e")
+			w.want("editor: no editor", "theme.mode")
+		})
+	}
 }

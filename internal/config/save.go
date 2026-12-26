@@ -299,6 +299,21 @@ func Fragment(changes []Change) string {
 	return b.String()
 }
 
+// Editable tells why the config file at path cannot be changed in an editor, as
+// an *Unwritable when that is about writing it. One that is not there can be when
+// it can be made.
+func Editable(path string) error {
+	real, err := resolve(path)
+	if err != nil {
+		return err
+	}
+	_, err = os.Stat(real)
+	if err := writable(real, !errors.Is(err, fs.ErrNotExist)); err != nil {
+		return &Unwritable{real, err}
+	}
+	return nil
+}
+
 // Init writes a config file without settings at path, unless something is
 // there already. wrote tells which.
 func Init(path string) (wrote bool, err error) {

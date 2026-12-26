@@ -66,7 +66,7 @@ func runUninstall(args []string, env xdg.Env, stdout, stderr io.Writer) int {
 	if !ok {
 		return code
 	}
-	if !printSteps(install.Uninstall(paths, config.NewFile), stdout, stderr) {
+	if !printSteps(install.Uninstall(paths, config.NewFile, config.FirstNewFile), stdout, stderr) {
 		return exitError
 	}
 	fmt.Fprintln(stdout, "\nNow run rex config reload.")
