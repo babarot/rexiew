@@ -110,10 +110,7 @@ func (f *finder) Search(ctx context.Context, words string, most int, patience ti
 }
 
 // edited is a file that was opened in the editor.
-type edited struct {
-	path string
-	line int
-}
+type edited struct{ inEditor }
 
 // desktop is the editor of the user. When run is set it needs the terminal.
 type desktop struct {
@@ -126,10 +123,18 @@ type desktop struct {
 }
 
 func (d *desktop) Open(_ context.Context, path string, line int) (Handover, error) {
+	return d.open(inEditor{path: path, line: line})
+}
+
+func (d *desktop) OpenConfig(_ context.Context, line int) (Handover, error) {
+	return d.open(inEditor{line: line})
+}
+
+func (d *desktop) open(o inEditor) (Handover, error) {
 	time.Sleep(d.wait)
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.files = append(d.files, edited{path, line})
+	d.files = append(d.files, edited{o})
 	if d.run == nil || d.err != nil {
 		return nil, d.err
 	}
@@ -141,12 +146,24 @@ func (d *desktop) back() tea.Msg {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	o := d.files[len(d.files)-1]
-	return editedMsg{o.path, o.line, d.run.Run()}
+	if o.path == "" {
+		o.from = &settingsPopup{}
+	}
+	return editedMsg{o.inEditor, d.run.Run()}
 }
 
-type handed struct{ err error }
+type handed struct {
+	err error
+	// runs is what the editor does, or nil.
+	runs func()
+}
 
-func (h *handed) Run() error          { return h.err }
+func (h *handed) Run() error {
+	if h.runs != nil {
+		h.runs()
+	}
+	return h.err
+}
 func (h *handed) SetStdin(io.Reader)  {}
 func (h *handed) SetStdout(io.Writer) {}
 func (h *handed) SetStderr(io.Writer) {}

@@ -393,3 +393,32 @@ func TestInit(t *testing.T) {
 		t.Error(fmt.Sprint(wrote, err))
 	}
 }
+
+func TestEditable(t *testing.T) {
+	dir := t.TempDir()
+	at := func(name string) string { return filepath.Join(dir, name) }
+	write(t, at("there"), "")
+	write(t, at("fixed"), "")
+	if err := os.Chmod(at("fixed"), 0o444); err != nil {
+		t.Fatal(err)
+	}
+	for name, to := range map[string]string{"link": "fixed", "nowhere": "none"} {
+		if err := os.Symlink(at(to), at(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"there", "new/config.toml"} {
+		if err := Editable(at(name)); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := Editable(at("nowhere")); !errors.Is(err, errDangling) {
+		t.Errorf("a link to nothing gives %v", err)
+	}
+	if os.Getuid() == 0 {
+		t.Skip("root can write to every file")
+	}
+	if u, ok := errors.AsType[*Unwritable](Editable(at("link"))); !ok || filepath.Base(u.Path) != "fixed" {
+		t.Errorf("a file that is read only gives %+v", u)
+	}
+}

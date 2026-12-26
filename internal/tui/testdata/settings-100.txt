@@ -18,10 +18,10 @@
 │   33  33       return sum, nil           │    release.check                              ‹ on › ││
 │   34  34   }                             │                                                      ││
 │       35 +                               │ Values apply as you change them.                     ││
-│       36 + // Remove takes the item with │                                                      ││
-│            reports whether               │  save   revert                                close  ││
-│       37 + // the cart had the item.     ╰──────────────────────────────────────────────────────╯│
-│       38 + func (c *Cart) Remove(sku string) bool {                     │ │                      │
+│       36 + // Remove takes the item with │ Keys and the rest are in config.toml.                ││
+│            reports whether               │                                                      ││
+│       37 + // the cart had the item.     │  save   revert   edit                         close  ││
+│       38 + func (c *Cart) Remove(sku stri╰──────────────────────────────────────────────────────╯│
 │       39 +     for i, it := range c.items {                             │ │                      │
 │       40 +         if it.SKU == sku {                                   │ │                      │
 │       41 +             c.items = append(c.items[:i], c.items[i+1:]...)  │ │                      │
@@ -37,4 +37,4 @@
 │                                                                         │ │                      │
 │                                                                         │ │                      │
 ╰─────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────╯
- ↑↓ move  ←→ change  s save  r revert  esc close                                                    
+ ↑↓ move  ←→ change  s save  r revert  e edit file  esc close                                       

@@ -98,9 +98,9 @@ func TestLookup(t *testing.T) {
 		{"v", InCommits, Select}, {"v", InPopup, ""}, {"j", InCommits, Down}, {"c", InCommits, ""},
 		{"j", InFilter, ""}, {"down", InFilter, Down}, {"pgup", InFilter, PageUp}, {"down", InText, ""},
 		{"q", InFilter, ""}, {"tab", InFilter, ""}, {"esc", InFilter, Escape}, {"ctrl+u", InFilter, ""},
-		// The settings change a value to the side, and have two letters of their own.
+		// The settings change a value to the side, and have letters of their own.
 		{"l", InSettings, ScrollRight}, {"left", InSettings, ScrollLeft}, {"j", InSettings, Down}, {",", InSettings, Settings},
-		{"s", InSettings, SaveSettings}, {"r", InSettings, RevertSettings}, {"y", InSettings, Copy}, {"c", InSettings, ""},
+		{"s", InSettings, SaveSettings}, {"r", InSettings, RevertSettings}, {"e", InSettings, EditConfig}, {"y", InSettings, Copy}, {"c", InSettings, ""},
 		{"Y", InDiff, ""}, {"", InDiff, ""},
 	} {
 		got, ok := m.Lookup(tt.key, tt.in)

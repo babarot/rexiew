@@ -24,10 +24,10 @@
 │       39 +     for i, it := range c.items│    release.check                              ‹ on › ││
 │       40 +         if it.SKU == sku {    │                                                      ││
 │       41 +             c.items = append(c│ 2 settings not saved.                                ││
-│       42 +             return true       │                                                      ││
-│       43 +         }                     │  save   revert                                close  ││
-│       44 +     }                         ╰──────────────────────────────────────────────────────╯│
-│       45 +     return false                                             │ │                      │
+│       42 +             return true       │ Keys and the rest are in config.toml.                ││
+│       43 +         }                     │                                                      ││
+│       44 +     }                         │  save   revert   edit                         close  ││
+│       45 +     return false              ╰──────────────────────────────────────────────────────╯│
 │       46 + }                                                            │ │                      │
 │                                                                         │ │                      │
 │                                                                         │ │                      │
@@ -37,4 +37,4 @@
 │                                                                         │ │                      │
 │                                                                         │ │                      │
 ╰─────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────╯
- ↑↓ move  ←→ change  s save  r revert  esc close                                                    
+ ↑↓ move  ←→ change  s save  r revert  e edit file  esc close                                       

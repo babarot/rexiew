@@ -21,9 +21,11 @@ type settingsPopup struct {
 	m *model
 	pickList
 	width, height int
-	// refused is why the file could not be written, while the popup shows what to
-	// put in it by hand. top is the first row of that in sight.
+	// refused is why the file cannot be written, while the popup tells that. It
+	// was to be edited then, or else saved, and the popup shows what to put in it
+	// by hand. top is the first row of that in sight.
 	refused *config.Unwritable
+	editing bool
 	top     int
 }
 
@@ -36,12 +38,21 @@ func (m *model) openSettings() {
 	m.openPopup(p)
 }
 
+// refuse has the popup tell why the file cannot be written.
+func (p *settingsPopup) refuse(u *config.Unwritable, editing bool) {
+	p.refused, p.editing, p.top = u, editing, 0
+}
+
 func (p *settingsPopup) keys() keymap.Place { return keymap.InSettings }
 
 func (p *settingsPopup) hints() []hint {
 	m, in := p.m, p.keys()
 	if p.refused != nil {
-		return []hint{m.hint(keymap.Copy, in, text.Const("copy")), m.hint(keymap.Escape, in, text.Const("back"))}
+		back := m.hint(keymap.Escape, in, text.Const("back"))
+		if p.editing {
+			return []hint{back}
+		}
+		return []hint{m.hint(keymap.Copy, in, text.Const("copy")), back}
 	}
 	esc := m.hint(keymap.Escape, in, text.Const("close"))
 	if m.narrow() {
@@ -52,16 +63,19 @@ func (p *settingsPopup) hints() []hint {
 		out = append(out, hint{key: text.Clean(k).Line(), what: text.Const("move")})
 	}
 	return append(out, hint{key: text.Clean(m.moveKeys(keymap.ScrollLeft, keymap.ScrollRight, in)).Line(), what: text.Const("change")},
-		m.hint(keymap.SaveSettings, in, text.Const("save")), m.hint(keymap.RevertSettings, in, text.Const("revert")), esc)
+		m.hint(keymap.SaveSettings, in, text.Const("save")), m.hint(keymap.RevertSettings, in, text.Const("revert")),
+		m.hint(keymap.EditConfig, in, text.Const("edit file")), esc)
 }
 
 func (p *settingsPopup) do(a keymap.Action) tea.Cmd {
 	if p.refused != nil {
 		switch a {
 		case keymap.Escape, keymap.Quit:
-			p.refused = nil
+			p.refused, p.editing = nil, false
 		case keymap.Copy:
-			return p.copy()
+			if !p.editing {
+				return p.copy()
+			}
 		case keymap.Down:
 			p.scroll(1)
 		case keymap.Up:
@@ -80,6 +94,8 @@ func (p *settingsPopup) do(a keymap.Action) tea.Cmd {
 		return p.save()
 	case keymap.RevertSettings:
 		return p.m.revertSettings()
+	case keymap.EditConfig:
+		return p.edit()
 	default:
 		move(p, a)
 	}
@@ -151,7 +167,7 @@ func (p *settingsPopup) need(w int) int {
 
 func (p *settingsPopup) arrange(w, h int) {
 	p.width, p.height = max(w, 0), max(h, 0)
-	if len(p.m.settings.unsaved()) == 0 {
+	if !p.editing && len(p.m.settings.unsaved()) == 0 {
 		p.refused = nil // the file has them by now
 	}
 	p.size(p.height - len(p.shownFoot()) - len(p.shownMistakes()))
@@ -168,6 +184,9 @@ func (p *settingsPopup) scrollHand() {
 // foot is what is below the rows. A popup that has too little room for the rows
 // has the buttons alone, which are its last row.
 func (p *settingsPopup) foot() []draw.Line {
+	if p.refused != nil && p.editing {
+		return []draw.Line{{}, {}}
+	}
 	if p.refused != nil {
 		return []draw.Line{{}, p.m.noteRow(text.Const("Until then they last until rexiew quits.")), {}, {}}
 	}
@@ -175,7 +194,7 @@ func (p *settingsPopup) foot() []draw.Line {
 	if n := len(p.m.settings.unsaved()); n > 0 {
 		note = text.Concat(settingsOf(n), text.Const(" not saved."))
 	}
-	return []draw.Line{{}, p.m.noteRow(note), {}, {}}
+	return []draw.Line{{}, p.m.noteRow(note), p.m.noteRow(text.Const("Keys and the rest are in config.toml.")), {}, {}}
 }
 
 // rest is how high the rest is.
@@ -247,7 +266,8 @@ func (p *settingsPopup) wrapped(w int, s draw.Style, mark, t text.Line) []draw.L
 	return out
 }
 
-// byHand is what the popup tells when the file cannot be written.
+// byHand is what the popup tells when the file cannot be written: why, and what
+// to do instead.
 func (p *settingsPopup) byHand(w int) []draw.Line {
 	in := p.m.theme.Plain
 	plain := draw.Style{Ink: in.Text, Ground: in.Ground}
@@ -260,6 +280,13 @@ func (p *settingsPopup) byHand(w int) []draw.Line {
 	out := p.wrapped(w, plain, text.Line{}, text.Concat(text.Const("config.toml cannot be written: "),
 		text.Clean(p.refused.Err.Error()).Line(), text.Const(".")))
 	out = append(out, p.wrapped(w, faint, text.Line{}, text.Name(p.refused.Path))...)
+	if p.editing {
+		if errors.Is(p.refused.Err, config.ErrNix) {
+			out = append(append(out, draw.Line{}), p.wrapped(w, plain, text.Line{}, text.Const("Change it in your Nix config. What can be set there:"))...)
+			out = append(out, p.wrapped(w, value, text.Const("  "), text.Const("rexiew config reference"))...)
+		}
+		return out
+	}
 	out = append(append(out, draw.Line{}), p.wrapped(w, plain, text.Line{}, what)...)
 	for l := range strings.Lines(strings.TrimSpace(config.Fragment(p.m.settings.unsaved()))) {
 		s := value
@@ -279,6 +306,9 @@ func (p *settingsPopup) view() ([]draw.Run, []draw.Line, draw.Places) {
 	var places draw.Places
 	if p.refused != nil {
 		title = text.Const("save settings")
+		if p.editing {
+			title = text.Const("edit config.toml")
+		}
 		all, room := p.byHand(p.width), p.handRows()
 		top := min(p.top, len(all))
 		out = slices.Clone(all[top:min(top+room, len(all))])
@@ -363,7 +393,10 @@ func valueName(v any) text.Line {
 // buttons are the last row.
 func (p *settingsPopup) buttons() (draw.Line, draw.Places) {
 	m, t := p.m, p.m.theme
-	left := []draw.Label{draw.Button(text.Const("copy"), t.ButtonMain, keymap.Copy)}
+	var left []draw.Label
+	if !p.editing {
+		left = append(left, draw.Button(text.Const("copy"), t.ButtonMain, keymap.Copy))
+	}
 	last := text.Const("back")
 	if p.refused == nil {
 		save, revert := t.ButtonMain, t.Button
@@ -371,7 +404,8 @@ func (p *settingsPopup) buttons() (draw.Line, draw.Places) {
 			save, revert = t.ButtonFaint, t.ButtonFaint
 		}
 		left = []draw.Label{draw.Button(text.Const("save"), save, keymap.SaveSettings), m.label(text.Const(" "), nil, false, ""),
-			draw.Button(text.Const("revert"), revert, keymap.RevertSettings)}
+			draw.Button(text.Const("revert"), revert, keymap.RevertSettings), m.label(text.Const(" "), nil, false, ""),
+			draw.Button(text.Const("edit"), t.Button, keymap.EditConfig)}
 		last = text.Const("close")
 	}
 	l, places := m.pen.Labels(left...)

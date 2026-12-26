@@ -31,8 +31,13 @@ const FileName = "config.toml"
 // SchemaURL is the JSON Schema of the config file, for editors.
 const SchemaURL = "https://raw.githubusercontent.com/babarot/rexiew/main/docs/config.schema.json"
 
-// NewFile is a config file with no settings in it.
-const NewFile = "#:schema " + SchemaURL + "\n"
+const (
+	// FirstNewFile is what NewFile was in v0.1.0.
+	FirstNewFile = "#:schema " + SchemaURL + "\n"
+	// NewFile is a config file with no settings in it. It says where to find the
+	// names of them, for an editor that does not know the schema.
+	NewFile = FirstNewFile + "# All settings and keys, with their defaults:\n#   rexiew config reference\n"
+)
 
 // maxBytes is more than any config file needs. Finding the places in a much
 // larger one would keep the screen waiting.

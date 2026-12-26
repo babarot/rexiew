@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	testConfig  = "#:schema https://example.com/schema.json\n"
+	testConfig  = oldConfig + "# More of it.\n"
+	oldConfig   = "#:schema https://example.com/schema.json\n"
 	testProgram = "/opt/bin/rexiew"
 )
 
@@ -97,7 +98,7 @@ func (h home) install() string {
 
 func (h home) uninstall() string {
 	s := installer{store: h.store}
-	s.uninstall(h.Paths, testConfig)
+	s.uninstall(h.Paths, []string{testConfig, oldConfig})
 	return h.said(s.steps)
 }
 
@@ -164,6 +165,15 @@ func TestInstallAndUninstall(t *testing.T) {
 			want(t, h.uninstall(), "rexiew.lua is not there")
 		})
 	}
+}
+
+// The config file of an earlier version has no settings in it either.
+func TestUninstallAnOldConfig(t *testing.T) {
+	h := newHome(t)
+	h.install()
+	h.write(h.Config, oldConfig)
+	want(t, h.uninstall(), "removed ~/.config/rexiew/config.toml")
+	h.is(h.Config, "")
 }
 
 // What is set in the added line stays on an update, and is shown when it is

@@ -147,7 +147,7 @@ The mouse works as well: a double click comments on a line, and a drag over the 
 
 ## Settings
 
-`,` opens the settings one changes most. A value applies at once, and `s` saves it.
+`,` opens the settings one changes most. A value applies at once, and `s` saves it. `e` opens the config file in your editor, for the keys and all else.
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/demo/settings-light.gif">

@@ -194,3 +194,25 @@ func TestFollowerSaves(t *testing.T) {
 		<-done
 	})
 }
+
+// TestFollowRead reads the file at once, and has Next not tell of it again.
+func TestFollowRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	write(t, path, "diff.scrolloff = 5")
+	synctest.Test(t, func(t *testing.T) {
+		follower, before := Follow(path)
+		write(t, path, "diff.scrolloff = 6\ndiff.signs = 1")
+		f := follower.Read()
+		if f.Settings.Diff.ScrollOff != 6 || f.Problems.Errors() != 1 || f.Reading <= before.Reading {
+			t.Errorf("it is %+v", f)
+		}
+		if again := follower.Read(); again.Settings.Diff.ScrollOff != 6 || again.Problems.Errors() != 1 {
+			t.Errorf("read twice it is %+v", again)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if f, err := follower.Next(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("it is told of again: %+v, %v", f, err)
+		}
+	})
+}

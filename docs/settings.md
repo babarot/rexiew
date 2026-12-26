@@ -10,11 +10,13 @@ A rexiew that runs follows the file, so a change is there without a restart, for
 
 Only the values that you changed are written. Your comments and everything else in the file stay. When the file cannot be written, as one in the Nix store, rexiew shows the lines to put in by hand.
 
+`e` opens the file in your editor, for the keys and all else that is not on the screen. It makes the file when there is none, and goes to the first mistake when there is one. An editor without a window of its own takes the terminal until you close it, and the settings are there again then, with what the file has now.
+
 ## On the command line
 
 | Command | What it does |
 |---|---|
-| `rexiew config init` | writes a file with no settings, whose first line lets an editor that knows JSON Schema complete and check it |
+| `rexiew config init` | writes a file with no settings, whose first line lets an editor complete and check it when it has a language server for TOML that reads `#:schema` |
 | `rexiew config edit` | opens the file in your editor, and checks it afterwards |
 | `rexiew config check` | prints the mistakes in the file, and exits with 1 when there are any. It takes the path of another file too. |
 | `rexiew config show` | prints the settings in effect, or with `--diff` those that differ from the defaults |

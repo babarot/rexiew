@@ -246,6 +246,8 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		return m.onEditor(msg)
 	case editedMsg:
 		return m.onEdited(msg)
+	case readConfigMsg:
+		return m.takeConfig(msg.file)
 	case followedMsg:
 		return m.onFollowed(msg)
 	case lookedMsg:

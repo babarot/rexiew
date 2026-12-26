@@ -39,6 +39,29 @@ type editors struct {
 	// ctx is that of the program: an editor goes on after the call that opened
 	// it.
 	ctx context.Context
+	// config is the path of the config file.
+	config string
+}
+
+// OpenConfig opens the config file, making it first when there is none. An
+// editor without a window has the terminal of rexiew in Rex too: the screen has
+// nothing to show beside it, and is to tell of the mistakes once it has ended.
+func (e *editors) OpenConfig(ctx context.Context, line int) (tui.Handover, error) {
+	c, err := e.command(ctx, e.config, line)
+	if err != nil {
+		return nil, err
+	}
+	if err := config.Editable(e.config); err != nil {
+		return nil, err
+	}
+	if _, err := config.Init(e.config); err != nil {
+		return nil, fmt.Errorf("config.toml is not written: %w", err)
+	}
+	cmd := run.Cmd{Name: "/bin/sh", Args: []string{"-c", c.Script}, Dir: filepath.Dir(e.config), Env: append(e.environ(), c.Vars[:]...), What: c.Program}
+	if c.Window {
+		return nil, run.Start(ctx, cmd, settle)
+	}
+	return &lentTerminal{run.InTerminal(e.ctx, cmd), e.lent}, nil
 }
 
 func (e *editors) Open(ctx context.Context, path string, line int) (tui.Handover, error) {

@@ -99,10 +99,14 @@ type ConfigFile interface {
 	// Save makes the changes in the file, and gives it as it is then. An error is
 	// a *config.Unwritable when the user has to do it.
 	Save(ctx context.Context, changes []config.Change) (config.File, error)
+	// Read gives the file as it is now, which Next does not tell of again.
+	Read() config.File
 }
 
 type (
-	configMsg      struct{ file config.File }
+	configMsg struct{ file config.File }
+	// readConfigMsg has the file as its editor left it.
+	readConfigMsg  struct{ file config.File }
 	savedConfigMsg struct {
 		p       *settingsPopup
 		changes []config.Change
@@ -297,7 +301,7 @@ func (m *model) onSavedConfig(msg savedConfigMsg) tea.Cmd {
 		m.log.Warn("cannot save the settings", logging.KeyError, msg.err)
 		u, byHand := errors.AsType[*config.Unwritable](msg.err)
 		if byHand && open {
-			msg.p.refused, msg.p.top = u, 0
+			msg.p.refuse(u, false)
 			return nil
 		}
 		return m.say(text.Concat(text.Const("not saved: config.toml: "), text.Clean(msg.err.Error()).Line()))

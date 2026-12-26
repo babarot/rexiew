@@ -134,7 +134,7 @@ func TestConfigEdit(t *testing.T) {
 	p.wants("EDITING")
 	p.types("maybe\r")
 	// Not by the screen, where a long path is broken into lines.
-	p.wantsWritten("config.toml:2:13: not TOML")
+	p.wantsWritten("config.toml:4:13: not TOML")
 	p.wantsWritten("1 error, 0 warnings")
 	if got, want := p.waitsForFile(args), "[-u][+1]["+path+"]"; got != want {
 		t.Errorf("the editor got %s, want %s", got, want)

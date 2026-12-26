@@ -4,7 +4,6 @@
    22   // line 22                                
    23   // line 23                                
 ▎  24 - // Total adds up the prices of the items. 
-   24 + // Total adds up the price times the qua… 
 ╭ settings ──────────────────────────────────────╮
 │ config.toml has 2 errors; these are not used:  │
 │ • theme.dark: must be a dark theme, one of     │
@@ -31,8 +30,9 @@
 │    release.check                        ‹ on › │
 │                                                │
 │ 2 settings not saved.                          │
+│ Keys and the rest are in config.toml.          │
 │                                                │
-│  save   revert                          close  │
+│  save   revert   edit                   close  │
 ╰────────────────────────────────────────────────╯
 ──────────────────────────────────────────────────
  esc close                                        

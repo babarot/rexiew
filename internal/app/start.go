@@ -93,7 +93,7 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 	if err != nil {
 		log.Warn("cannot read how the screen was left", logging.KeyError, err)
 	}
-	editors := &editors{repo: repo, env: environ, settings: file.Settings, lent: lent, ctx: ctx}
+	editors := &editors{repo: repo, env: environ, settings: file.Settings, lent: lent, ctx: ctx, config: configPath}
 	colors := highlight.New()
 	web := newBrowser(environ, func() string { return file.Settings().Open.URL })
 	o := tui.Options{

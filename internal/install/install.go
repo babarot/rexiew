@@ -241,14 +241,15 @@ func (s *installer) writeConfig(path, config string) {
 }
 
 // Uninstall takes out what Install added: the line of init.lua, then the
-// module, and the config file while it is still config, as Install wrote it.
-func Uninstall(p Paths, config string) []Step {
+// module, and the config file while it is still one of configs, as Install wrote
+// it, now or in an earlier version.
+func Uninstall(p Paths, configs ...string) []Step {
 	s := installer{store: nixStore}
-	s.uninstall(p, config)
+	s.uninstall(p, configs)
 	return s.steps
 }
 
-func (s *installer) uninstall(p Paths, config string) {
+func (s *installer) uninstall(p Paths, configs []string) {
 	if s.removeLoad(p.Init) {
 		if other, line, found := usedElsewhere(p); found {
 			s.fail("%s stays: %s names rexiew on line %d, and if it loads it, Rex would stop there without it. Take that out, and run this again", p.Module, other, line)
@@ -258,7 +259,7 @@ func (s *installer) uninstall(p Paths, config string) {
 	} else {
 		s.fail("%s stays: init.lua may load it, and without it Rex would then take none of its settings", p.Module)
 	}
-	s.removeConfig(p.Config, config)
+	s.removeConfig(p.Config, configs)
 }
 
 // removeLoad reports whether init.lua no longer needs the module.
@@ -343,14 +344,14 @@ func (s *installer) removeModule(path string) {
 	}
 }
 
-func (s *installer) removeConfig(path, config string) {
+func (s *installer) removeConfig(path string, configs []string) {
 	f, err := open(path)
 	switch {
 	case err != nil:
 		s.done("%s stays: %v", path, err)
 	case !f.exists:
 		// Nothing to say: it was not needed.
-	case f.text != config || f.linked:
+	case !slices.Contains(configs, f.text) || f.linked:
 		s.done("%s has your settings, and stays", path)
 	default:
 		if err := f.remove(); err != nil {
