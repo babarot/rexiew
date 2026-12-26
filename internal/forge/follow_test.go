@@ -324,3 +324,40 @@ func TestFollowerRandom(t *testing.T) {
 		}
 	}
 }
+
+// TestFollowerSoon reads more often for a while after a change of the branch, and
+// only as long as it has no pull request.
+func TestFollowerSoon(t *testing.T) {
+	f, pr := followed(t)
+	next := func(what string, now, want time.Duration) {
+		t.Helper()
+		s, at := f.Tick(date(0).Add(now), true)
+		step(t, what, s, Step{})
+		if !at.Equal(date(0).Add(want)) {
+			t.Fatalf("%s: the next is at %v, want %v after the start", what, at, want)
+		}
+	}
+	job := 2
+	reads := func(now time.Duration, at Place, pr *PR, err error) {
+		t.Helper()
+		f.Refresh()
+		step(t, "the place", f.Placed(date(0).Add(now), job+1, at, nil), Step{Read: job + 2, At: at})
+		f.Got(date(0).Add(now), job+2, pr, err)
+		job += 2
+	}
+	none := &NoPRError{}
+	reads(0, placeOf("feat", "a"), nil, none)
+	next("with no change since the start", 0, time.Minute)
+	reads(time.Minute, placeOf("feat", "b"), nil, none)
+	next("after a change", time.Minute, 70*time.Second)
+	reads(2*time.Minute, placeOf("feat", "b"), nil, errNet)
+	next("when it cannot be read", 2*time.Minute, 3*time.Minute)
+	reads(179*time.Second, placeOf("feat", "b"), nil, none)
+	next("the last soon after it", 179*time.Second, 189*time.Second)
+	reads(3*time.Minute, placeOf("feat", "b"), nil, none)
+	next("a while after it", 3*time.Minute, 4*time.Minute)
+	reads(5*time.Minute, placeOf("fix", "b"), nil, none)
+	next("on another branch", 5*time.Minute, 310*time.Second)
+	reads(6*time.Minute, placeOf("fix", "b"), pr, nil)
+	next("with a pull request", 6*time.Minute, 7*time.Minute)
+}

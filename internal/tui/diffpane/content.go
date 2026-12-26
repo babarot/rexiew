@@ -52,7 +52,14 @@ type Note struct {
 	Head text.Line
 	Why  []text.Line
 	Tone Tone
+	// Button is below them when it is not empty. A press on it is on a NoteButton.
+	Button text.Line
+	// Doing stands in place of the button while what it does goes on.
+	Doing text.Line
 }
+
+// NoteButton is the target of the button of a note.
+type NoteButton struct{}
 
 // Tone is how a note is said.
 type Tone uint8

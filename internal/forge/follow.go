@@ -9,6 +9,15 @@ import (
 // screen. What changes on a forge leaves no trace in the repository.
 const interval = time.Minute
 
+// Most pull requests are made right after a push, which is read before there is
+// one. So a branch without one is read every soonInterval for as long as soon
+// after a change of it. That is not for all the time, as the forge allows only so
+// many readings, for this and all else that the user runs.
+const (
+	soonInterval = 10 * time.Second
+	soon         = 2 * time.Minute
+)
+
 // Step is what the caller has to do after it told the Follower something: all
 // of it, as one can ask for several things. The zero value is nothing.
 type Step struct {
@@ -41,6 +50,7 @@ type Follower struct {
 
 	placed bool // at is known
 	at     Place
+	moved  time.Time // when at last became another one, and zero before that
 	pr     *PR
 	// readErr is of the last reading, and placeErr of the last look for the
 	// place.
@@ -87,7 +97,7 @@ func (f *Follower) Tick(now time.Time, open bool) (s Step, next time.Time) {
 		return Step{}, time.Time{}
 	}
 	if !f.due(now) {
-		return Step{}, f.read.Add(interval)
+		return Step{}, f.next()
 	}
 	f.asked = true
 	if f.placing != 0 {
@@ -96,7 +106,15 @@ func (f *Follower) Tick(now time.Time, open bool) (s Step, next time.Time) {
 	return f.look(), time.Time{}
 }
 
-func (f *Follower) due(now time.Time) bool { return !now.Before(f.read.Add(interval)) }
+func (f *Follower) due(now time.Time) bool { return !now.Before(f.next()) }
+
+// next is when to read again.
+func (f *Follower) next() time.Time {
+	if errors.Is(f.readErr, ErrNoPR) && f.read.Before(f.moved.Add(soon)) {
+		return f.read.Add(soonInterval)
+	}
+	return f.read.Add(interval)
+}
 
 func (f *Follower) look() Step {
 	if f.placing != 0 {
@@ -117,6 +135,9 @@ func (f *Follower) Placed(now time.Time, job int, at Place, err error) Step {
 	f.placing = 0
 	var s Step
 	f.placeErr = err
+	if err == nil && at != f.at && f.at != (Place{}) { // the first one is no change
+		f.moved = now
+	}
 	switch {
 	case errors.Is(err, ErrNoForge):
 		s = f.forget()

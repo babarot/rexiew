@@ -57,6 +57,8 @@ var (
 
 // NoPRError is ErrNoPR with where it was looked for.
 type NoPRError struct {
+	// Branch is the one that is checked out.
+	Branch text.Line
 	// Repositories are the ones that were searched, one or two of them.
 	Repositories []text.Line
 }
@@ -71,8 +73,8 @@ func (e *NoPRError) Error() string {
 
 func (e *NoPRError) Unwrap() error { return ErrNoPR }
 
-func noPR(in ...repo) error {
-	e := &NoPRError{}
+func noPR(p Place, in ...repo) error {
+	e := &NoPRError{Branch: p.Branch}
 	for _, r := range in {
 		e.Repositories = append(e.Repositories, line(strings.TrimPrefix(r.owner+"/"+r.name, "/")))
 	}

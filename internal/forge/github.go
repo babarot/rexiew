@@ -469,7 +469,7 @@ func (c *Client) findGitHub(ctx context.Context, p Place) (repo, int, error) {
 			return at.in, n, err
 		}
 	}
-	return repo{}, 0, noPR(searched...)
+	return repo{}, 0, noPR(p, searched...)
 }
 
 // searchGitHub looks through list, whose first page was read with errs, and the

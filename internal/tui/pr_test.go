@@ -150,7 +150,7 @@ func TestPRStates(t *testing.T) {
 		err   error
 		want  []string
 	}{
-		{"none", nil, &forge.NoPRError{Repositories: []text.Line{text.Const("o/shop"), text.Const("ken/shop")}}, []string{"No pull request for this branch", "Looked in o/shop and ken/shop."}},
+		{"none", nil, &forge.NoPRError{Branch: text.Const("feat"), Repositories: []text.Line{text.Const("o/shop"), text.Const("ken/shop")}}, []string{"No pull request for feat", "  Refresh  ", "r refresh", "Looked in o/shop and ken/shop."}},
 		{"no-forge", forge.ErrNoForge, nil, []string{"The PR tab needs a GitHub or GitLab remote"}},
 		{"no-branch", forge.ErrNoBranch, nil, []string{"No branch is checked out"}},
 		{"too-many", nil, forge.ErrTooMany, []string{"Too many pull requests", "There may be one of this branch."}},
@@ -169,10 +169,11 @@ func TestPRStates(t *testing.T) {
 					for _, s := range tt.want {
 						w.want(s)
 					}
-					w.want("try again", "PR")
+					w.want("PR")
 					w.wantNot("Add Remove", "Loading", "\x1b")
 					if tt.name != "none" {
-						w.wantNot("No pull request")
+						w.want("try again")
+						w.wantNot("No pull request", "Refresh")
 					}
 					w.keys("c", "enter", "n", "f", "z", "j", "l", "tab") // nothing to act on
 					w.want(tt.want[0])
@@ -185,6 +186,63 @@ func TestPRStates(t *testing.T) {
 		})
 	}
 }
+
+// TestPRRefresh presses the button that is there when the branch has no pull
+// request, and is told what comes of it.
+func TestPRRefresh(t *testing.T) {
+	answered := func(w *world) { // git and the forge, one after the other
+		for range 25 {
+			w.pass(100 * time.Millisecond)
+		}
+	}
+	for _, width := range []int{124, 50} {
+		in(t, width, 30, nil, func(w *world) {
+			w.files(shop()...)
+			w.hub.has(shopPR())
+			w.hub.set(true, func() { w.hub.err = &forge.NoPRError{Branch: text.Clean(strings.Repeat("long-", 20)).Line()} })
+			w.settle()
+			w.keys("3")
+			w.wantNot("Looking", "still no")
+			w.wait = time.Second
+			w.clickOn("Refresh")
+			w.want("Refresh") // it does not flicker when the answer comes at once
+			w.pass(patience)
+			w.want("⠋ Looking…")
+			w.wantNot("Refresh")
+			answered(w)
+			w.want("still no pull request", "Refresh")
+			w.wantNot("Looking")
+
+			w.hub.set(false, func() { w.hub.err = nil })
+			w.clickOn("Refresh")
+			answered(w)
+			w.want("Add Remove to the cart")
+			w.wantNot("Looking", "Refresh")
+		})
+	}
+}
+
+// TestPRAfterPush has a pull request made a moment after the push, which leaves no
+// trace here.
+func TestPRAfterPush(t *testing.T) {
+	in(t, 124, 30, nil, func(w *world) {
+		w.files(shop()...)
+		w.hub.has(shopPR())
+		w.hub.set(true, func() { w.hub.err = forge.ErrNoPR })
+		w.keys("3")
+		w.settle()
+		w.hub.set(true, func() { w.hub.at.Branch = text.Const("pushed") })
+		w.settle()
+		w.hub.set(false, func() { w.hub.err = nil })
+		w.want("No pull request")
+		w.pass(soonest)
+		w.want("Add Remove to the cart")
+		w.wantNot("read the PR again") // nobody asked
+	})
+}
+
+// soonest is how long it takes at most to see it.
+const soonest = 10 * time.Second
 
 func TestPRLoading(t *testing.T) {
 	in(t, 124, 30, func(o *Options) {
