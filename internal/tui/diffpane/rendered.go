@@ -59,16 +59,16 @@ func (p *Pane) SetRendered(r *Rendered) {
 		p.unfold(p.cursor)
 	} else {
 		row, y := p.cursor, p.heightAt(p.cursor)-p.top
-		in := y >= 0 && y < p.height
+		in := y >= p.around.Covered && y < p.height
 		if !in {
-			row, y = p.rowAt(p.top), 0
+			row, y = p.rowAt(p.seen()), p.around.Covered
 		}
 		p.content.Rendered = r
 		p.build()
 		p.unfold(p.cursor)
 		p.unfold(row)
 		p.within = 0
-		if p.heightOf(p.at()) > p.height {
+		if p.heightOf(p.at()) > p.sight() {
 			p.within = p.heightAt(p.cursor) - p.tops[p.at()]
 		}
 		p.scrollTo(p.heightAt(row) - y)
@@ -171,7 +171,7 @@ func (p *Pane) lineAt(row int) int {
 // moveIn has the row of the diff go along where the cursor goes on inside of a
 // block taller than the pane.
 func (p *Pane) moveIn() {
-	if i := p.at(); p.items[i].kind == blockItem && p.heightOf(i) > p.height {
+	if i := p.at(); p.items[i].kind == blockItem && p.heightOf(i) > p.sight() {
 		p.cursor = p.rowAt(p.tops[i] + p.within)
 	}
 }
@@ -328,7 +328,7 @@ func (p *Pane) drawBlock(i, from, to int, zones []zone) ([]draw.Line, draw.Place
 	it := p.items[i]
 	r := p.content.Rendered
 	at := &r.Items[it.b]
-	cursor := p.at() == i
+	cursor := p.at() == i && !p.around.Idle
 	kind := theme.LineSame
 	if slices.ContainsFunc(zones, func(z zone) bool { return z.first <= i && i <= z.last }) {
 		kind = theme.LineRange

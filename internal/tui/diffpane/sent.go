@@ -114,7 +114,7 @@ func (p *Pane) toggle() {
 // sentRow is a comment that was sent and is folded.
 func (p *Pane) sentRow(b *box) (draw.Line, draw.Places) {
 	x, w := p.boxRoom()
-	in, on := p.theme.Plain, p.on == b.ID
+	in, on := p.theme.Plain, p.on == b.ID && !p.around.Idle
 	run := func(t text.Line, ink color.Color) draw.Run {
 		return draw.Run{Text: t, Style: draw.Style{Ink: ink, Ground: in.Ground}}
 	}
@@ -178,7 +178,7 @@ func (p *Pane) OpenReply() string {
 	}
 	last := b.replies[len(b.replies)-1]
 	head := p.tops[b.item] + 1 + p.bodyHeight(b) - len(last.rows) - 1
-	if head < p.top || head+1 >= p.top+p.height {
+	if head < p.seen() || head+1 >= p.top+p.height {
 		return ""
 	}
 	return id

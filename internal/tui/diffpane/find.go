@@ -182,14 +182,14 @@ func (p *Pane) land(row int) {
 	}
 	i := p.at()
 	y, last := p.tops[i], p.tops[i+1]-1
-	if p.heightOf(i) > p.height || p.blocks != nil {
+	if p.heightOf(i) > p.sight() || p.blocks != nil {
 		y = p.heightAt(row) + p.wrappedAt(row)
 		last = y
-		if p.heightOf(i) > p.height {
+		if p.heightOf(i) > p.sight() {
 			p.within = min(y-p.tops[i], p.heightOf(i)-1)
 		}
 	}
-	if y < p.top || last >= p.top+p.height {
+	if y < p.seen() || last >= p.top+p.height {
 		p.scrollTo(y - p.height/3)
 	}
 	p.showAcross(row)

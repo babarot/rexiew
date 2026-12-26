@@ -205,6 +205,15 @@ func comments(t *testing.T, p *Pane, pick panetest.Pick) (moved bool) {
 	return moved
 }
 
+// resize gives the pane another size. The program ends a drag first, and on a
+// narrow screen no text can be chosen.
+func resize(p *Pane, w, h int, narrow bool) {
+	if narrow {
+		released(p)
+	}
+	p.SetSize(w, h, narrow)
+}
+
 // found does something that has to do with searching.
 func found(p *Pane, pick panetest.Pick) (moved bool) {
 	switch pick(8) {
@@ -255,15 +264,22 @@ func exercise(t *testing.T, pick panetest.Pick, steps int) {
 	var before []Content
 	for range steps {
 		moved := false
-		switch pick(32) {
+		switch pick(34) {
 		case 20, 21, 22, 23, 24, 25, 26, 27:
 			moved = comments(t, p, pick)
 		case 28, 29, 30, 31:
 			moved = found(p, pick)
+		case 32: // alone again
+			p.SetAround(Around{})
+			p.Scroll(0)
+		case 33:
+			covered := pick(3)
+			p.SetAround(Around{Above: covered + pick(60), Below: pick(60), Covered: covered, Idle: pick(4) == 0})
+			p.Scroll(0)
 		case 0:
-			p.SetSize(pick(200), pick(40), pick(3) == 0)
+			resize(p, pick(200), pick(40), pick(3) == 0)
 		case 1:
-			p.SetSize(pick(20), pick(6), pick(3) == 0)
+			resize(p, pick(20), pick(6), pick(3) == 0)
 		case 2:
 			view := []string{config.ViewUnified, config.ViewSplit}[pick(2)]
 			p.SetSettings(config.Diff{View: view, Wrap: pick(2) == 0, Signs: pick(2) == 0, ScrollOff: pick(9)})
@@ -279,7 +295,7 @@ func exercise(t *testing.T, pick panetest.Pick, steps int) {
 		case 7:
 			p.Scroll(pick(60) - 30)
 		case 8, 9, 10:
-			hits := p.View().Places
+			hits := sees(p).Places
 			if len(hits) > 0 {
 				at := hits[pick(len(hits))]
 				h := hits.At(at.X+pick(max(at.W, 1)), at.Y+pick(max(at.H, 1)))
@@ -288,7 +304,7 @@ func exercise(t *testing.T, pick panetest.Pick, steps int) {
 				answer(t, p, h, pick(3) == 0, pick)
 				r, ok := h.Target.(rowTarget)
 				// It can only move where the file has no more rows below.
-				if ok && !writing && h.Target == at.Target && r.first == 0 && p.top < p.total()-p.height && p.top > 0 && wasTop > 0 && wasTop < wasTotal-p.height {
+				if ok && !writing && h.Target == at.Target && r.first == 0 && p.around == (Around{}) && p.top < p.total()-p.height && p.top > 0 && wasTop > 0 && wasTop < wasTotal-p.height {
 					if now := p.tops[p.itemOf[r.row]] - p.top; now != y && p.mouse.last == r.row && p.mouse.clicked {
 						t.Fatalf("the line that was pressed went from row %d to %d", y, now)
 					}
@@ -326,10 +342,53 @@ func exercise(t *testing.T, pick panetest.Pick, steps int) {
 	}
 }
 
+// sees is what of a pane is on the screen, among others too.
+func sees(p *Pane) View {
+	if p.around == (Around{}) {
+		return p.View()
+	}
+	v := View{Lines: make([]draw.Line, p.height)}
+	for y := range v.Lines {
+		v.Lines[y] = draw.Blank(p.width, p.theme.Plain.Ground)
+	}
+	from := max(p.top, 0)
+	in, at := p.Part(from, p.top+p.height-from), from-p.top
+	for y, l := range in.Lines {
+		v.Lines[at+y] = draw.Join(l, draw.Blank(1, p.theme.Plain.Ground))
+	}
+	v.Places = in.Places.Move(0, at)
+	if in.Cursor != nil {
+		v.Cursor = &draw.Point{X: in.Cursor.X, Y: at + in.Cursor.Y}
+	}
+	return v
+}
+
+// checkPart draws the file in two parts, which are to be the whole of it.
+func checkPart(t *testing.T, p *Pane) {
+	t.Helper()
+	all, cut := p.Part(0, p.Rows()), (p.Rows()+1)/2
+	if p.width > 0 && len(all.Lines) != p.Rows() {
+		t.Fatalf("%d rows are drawn, and there are %d", len(all.Lines), p.Rows())
+	}
+	parts := append(p.Part(0, cut).Lines, p.Part(cut, p.Rows()).Lines...)
+	for y, l := range all.Lines {
+		if l.Width() != p.width-1 || l.String() != parts[y].String() {
+			t.Fatalf("row %d of a part is %q, and %q of the whole", y, parts[y].Plain(), l.Plain())
+		}
+	}
+}
+
 func check(t *testing.T, p *Pane, moved bool) {
 	t.Helper()
-	lines := screen(t, p)
-	v := p.View()
+	if p.around == (Around{}) {
+		screen(t, p)
+	}
+	checkPart(t, p)
+	v := sees(p)
+	lines := make([]string, len(v.Lines))
+	for i, l := range v.Lines {
+		lines[i] = l.Plain()
+	}
 	for i, l := range v.Lines {
 		if strings.ContainsFunc(ansi.Strip(l.String()), func(r rune) bool { return r < ' ' || r == 0x7f || r == 0x202e }) {
 			t.Fatalf("line %d has a character that is not to be drawn: %q", i, l)
@@ -343,10 +402,10 @@ func check(t *testing.T, p *Pane, moved bool) {
 	if !p.hasLines() || p.height == 0 {
 		return
 	}
-	if p.top < 0 || p.top > max(p.total()-p.height, 0) {
+	if p.top < p.lowest() || p.top > p.highest() {
 		t.Fatalf("the top is %d of %d rows, %d in sight", p.top, p.total(), p.height)
 	}
-	if want := min(p.total()-p.top, p.height); p.width > 30 {
+	if want := max(min(p.total(), p.top+p.height)-max(p.top, 0), 0); p.width > 30 {
 		rows := 0
 		for _, pl := range v.Places {
 			switch t := pl.Target.(type) {
@@ -359,7 +418,7 @@ func check(t *testing.T, p *Pane, moved bool) {
 			}
 		}
 		for i := range p.items {
-			if p.items[i].kind == offerItem && p.tops[i] >= p.top && p.tops[i] < p.top+p.height {
+			if p.items[i].kind == offerItem && p.tops[i] >= max(p.top, 0) && p.tops[i] < p.top+p.height {
 				rows++
 			}
 		}
@@ -373,14 +432,14 @@ func check(t *testing.T, p *Pane, moved bool) {
 	if p.writing() != nil && p.draftBox() == nil {
 		t.Fatalf("there is no box for what is written on rows %d to %d", p.draft.From, p.draft.To)
 	}
-	if moved && p.width > 1 {
+	if moved && p.width > 1 && p.sight() > 0 {
 		if p.draftBox() != nil {
 			if v.Cursor == nil {
 				t.Fatalf("the cursor in the text is not in sight\n%s", strings.Join(lines, "\n"))
 			}
 		} else {
 			i := p.at()
-			if first := p.tops[i] + p.within; first < p.top || first >= p.top+p.height {
+			if first := p.tops[i] + p.within; first < p.seen() || first >= p.top+p.height {
 				t.Fatalf("the cursor is at row %d, and %d rows from %d are in sight\n%s", first, p.height, p.top, strings.Join(lines, "\n"))
 			}
 		}

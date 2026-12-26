@@ -193,7 +193,7 @@ func (p *Pane) pressButton(t buttonTarget, was question) Pressed {
 // it that was pressed.
 func (p *Pane) toPressed(row int, box string, within int) {
 	p.cursor, p.on, p.within = row, box, 0
-	if h := p.heightOf(p.at()); h > p.height {
+	if h := p.heightOf(p.at()); h > p.sight() {
 		p.within = min(within, h-1)
 	}
 	if box == "" {
@@ -280,18 +280,18 @@ func (p *Pane) Drag(x, y int) (more bool) {
 		return false
 	}
 	switch {
-	case y < 0:
+	case y < p.around.Covered:
 		p.Scroll(-1)
-		more = p.top > 0
+		more = p.top > p.lowest()
 	case y >= p.height:
 		p.Scroll(1)
-		more = p.top < p.total()-p.height
+		more = p.top < p.highest()
 	}
 	if p.picked.Held() {
 		p.pickTo(x, y)
 		return more
 	}
-	row := p.lineNear(p.top+min(max(y, 0), p.height-1), m.old)
+	row := p.lineNear(p.top+min(max(y, p.around.Covered), p.height-1), m.old)
 	if row == m.held && !m.dragging {
 		return more
 	}
@@ -328,7 +328,7 @@ func (p *Pane) Release() {
 	p.still(p.place)
 	if n, ok := p.offerBelow(); ok {
 		at := p.tops[p.itemOfLine(n)+1]
-		p.scrollTo(max(min(p.top, at), at-p.height+1))
+		p.scrollTo(max(min(p.top, at-p.around.Covered), at-p.height+1))
 	}
 }
 

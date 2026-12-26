@@ -62,6 +62,7 @@ type Pane struct {
 	// cursor's line, that is kept in sight, for a line taller than the pane.
 	within int
 	top    int // the first row of the screen in sight
+	around Around
 	across int // the cells scrolled past at the left, when lines do not wrap
 
 	draft *draft // the comment being written, or nil

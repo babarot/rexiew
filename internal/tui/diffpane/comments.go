@@ -175,7 +175,7 @@ func (p *Pane) sizeField() {
 		if p.narrow {
 			frame = 1 + len(p.buttonRows(&box{Comment: d.Comment, draft: true}))
 		}
-		d.field.SetSize(p.boxInside(), max(p.height-frame-1, 1))
+		d.field.SetSize(p.boxInside(), max(p.sight()-frame-1, 1))
 	}
 }
 

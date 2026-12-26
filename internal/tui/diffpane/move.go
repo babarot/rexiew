@@ -75,19 +75,19 @@ func (p *Pane) follow(margin int) {
 	first, last := p.tops[i], p.tops[i+1]-1
 	if b := p.draftBox(); b != nil {
 		first, last = p.withText(b)
-	} else if p.within > 0 && p.heightOf(i) > p.height {
+	} else if p.within > 0 && p.heightOf(i) > p.sight() {
 		first += p.within
 		last = first
 	}
-	margin = min(max(margin, 0), (p.height-1)/2)
-	if first-margin < p.top {
-		p.top = first - margin
+	margin = min(max(margin, 0), (p.sight()-1)/2)
+	if first-margin < p.seen() {
+		p.top = first - margin - p.around.Covered
 	}
 	if last+margin >= p.top+p.height {
 		p.top = last + margin - p.height + 1
 	}
 	// Of a line taller than the pane the start is seen first.
-	p.scrollTo(min(p.top, first))
+	p.scrollTo(min(p.top, first-p.around.Covered))
 }
 
 // withText is the rows of the screen to have in sight while one writes: as
@@ -97,7 +97,7 @@ func (p *Pane) withText(b *box) (first, last int) {
 	top, text := p.tops[b.item], p.textRow(b)
 	last = p.tops[b.item+1] - 1
 	for _, first := range [3]int{p.tops[b.last], top - 1, top} {
-		if last-first < p.height {
+		if last-first < p.sight() {
 			return first, last
 		}
 	}
@@ -110,7 +110,7 @@ func (p *Pane) textRow(b *box) int {
 	return p.tops[b.item] + 1 + y
 }
 
-func (p *Pane) scrollTo(top int) { p.top = min(max(top, 0), max(p.total()-p.height, 0)) }
+func (p *Pane) scrollTo(top int) { p.top = min(max(top, p.lowest()), p.highest()) }
 
 // anchor is what stays where it is when the rows around it change: what the
 // cursor is on when it is in sight, else the first line or box in sight.
@@ -132,7 +132,7 @@ func (p *Pane) anchor() anchor {
 	if len(p.items) == 0 {
 		return anchor{}
 	}
-	inSight := func(at int) bool { return at >= p.top && at < p.top+max(p.height, 1) }
+	inSight := func(at int) bool { return at >= p.seen() && at < p.top+max(p.height, 1) }
 	lineOf := func(row int) int { return p.tops[p.itemOf[row]] - p.top }
 	if b := p.draftBox(); b != nil {
 		if at := p.textRow(b); inSight(at) {
@@ -141,19 +141,19 @@ func (p *Pane) anchor() anchor {
 	} else if at := p.tops[p.at()] + p.within; inSight(at) {
 		return anchor{row: p.cursor, below: at - p.top, skip: p.within, cursor: true, box: p.on, line: lineOf(p.cursor)}
 	}
-	i := p.itemAt(p.top)
+	i := p.itemAt(p.seen())
 	switch it := p.items[i]; it.kind {
 	case boxItem:
 		b := &p.boxes[it.a]
 		if b.draft {
 			return anchor{row: b.To, below: lineOf(b.To)}
 		}
-		return anchor{row: b.To, skip: p.top - p.tops[i], box: b.ID, line: lineOf(b.To)}
+		return anchor{row: b.To, below: p.around.Covered, skip: p.seen() - p.tops[i], box: b.ID, line: lineOf(b.To)}
 	case offerItem:
 		i--
 		return anchor{row: p.rowOf(int32(i)), below: p.tops[i] - p.top}
 	}
-	return anchor{row: p.rowOf(int32(i)), skip: p.top - p.tops[i]}
+	return anchor{row: p.rowOf(int32(i)), below: p.around.Covered, skip: p.seen() - p.tops[i]}
 }
 
 // keepPlace makes a change that moves the rows of the screen, and scrolls so
@@ -193,7 +193,7 @@ func (p *Pane) restore(at anchor) {
 	if it := p.items[p.itemOf[p.cursor]]; it.kind == foldItem {
 		p.cursor = int(it.a)
 	}
-	if h := p.heightOf(p.at()); h > p.height {
+	if h := p.heightOf(p.at()); h > p.sight() {
 		p.within = min(p.within, h-1)
 	} else {
 		p.within = 0
@@ -220,9 +220,12 @@ func (p *Pane) restore(at anchor) {
 // line, and so are two side by side, of which it goes to the new one, and the
 // box of a comment. At the first and the last line it stays where it is, in the
 // middle of a tall one too.
-func (p *Pane) Down(n int) {
+func (p *Pane) Down(n int) { p.Steps(n) }
+
+// Steps is Down, and gives how many of the steps there was no line for.
+func (p *Pane) Steps(n int) (left int) {
 	if !p.ready() {
-		return
+		return 0
 	}
 	at := p.at()
 	by := 1
@@ -240,6 +243,7 @@ func (p *Pane) Down(n int) {
 		p.step(to)
 	}
 	p.follow(p.settings.ScrollOff)
+	return n
 }
 
 // Page moves the cursor n screens down, or up when n is below 0. Two rows of
@@ -250,7 +254,7 @@ func (p *Pane) Page(n int) { p.jump(n * p.page()) }
 // HalfPage moves the cursor by half of what Page does.
 func (p *Pane) HalfPage(n int) { p.jump(n * ((p.page() + 1) / 2)) }
 
-func (p *Pane) page() int { return max(p.height-2, 1) }
+func (p *Pane) page() int { return max(p.sight()-2, 1) }
 
 // jump moves the cursor by rows of the screen.
 func (p *Pane) jump(rows int) {
@@ -264,7 +268,7 @@ func (p *Pane) jump(rows int) {
 	i := p.at()
 	to := min(max(p.tops[i]+p.within+rows, 0), p.total()-1)
 	j := p.itemAt(to)
-	if j == i && p.heightOf(i) <= p.height {
+	if j == i && p.heightOf(i) <= p.sight() {
 		// All of the line is in sight, so there is nothing more of it to
 		// go to.
 		j = i + by
@@ -276,7 +280,7 @@ func (p *Pane) jump(rows int) {
 		p.step(j)
 	}
 	p.within = 0
-	if p.heightOf(j) > p.height {
+	if p.heightOf(j) > p.sight() {
 		p.within = to - p.tops[j]
 	}
 	p.moveIn()
