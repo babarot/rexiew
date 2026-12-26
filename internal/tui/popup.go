@@ -123,6 +123,9 @@ func (m *model) lay(under picture) picture {
 		}
 		under.lines[i] = l
 	}
+	if m.hasFileBar() && !m.overFiles() && at.y+at.h >= rows && rows < len(under.lines) {
+		under.lines[rows] = m.rule(text.Const("─"), nil) // the box is over what it would join
+	}
 	under.places = slices.DeleteFunc(under.places, func(p draw.Place) bool { return p.Y < rows })
 	under.places = append(under.places, draw.Place{X: at.x, Y: at.y, W: at.w, H: min(at.h, rows-at.y), Target: popupPlace{}})
 	under.add(places, at.x+1, at.y+1, func(t any) any { return popupPlace{t} })

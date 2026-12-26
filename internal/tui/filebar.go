@@ -153,11 +153,11 @@ func isFiles(p popup) bool {
 	return ok
 }
 
-// steadyKeys has the rows of the keys be as many as below the file bar without the
-// list of the files, and never less than barredKeys.
+// steadyKeys has the rows of the keys below the file bar be no fewer than without a
+// popup, and never less than barredKeys.
 func (m *model) steadyKeys(rows [][]draw.Label, room int) [][]draw.Label {
 	n := barredKeys
-	if m.overFiles() {
+	if m.over != nil {
 		n = max(n, len(m.breakHints(append(m.marks(), m.hints()...), room)))
 	}
 	return append(rows, slices.Repeat([][]draw.Label{nil}, max(n-len(rows), 0))...)

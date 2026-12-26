@@ -6,8 +6,6 @@
 ▎  24 - // Total adds up the prices of the items. 
    24 + // Total adds up the price times the qua… 
    25   func (c *Cart) Total() (int, error) {     
-   26     if len(c.items) == 0 {                  
-   27       return 0, ErrEmpty                    
 ╭ settings ──────────────────────────────────────╮
 │ config.toml has 2 errors; these are not used:  │
 │ • theme.dark: must be a dark theme, one of     │
@@ -38,3 +36,5 @@
 ╰────────────────────────────────────────────────╯
 ──────────────────────────────────────────────────
  esc close                                        
+                                                  
+                                                  

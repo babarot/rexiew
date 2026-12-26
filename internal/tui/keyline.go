@@ -343,7 +343,7 @@ func (m *model) keyRows() []keyRow {
 		}
 	}
 	var joins []int
-	if m.hasFileBar() && (m.over == nil || m.overFiles()) { // else a popup is over it
+	if m.hasFileBar() {
 		joins = m.fileBarJoins()
 		rows = m.steadyKeys(rows, room)
 	}

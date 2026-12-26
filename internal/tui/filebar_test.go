@@ -213,6 +213,31 @@ func TestFileBarWheel(t *testing.T) {
 	})
 }
 
+// TestFileBarUnderPopups has the bar stay where it is, and whole, behind a popup in
+// the middle of the screen, and joined to nothing below one that is over it.
+func TestFileBarUnderPopups(t *testing.T) {
+	t.Parallel()
+	in(t, 50, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.comments("line 21")
+		y, _ := w.barAt()
+		for _, key := range []string{"z", "C", "?", ","} {
+			w.keys(key)
+			if w.m.over == nil {
+				t.Fatalf("%s opens no popup", key)
+			}
+			if now, _ := w.barAt(); now != y {
+				t.Errorf("after %s the bar went from row %d to %d:\n%s", key, y, now, w.text())
+			}
+			rows := strings.Split(w.text(), "\n")
+			if above, below := strings.Contains(rows[y], "┬"), strings.Contains(rows[y+fileBarRows], "┴"); above != below {
+				t.Errorf("after %s the lines of the bar do not meet the rules:\n%s", key, w.text())
+			}
+			w.keys("esc")
+		}
+	})
+}
+
 // TestFileBarFrames has no other look for the bar when the panes have no frame.
 func TestFileBarFrames(t *testing.T) {
 	t.Parallel()
