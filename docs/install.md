@@ -1,6 +1,6 @@
 # Adding rexiew to Rex
 
-This is for a rexiew that is installed already, see the [README](../README.md#install). With home-manager, go to [With Nix](#with-nix).
+This is for a rexiew that is installed already, see the [README](../README.md#install). With home-manager, go to [With Nix](#with-nix). To have a plugin manager install it too, go to [With a plugin manager](#with-a-plugin-manager).
 
 ```sh
 rexiew install
@@ -55,6 +55,38 @@ rex.layout.block{
 Once a day rexiew asks GitHub which release is the latest, and tells you once when there is a new one. The request says nothing about you or your repository. `check = false` under `[release]`, or `REXIEW_NO_UPDATE_CHECK=1` in the environment, stops it. rexiew never updates itself: `?` shows how to, and `w` there shows what is new.
 
 Only a released build looks. One that you built from the source, `go install` among them, does not ask and does not tell.
+
+## With a plugin manager
+
+[Amber](https://github.com/rawnly/amber), a plugin manager for Rex, can clone, build and load rexiew, in place of `rexiew install`. It needs Go. When `rexiew install` has added rexiew before, run `rexiew uninstall` first, while the plugin is not in `init.lua` yet: Amber does not load a module that is loaded already.
+
+Then add rexiew to the plugins:
+
+```lua
+amber.setup({
+  plugins = {
+    {
+      "babarot/rexiew",
+      build = {
+        "go build -trimpath -o rexiew .",
+        'ln -sf "$PWD/rexiew" "$AMBER_BIN_DIR/rexiew"',
+      },
+      opts = { key = "shift+cmd+r" }, -- the settings of "The key" above
+    },
+  },
+})
+```
+
+```sh
+rex config reload
+amber install
+```
+
+The first build step makes the program that the key opens. The second puts it in the directory of programs that Amber's plugins share. Have that directory in your `PATH`, as `amber init` sets it up: the agent runs `rexiew reply` to answer your comments, and without it no reply arrives.
+
+`require("rexiew").command()` works for a [layout](#in-a-layout) too, but only after `amber.setup`, and once rexiew is built.
+
+`amber update` gets a new version and builds it. rexiew does not tell you of one, as it is built from the source.
 
 ## With Nix
 
