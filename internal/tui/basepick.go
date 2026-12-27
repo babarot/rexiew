@@ -241,14 +241,16 @@ func (p *basesPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return nil, false
 }
 
-// place has room for all branches, however many the filter leaves: a frame that
+func (p *basesPopup) widest() int { return basesWidth }
+
+// need has room for all branches, however many the filter leaves: a frame that
 // goes smaller with each letter is hard to follow.
-func (p *basesPopup) place(rows int) area {
+func (p *basesPopup) need(int) int {
 	n := len(p.names)
 	if p.typedBase() {
 		n++
 	}
-	return p.m.centered(rows, basesWidth, filterRows+max(n, 1))
+	return filterRows + max(n, 1)
 }
 
 func (p *basesPopup) arrange(w, h int) {

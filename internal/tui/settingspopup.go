@@ -146,23 +146,25 @@ func (p *settingsPopup) scroll(n int) {
 	p.top = max(min(p.top+n, len(p.byHand(p.width))-p.handRows()), 0)
 }
 
+func (p *settingsPopup) widest() int { return settingsWidth }
+
 // place is at the right, or at the bottom of a narrow screen, so that what the
 // settings change is in sight.
-func (p *settingsPopup) place(rows int) area {
+func (p *settingsPopup) place(rows int) (area, bool) {
 	if p.m.narrow() {
-		h := max(min(p.need(p.m.width-2), rows-1), 0)
-		return area{0, rows - h, p.m.width, h}
+		h := max(min(p.need(p.m.width-2)+2, rows-1), 0)
+		return area{0, rows - h, p.m.width, h}, true
 	}
-	w, y := settingsWidth, min(p.m.layout().header, rows)
-	return area{p.m.width - w - 1, y, w, min(p.need(w-2), rows-y)}
+	w, y := p.widest(), min(p.m.layout().header, rows)
+	return area{p.m.width - w - 1, y, w, min(p.need(w-2)+2, rows-y)}, true
 }
 
-// need is how high all of it is, with its frame.
+// need is how many rows all of it has.
 func (p *settingsPopup) need(w int) int {
 	if p.refused != nil {
-		return 2 + len(p.byHand(w)) + len(p.foot())
+		return len(p.byHand(w)) + len(p.foot())
 	}
-	return 2 + len(p.mistakes(w)) + p.n + len(p.foot())
+	return len(p.mistakes(w)) + p.n + len(p.foot())
 }
 
 func (p *settingsPopup) arrange(w, h int) {
