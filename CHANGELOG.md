@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.4.0](https://github.com/babarot/rexiew/compare/v0.3.0...v0.4.0) - 2026-12-27
+
+### New Features
+- Open the config file in your editor from the settings by @babarot in https://github.com/babarot/rexiew/pull/25
+### Bug fixes
+- Point new config files to the schema of the last release by @babarot in https://github.com/babarot/rexiew/pull/27
+
 ## [v0.3.0](https://github.com/babarot/rexiew/compare/v0.2.0...v0.3.0) - 2026-12-26
 
 ### New Features
