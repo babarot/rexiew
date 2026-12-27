@@ -300,7 +300,7 @@ func TestReboundKeys(t *testing.T) {
 func TestKeyList(t *testing.T) {
 	t.Parallel()
 	for _, width := range []int{170, 50} {
-		in(t, width, 30, nil, func(w *world) {
+		in(t, width, 40, nil, func(w *world) {
 			w.files(shop()...)
 			before := w.text()
 			w.keys("?")

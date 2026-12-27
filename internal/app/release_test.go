@@ -126,7 +126,7 @@ func TestProgramRelease(t *testing.T) {
 	p.types("w")
 	p.wants("What's new", "v0.5.0  2026-12-20  not installed", "Tell of a new release (#58)", "v0.4.0  2026-12-02  installed")
 	p.types("\x1b")
-	p.wants("this list", "rexiew v0.4.0")
+	p.wants("▾ the diff pane", "rexiew v0.4.0")
 	p.types("qq")
 	p.ends()
 	if got := strings.Join(hub.requests(), ", "); got != "HEAD /babarot/rexiew/releases/latest, GET /files/v0.5.0/CHANGELOG.md" {

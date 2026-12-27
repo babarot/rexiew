@@ -297,12 +297,13 @@ func (p *keysPopup) press(h draw.Hit) (tea.Cmd, bool) {
 
 func (p *keysPopup) wheel(any) wheeled { return scrolling(p.help.Scroll) }
 
+// place is as high as a popup may be, however much there is to show, so that the
+// box stays where it is when a section is folded or the release notes come.
 func (p *keysPopup) place(rows int) area {
 	if p.m.narrow() {
 		return area{0, 1, p.m.width, max(rows-1, 0)}
 	}
-	w := min(keyhelp.Width, p.m.width)
-	return area{(p.m.width - w) / 2, 1, w, max(rows-2, 0)}
+	return p.m.centered(rows, keyhelp.Width, rows)
 }
 
 func (p *keysPopup) arrange(w, h int) {

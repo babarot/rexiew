@@ -1,6 +1,10 @@
 package tui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/babarot/rexiew/internal/tui/keyhelp"
+)
 
 // TestCentered has a popup in the middle of the screen until it comes to a sixth of
 // the screen from its edges, where it grows no more.
@@ -69,4 +73,30 @@ func TestBasesStay(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestTextsStay has the keys and the release notes leave the same room above and
+// below as a long list, also when a section is folded.
+func TestTextsStay(t *testing.T) {
+	t.Parallel()
+	in(t, 146, 42, nil, func(w *world) {
+		w.files(shop()...)
+		w.keys("?")
+		rows := w.m.popupRows(w.m.over)
+		want := w.m.centered(rows, keyhelp.Width, 500)
+		if at := w.m.framedPopup(); at != want || at.y < 6 {
+			t.Errorf("the keys are at %v, not at %v", at, want)
+		}
+		w.keys("enter")
+		if at := w.m.framedPopup(); at != want {
+			t.Errorf("with a section folded the keys are at %v, not at %v", at, want)
+		}
+		w.keys("w")
+		if _, ok := w.m.over.(*notesPopup); !ok {
+			t.Fatalf("w opens %T", w.m.over)
+		}
+		if at := w.m.framedPopup(); at != want {
+			t.Errorf("the release notes are at %v, not at %v", at, want)
+		}
+	})
 }
