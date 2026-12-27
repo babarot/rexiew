@@ -111,9 +111,9 @@ func turnedOnes() []turned {
 			scoped(w)
 			w.keys("G")
 		}},
-		{name: "the comments", of: []string{"commentsPopup"}, is: "note 1", goes: list, fits: list, height: 10, open: func(w *world) {
+		{name: "the comments", of: []string{"commentsPopup"}, is: "note 3", goes: list, fits: list, height: 10, open: func(w *world) {
 			w.files(shop()...)
-			w.comments("sum := 0", "SKU ==", "Total()", "Remove(sku")
+			w.comments("return true", "c.items = append", "sum := 0", "SKU ==", "Total()", "Remove(sku")
 			w.keys("C")
 		}},
 		{name: "the agents", of: []string{"agentsPopup"}, is: "tab 1.", goes: list, fits: list, open: func(w *world) {
@@ -179,8 +179,7 @@ func saysWheel(t *testing.T) map[string]bool {
 				if n.Recv == nil {
 					break
 				}
-				results := n.Type.Results
-				if n.Name.Name == "wheel" || n.Name.Name == "place" && results != nil && len(results.List) == 1 && name(results.List[0].Type) == "area" {
+				if n.Name.Name == "wheel" || n.Name.Name == "widest" {
 					out[name(n.Recv.List[0].Type)] = true
 				}
 			case *ast.TypeSpec:

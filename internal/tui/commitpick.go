@@ -173,9 +173,9 @@ func (p *commitsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return cmd, false
 }
 
-func (p *commitsPopup) place(rows int) area {
-	return p.m.centered(rows, commitsWidth, max(p.n, 1))
-}
+func (p *commitsPopup) widest() int { return commitsWidth }
+
+func (p *commitsPopup) need(int) int { return max(p.n, 1) }
 
 func (p *commitsPopup) arrange(w, h int) {
 	p.width = max(w, 0)

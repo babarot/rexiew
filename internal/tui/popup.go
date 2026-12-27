@@ -23,11 +23,25 @@ type popup interface {
 	press(h draw.Hit) (cmd tea.Cmd, bar bool)
 	// wheel is what the wheel turns with the mouse at one of its places.
 	wheel(target any) wheeled
-	// place is where it is, with its frame, on a screen that has rows above
-	// the keys, and arrange gives it its size inside of the frame.
-	place(rows int) area
+	// widest is how many columns it takes, with its frame, where the screen has
+	// them, and need how many rows there are to show in w columns inside of the
+	// frame. Where it is follows from them, see framedPopup, and arrange gives it
+	// the size that it got there.
+	widest() int
+	need(w int) int
 	arrange(w, h int)
 	view() (title []draw.Run, lines []draw.Line, places draw.Places)
+}
+
+// everyRow is the need of a popup that is as high as it may be, whatever it shows.
+const everyRow = 1 << 20
+
+// placer is a popup that is not where the others are, on a screen that has rows
+// above the keys, or not on every screen: it is there only when ok. Nothing keeps it
+// from the edges of the screen then, so on a wide screen only those that
+// TestPopupsLeaveRoom names may do so.
+type placer interface {
+	place(rows int) (at area, ok bool)
 }
 
 // openPopup has p in place of the popup that is open, and closePopup none. Nothing
@@ -96,8 +110,18 @@ func (m *model) popupRows(p popup) int {
 	return max(rows, 0)
 }
 
-// framedPopup is the frame of the popup that is open.
-func (m *model) framedPopup() area { return m.over.place(m.popupRows(m.over)) }
+// framedPopup is the frame of the popup that is open: in the middle, and no higher
+// than centered lets it be, unless it is a placer.
+func (m *model) framedPopup() area {
+	rows := m.popupRows(m.over)
+	if p, ok := m.over.(placer); ok {
+		if at, ok := p.place(rows); ok {
+			return at
+		}
+	}
+	w := m.over.widest()
+	return m.centered(rows, w, m.over.need(max(m.centered(rows, w, 1).w-2, 0)))
+}
 
 // lay puts the popup over the screen, down to the keys: those are the keys of
 // the popup, and can be pressed, as can the file bar below the list of the files. The rest is drawn faint, so that only the
@@ -193,22 +217,26 @@ func (p listPopup) do(a keymap.Action) tea.Cmd {
 	return nil
 }
 
+func (p listPopup) widest() int { return p.m.width }
+
+func (p listPopup) need(int) int { return p.rows() }
+
 // place is right above the file bar, and without one a quarter down the text, where
 // a thumb reaches.
-func (p listPopup) place(rows int) area {
+func (p listPopup) place(rows int) (area, bool) {
 	if isFiles(p) && p.m.hasFileBar() {
 		h := min(p.rows()+2, max(rows-1, 0))
-		return area{0, rows - h, p.m.width, h}
+		return area{0, rows - h, p.m.width, h}, true
 	}
 	const header = 2
 	room := max(rows-header, 0)
 	y := room / 4
-	return area{0, header + y, p.m.width, min(p.rows()+2, room-y)}
+	return area{0, header + y, p.m.width, min(p.rows()+2, room-y)}, true
 }
 
 // arrangeList gives a list its size on a narrow screen.
 func (m *model) arrangeList(p listPopup) {
-	at := p.place(m.popupRows(p))
+	at, _ := p.place(m.popupRows(p))
 	p.arrange(at.w-2, at.h-2)
 }
 
@@ -297,12 +325,15 @@ func (p *keysPopup) press(h draw.Hit) (tea.Cmd, bool) {
 
 func (p *keysPopup) wheel(any) wheeled { return scrolling(p.help.Scroll) }
 
-func (p *keysPopup) place(rows int) area {
-	if p.m.narrow() {
-		return area{0, 1, p.m.width, max(rows-1, 0)}
-	}
-	w := min(keyhelp.Width, p.m.width)
-	return area{(p.m.width - w) / 2, 1, w, max(rows-2, 0)}
+func (p *keysPopup) widest() int { return keyhelp.Width }
+
+// need is all there is, so that the box stays where it is when a section is folded
+// or the release notes come.
+func (p *keysPopup) need(int) int { return everyRow }
+
+// place is all of a narrow screen.
+func (p *keysPopup) place(rows int) (area, bool) {
+	return area{0, 1, p.m.width, max(rows-1, 0)}, p.m.narrow()
 }
 
 func (p *keysPopup) arrange(w, h int) {

@@ -1,6 +1,10 @@
 package tui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/babarot/rexiew/internal/tui/keyhelp"
+)
 
 // TestCentered has a popup in the middle of the screen until it comes to a sixth of
 // the screen from its edges, where it grows no more.
@@ -50,6 +54,36 @@ func TestPopupsInTheMiddle(t *testing.T) {
 	})
 }
 
+// TestPopupsLeaveRoom has every popup of a wide screen leave a sixth of it free above
+// and below, but for the two that have a reason not to. TestWheelEverywhere sees to
+// it that turnedOnes has all popups.
+func TestPopupsLeaveRoom(t *testing.T) {
+	t.Parallel()
+	free := map[string]string{
+		"searchPopup":   "a file is read in it",
+		"settingsPopup": "what the settings change is in sight beside it",
+	}
+	for _, c := range turnedOnes() {
+		if c.narrow == 2 {
+			continue // a narrow screen only
+		}
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			in(t, 170, max(c.height, 24), nil, func(w *world) {
+				c.open(w)
+				if w.m.over == nil || free[c.of[0]] != "" {
+					return
+				}
+				rows := w.m.popupRows(w.m.over)
+				at, most := w.m.framedPopup(), w.m.centered(rows, w.m.over.widest(), everyRow)
+				if at.y < most.y || at.y+at.h > most.y+most.h {
+					t.Errorf("it is at %v, and may be at %v", at, most)
+				}
+			})
+		})
+	}
+}
+
 // TestBasesStay has the box of the branches stay where it is while one types, also
 // when the base in use is no branch and has a row of its own.
 func TestBasesStay(t *testing.T) {
@@ -69,4 +103,30 @@ func TestBasesStay(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestTextsStay has the keys and the release notes leave the same room above and
+// below as a long list, also when a section is folded.
+func TestTextsStay(t *testing.T) {
+	t.Parallel()
+	in(t, 146, 42, nil, func(w *world) {
+		w.files(shop()...)
+		w.keys("?")
+		rows := w.m.popupRows(w.m.over)
+		want := w.m.centered(rows, keyhelp.Width, 500)
+		if at := w.m.framedPopup(); at != want || at.y < 6 {
+			t.Errorf("the keys are at %v, not at %v", at, want)
+		}
+		w.keys("enter")
+		if at := w.m.framedPopup(); at != want {
+			t.Errorf("with a section folded the keys are at %v, not at %v", at, want)
+		}
+		w.keys("w")
+		if _, ok := w.m.over.(*notesPopup); !ok {
+			t.Fatalf("w opens %T", w.m.over)
+		}
+		if at := w.m.framedPopup(); at != want {
+			t.Errorf("the release notes are at %v, not at %v", at, want)
+		}
+	})
 }

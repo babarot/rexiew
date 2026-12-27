@@ -1,40 +1,40 @@
  1 Changes  2 Files  3 PR  │ uncommitted  branch  last turn  commits                   rexiew // send → claude · cart-total 
-╭ cart/cart.go  +14 -2 ─╭ keys ────────────────────────────────────────────────────────────────────╮hanges (4) ────────────╮
-│    …   …  ⋯ 20 unmodif│ rexiew v0.1.0                                              w what's new  │ cart/                 │
-│   21  21   // line 21 │                                                                          │ M cart.go      +14 -2 │
-│   22  22   // line 22 │ ▾ the diff pane ───────────────────────────────────────────────────────  │ A cart_test.go +14 -0 │
-│   23  23   // line 23 │   c               comment on the line, or on the selection               │ go.mod          +1 -1 │
-│▎  24     - // Total ad│   e               edit the comment, else open the editor                 │ README.md     +60 -45 │
-│       24 + // Total ad│   d               delete the comment, or dismiss one that was sent       │                       │
-│   25  25   func (c *Ca│   ]               next change                                            │                       │
-│   26  26       if len(│   [               previous change                                        │                       │
-│   27  27           ret│   n               next comment                                           │                       │
-│   28  28       }      │   N               previous comment                                       │                       │
-│   29  29       sum := │   :               go to a line                                           │                       │
-│   30  30       for _, │   ctrl+f          find in this file                                      │                       │
-│   31     -         sum│   v               select lines (j/k stretch)                             │                       │
-│       31 +         sum│   space           select the line and go down                            │                       │
-│   32  32       }      │   h left          scroll left; fold; old side                            │                       │
-│   33  33       return │   l right         scroll right; open a fold                              │                       │
-│   34  34   }          │   enter           comment on the lines chosen, or the line; open a fold  │                       │
-│       35 +            │ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
-│       36 + // Remove t│ ▸ anywhere (33) ───────────────────────────────────────────────────────  │                       │
-│       37 + // the cart│ ▸ writing a comment (3) · only while writing ──────────────────────────  │                       │
-│       38 + func (c *Ca│ ▸ a popup (12) · only in a popup ──────────────────────────────────────  │                       │
-│       39 +     for i, │ ▸ this list (8) ───────────────────────────────────────────────────────  │                       │
-│       40 +         if │ ▸ mouse (9) ───────────────────────────────────────────────────────────  │                       │
-│       41 +            │                                                                          │                       │
-│       42 +            │                                                                          │                       │
-│       43 +         }  │                                                                          │                       │
-│       44 +     }      │                                                                          │                       │
-│       45 +     return │                                                                          │                       │
-│       46 + }          │                                                                          │                       │
-│                       │                                                                          │                       │
-│                       │                                                                          │                       │
-│                       │                                                                          │                       │
-│                       │                                                                          │                       │
-│                       │                                                                          │                       │
-│                       │                                                                          │                       │
+╭ cart/cart.go  +14 -2 ────────────────────────────────────────────────────────────────────────╮ ╭ Changes (4) ────────────╮
+│    …   …  ⋯ 20 unmodified lines  @@ -21,14 +21,26 @@                                         │ │ ▾ cart/                 │
+│   21  21   // line 21                                                                        │ │   M cart.go      +14 -2 │
+│   22  22   // line 22                                                                        │ │   A cart_test.go +14 -0 │
+│   23  23   // line 23                                                                        │ │ M go.mod          +1 -1 │
+│▎  24     - // Total adds up the prices of the items.                                         │ │ M README.md     +60 -45 │
+│       24 + // Total ad╭ keys ────────────────────────────────────────────────────────────────────╮                       │
+│   25  25   func (c *Ca│ rexiew v0.1.0                                              w what's new  │                       │
+│   26  26       if len(│                                                                          │                       │
+│   27  27           ret│ ▾ the diff pane ───────────────────────────────────────────────────────  │                       │
+│   28  28       }      │   c               comment on the line, or on the selection               │                       │
+│   29  29       sum := │   e               edit the comment, else open the editor                 │                       │
+│   30  30       for _, │   d               delete the comment, or dismiss one that was sent       │                       │
+│   31     -         sum│   ]               next change                                            │                       │
+│       31 +         sum│   [               previous change                                        │                       │
+│   32  32       }      │   n               next comment                                           │                       │
+│   33  33       return │   N               previous comment                                       │                       │
+│   34  34   }          │   :               go to a line                                           │                       │
+│       35 +            │   ctrl+f          find in this file                                      │                       │
+│       36 + // Remove t│   v               select lines (j/k stretch)                             │                       │
+│       37 + // the cart│   space           select the line and go down                            │                       │
+│       38 + func (c *Ca│   h left          scroll left; fold; old side                            │                       │
+│       39 +     for i, │   l right         scroll right; open a fold                              │                       │
+│       40 +         if │   enter           comment on the lines chosen, or the line; open a fold  │                       │
+│       41 +            │ ▸ the file list (4) · not in this pane ────────────────────────────────  │                       │
+│       42 +            │ ▸ anywhere (33) ───────────────────────────────────────────────────────  │                       │
+│       43 +         }  │ ▸ writing a comment (3) · only while writing ──────────────────────────  │                       │
+│       44 +     }      │ ▸ a popup (12) · only in a popup ──────────────────────────────────────  │                       │
+│       45 +     return │ ▸ this list (8) ───────────────────────────────────────────────────────  │                       │
+│       46 + }          │ ▸ mouse (9) ───────────────────────────────────────────────────────────  │                       │
 │                       ╰──────────────────────────────────────────────────────────────────────────╯                       │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
+│                                                                                              │ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
  ↑↓ scroll  z fold  w what's new  esc close                                                                                 

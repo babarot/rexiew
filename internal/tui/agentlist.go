@@ -150,15 +150,18 @@ func (p *agentsPopup) press(h draw.Hit) (tea.Cmd, bool) {
 	return cmd, false
 }
 
+func (p *agentsPopup) widest() int { return agentsWidth }
+
+func (p *agentsPopup) need(w int) int { return len(p.notes(w)) + len(p.choice.Options) }
+
 // place on a narrow screen is a quarter down it, where a thumb reaches.
-func (p *agentsPopup) place(rows int) area {
-	need := func(w int) int { return len(p.notes(w-2)) + len(p.choice.Options) }
+func (p *agentsPopup) place(rows int) (area, bool) {
 	if !p.m.narrow() {
-		return p.m.centered(rows, agentsWidth, need(min(agentsWidth, p.m.width-8)))
+		return area{}, false
 	}
-	high := need(p.m.width) + 2
+	high := p.need(p.m.width-2) + 2
 	y := max(min(rows/4, rows-high), min(1, rows))
-	return area{0, y, p.m.width, min(high, rows-y)}
+	return area{0, y, p.m.width, min(high, rows-y)}, true
 }
 
 func (p *agentsPopup) arrange(w, h int) {

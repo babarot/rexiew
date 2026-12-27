@@ -386,7 +386,11 @@ func (p *notesPopup) press(h draw.Hit) (tea.Cmd, bool) {
 
 func (p *notesPopup) wheel(any) wheeled { return scrolling(p.pane.Scroll) }
 
-func (p *notesPopup) place(rows int) area { return p.list.place(rows) }
+func (p *notesPopup) widest() int { return p.list.widest() }
+
+func (p *notesPopup) need(w int) int { return p.list.need(w) }
+
+func (p *notesPopup) place(rows int) (area, bool) { return p.list.place(rows) }
 
 func (p *notesPopup) arrange(w, h int) { p.pane.SetSize(w, h) }
 

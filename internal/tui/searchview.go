@@ -22,14 +22,18 @@ const (
 	numberWidth = 6
 )
 
+func (p *searchPopup) widest() int { return searchWidth }
+
+func (p *searchPopup) need(int) int { return everyRow }
+
 // place is most of the screen: a list, and enough of a file to know it by.
-func (p *searchPopup) place(rows int) area {
+func (p *searchPopup) place(rows int) (area, bool) {
 	if p.m.narrow() {
-		return area{0, min(1, rows), p.m.width, max(rows-1, 0)}
+		return area{0, min(1, rows), p.m.width, max(rows-1, 0)}, true
 	}
-	w := min(searchWidth, p.m.width-8)
+	w := min(p.widest(), p.m.width-8)
 	y := min(2, rows)
-	return area{(p.m.width - w) / 2, y, w, max(rows-y-1, 0)}
+	return area{(p.m.width - w) / 2, y, w, max(rows-y-1, 0)}, true
 }
 
 func (p *searchPopup) arrange(w, h int) {

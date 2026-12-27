@@ -424,9 +424,20 @@ func (p *commentsPopup) wheel(any) wheeled {
 	})
 }
 
-func (p *commentsPopup) place(rows int) area {
-	p.width = max(p.m.centered(rows, listedWidth, 1).w-2, 0) // what is open is broken to it
-	return p.m.centered(rows, listedWidth, max(min(len(p.rows()), rows-6), 1))
+func (p *commentsPopup) widest() int { return listedWidth }
+
+func (p *commentsPopup) need(w int) int {
+	p.width = w // what is open is broken to it
+	return max(len(p.rows()), 1)
+}
+
+// place on a narrow screen leaves two rows free below it.
+func (p *commentsPopup) place(rows int) (area, bool) {
+	if !p.m.narrow() {
+		return area{}, false
+	}
+	need := p.need(max(p.m.width-2, 0))
+	return p.m.centered(rows, listedWidth, max(min(need, rows-6), 1)), true
 }
 
 func (p *commentsPopup) arrange(w, h int) {
