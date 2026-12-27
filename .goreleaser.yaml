@@ -29,6 +29,12 @@ archives:
       - src: internal/install/rexiew.lua
         strip_parent: true
 
+# The release workflow attests what is in the checksums file, and fails on a
+# release that has another file: one in release.extra_files is here too
+checksum:
+  extra_files:
+    - glob: docs/config.schema.json
+
 changelog:
   use: github-native
 
