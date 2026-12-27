@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -154,8 +155,13 @@ var update = flag.Bool("update", false, "rewrite docs/config.schema.json")
 
 func TestSchemaFile(t *testing.T) {
 	const path = "../../docs/config.schema.json"
-	if !strings.HasSuffix(SchemaURL, strings.TrimPrefix(path, "../..")) {
-		t.Errorf("the config file names the schema %s, and it is in %s", SchemaURL, path)
+	// The URL is that of a file of the release, which has the name it has here.
+	release, err := os.ReadFile("../../.goreleaser.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(SchemaURL, "/"+filepath.Base(path)) || !strings.Contains(string(release), "- glob: "+strings.TrimPrefix(path, "../../")+"\n") {
+		t.Errorf("the config file names the schema %s, and no release has %s", SchemaURL, path)
 	}
 	if *update {
 		if err := os.WriteFile(path, Schema(), 0o644); err != nil {

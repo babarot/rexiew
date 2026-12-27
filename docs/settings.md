@@ -23,6 +23,12 @@ Only the values that you changed are written. Your comments and everything else 
 | `rexiew config reference` | prints every setting with what it does and its default, or those of one table, as in `rexiew config reference diff` |
 | `rexiew config schema` | prints the JSON Schema |
 
+The schema is that of the last release. A file that was made with v0.3.0 or before names the one in development, whose settings a release may not know yet. To change that, have this as its first line, once there is a later release:
+
+```toml
+#:schema https://github.com/babarot/rexiew/releases/latest/download/config.schema.json
+```
+
 A mistake never keeps rexiew from starting. The setting with the mistake has its default, or stays as it was in a rexiew that runs, and the others are used. The row at the bottom counts the mistakes until they are corrected, and `,` tells what they are.
 
 ## All settings
