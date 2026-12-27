@@ -160,8 +160,8 @@ func TestSchemaFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasSuffix(SchemaURL, "/"+filepath.Base(path)) || !strings.Contains(string(release), "- glob: "+strings.TrimPrefix(path, "../../")+"\n") {
-		t.Errorf("the config file names the schema %s, and no release has %s", SchemaURL, path)
+	if !strings.HasSuffix(SchemaURL, "/"+filepath.Base(path)) || strings.Count(string(release), "- glob: "+strings.TrimPrefix(path, "../../")+"\n") != 2 {
+		t.Errorf("the config file names the schema %s, and no release has %s, or not in its checksums", SchemaURL, path)
 	}
 	if *update {
 		if err := os.WriteFile(path, Schema(), 0o644); err != nil {
