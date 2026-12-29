@@ -75,12 +75,15 @@ func Letters(text, words string) ([]int, bool) {
 	out := make([]int, 0, len(words))
 	at := 0
 	for _, r := range words {
-		i := strings.IndexRune(text[at:], r)
+		// strings.IndexRune would find U+FFFD at a byte that is not UTF-8, which
+		// is shorter
+		letter := string(r)
+		i := strings.Index(text[at:], letter)
 		if i < 0 {
 			return nil, false
 		}
 		out = append(out, at+i)
-		at += i + len(string(r))
+		at += i + len(letter)
 	}
 	return out, true
 }
