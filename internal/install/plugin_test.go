@@ -68,13 +68,13 @@ func TestPluginModule(t *testing.T) {
 		}
 	})
 
-	t.Run("command is the program of the checkout", func(t *testing.T) {
+	t.Run("command looks for the program of the checkout first", func(t *testing.T) {
 		l, program := start(t, true)
 		if err := l.DoString(`
 			PLUGIN.setup(nil, { dir = DIR })
 			local command = PLUGIN.command()
-			assert(#command == 1, "there are arguments")
-			return command[1]`); err != nil {
+			assert(#command == 4, "there are arguments")
+			return command[4]`); err != nil {
 			t.Fatal(err)
 		}
 		if got := l.Get(-1).String(); got != program {

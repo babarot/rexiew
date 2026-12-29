@@ -62,7 +62,7 @@ end
 local function new(args, place)
   local id = "new" .. (#R.opened + 1)
   local node = args.layout
-  R.opened[#R.opened + 1] = { how = place, args = args, command = node.options.command, cwd = node.options.cwd }
+  R.opened[#R.opened + 1] = { how = place, args = args, command = node.options.command, cwd = node.options.cwd, exit = node.options.exit }
   local b = pane(id, "starting")
   if place == "tab" then
     tab("window of " .. id, { b })
@@ -153,10 +153,11 @@ local function focused()
   end
 end
 
--- press presses the key in the pane that has the focus, or in another.
+-- press presses the key in the pane that has the focus, or in another. With
+-- R.server the session is on another machine.
 local function press(id)
   if id then focus(id) end
-  return R.actions.rexiew_toggle.run({ session_id = "session", block_id = (focused()) }, {})
+  return R.actions.rexiew_toggle.run({ session_id = "session", block_id = (focused()), server = R.server }, {})
 end
 
 local function refuses(want)
@@ -185,6 +186,7 @@ function cases.opens_beside_the_agent_and_closes()
   eq(o.args.direction, "horizontal", "the direction")
   eq(table.concat(o.command, " "), BIN .. " --agent agent", "the command")
   eq(o.cwd, "/work/agent", "the directory")
+  eq(o.exit, nil, "when the pane closes")
   eq(focused(), "new1", "the focus")
   R.runs.new1 = "rexiew"
   eq(press().closed, "new1", "what was closed")
@@ -414,6 +416,26 @@ function cases.no_program()
   refuses("there is no program at " .. BIN .. ".gone")
 end
 
+function cases.on_another_machine()
+  world()
+  local gone = BIN .. ".gone" -- here, which says nothing about there
+  local M = LOAD(gone)
+  M.setup()
+  R.server = "devbox"
+  tab("a", { pane("agent", "agent") })
+  eq(press().opened, "new1", "what was opened")
+  local o, want = R.opened[1], M.command()
+  want[#want + 1] = "--agent"
+  want[#want + 1] = "agent"
+  eq(#o.command, #want, "the number of words")
+  for i, word in ipairs(want) do eq(o.command[i], word, "word " .. i) end
+  eq(o.cwd, "/work/agent", "the directory")
+  eq(o.exit.quick_exit_threshold_ms, 10000, "how long a failure leaves the pane open")
+  R.runs.new1 = "rexiew"
+  eq(press().closed, "new1", "what was closed")
+  eq(focused(), "agent", "the focus after")
+end
+
 function cases.a_broken_memory_is_forgotten()
   setup()
   WRITE_KEPT("{ not json")
@@ -426,10 +448,11 @@ function cases.command_for_a_layout()
   world()
   local M = LOAD()
   local command = M.command()
-  eq(#command, 1, "the number of words")
-  eq(command[1], BIN, "the program")
-  command[2] = "changed"
-  eq(#M.command(), 1, "the number of words the next time")
+  eq(#command, 4, "the number of words")
+  eq(command[1], "sh", "the program")
+  eq(command[4], BIN, "the rexiew it looks for first")
+  command[5] = "changed"
+  eq(#M.command(), 4, "the number of words the next time")
 end
 
 return cases
