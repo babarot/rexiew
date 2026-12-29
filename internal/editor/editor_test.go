@@ -89,6 +89,7 @@ func TestNoNameRunsAnything(t *testing.T) {
 			{tell + ` --goto="{file}":'{line}'`, "[--goto=" + file + ":7]"},
 			{`sh -c '"$0" "$REXIEW_FILE" "$REXIEW_LINE"' ` + tell, "[" + file + "][7]"},
 			{tell + ` "$REXIEW_FILE":{line}`, "[" + file + ":7]"},
+			{`sh -c '"$0" "${REXIEW_FILE#/r/}" "$(printf "%s." "$REXIEW_FILE")"' ` + tell, "[" + name + "][" + file + ".]"},
 		} {
 			cmd, err := For(Sources{Setting: c.setting}, file, 7)
 			if err != nil {
@@ -117,8 +118,14 @@ func TestCheck(t *testing.T) {
 		"vi", "vi {file}", "vi +{line} {file}", `vi "{file}"`, "vi '{file}'", `code --goto "{file}:{line}"`, "code -g '{file}':{line}",
 		"X=${Y} vi --at={line} {file}", `"/Apps/VS Code.app/bin/code" -g {file}`, "~/bin/vi {file} && true", "(vi {file})",
 		`sh -c 'vi "$REXIEW_FILE"'`, `tmux split-window -e F="$REXIEW_FILE" 'nvim "$F"'`, `sh -c 'a "$(b)"' {file}`, "vi # by the way", "open {file}",
-		`vim "+call cursor({line},1)" {file}`, "sh -c 'vi +{line} \"$REXIEW_FILE\"'", `x "at $REXIEW_LINE" {file}`, "x $(y {line})", "vi '${REXIEW_FILE:-x}'", `eval 'vi "$REXIEW_FILE"'`, "$(which vi) +{line}",
+		`vim "+call cursor({line},1)" {file}`, "sh -c 'vi +{line} \"$REXIEW_FILE\"'", `x "at $REXIEW_LINE" {file}`, "x $(y {line})", "vi '$F'", `eval 'vi "$REXIEW_FILE"'`, "$(which vi) +{line}",
 		`tmux split-window -e REXIEW_FILE={file} -e REXIEW_LINE={line} 'vi "$REXIEW_FILE"'`,
+		// The quotes of a $(…) are its own, and what is left of the name is one word
+		`sh -c 'cd "$(dirname "$REXIEW_FILE")" && vi "$REXIEW_FILE"'`, "sh -c 'vi \"`realpath \"$REXIEW_FILE\"`\"'",
+		`sh -c 'cd "${REXIEW_FILE%/*}" && vi "${REXIEW_FILE##*/}"'`, `sh -c 'vi +$((REXIEW_LINE - 1)) "$REXIEW_FILE"'`,
+		`sh -c 'vi "${REXIEW_FILE#"$PWD"/}"'`, `sh -c 'echo "Opening $REXIEW_FILE"; vi "$REXIEW_FILE"'`, `sh -c 'vi '\''+set nu'\'' "$REXIEW_FILE"'`,
+		`sh -c 'eval "$(direnv export bash)"; vi "$REXIEW_FILE"'`, `eval "$(direnv export bash)" && vi "$REXIEW_FILE"`,
+		`sh -c 'vi "+${REXIEW_LINE:-1}" "$REXIEW_FILE"'`, `emacs --eval '(find-file (getenv "REXIEW_FILE"))'`,
 	} {
 		if err := Check(s); err != nil {
 			t.Errorf("Check(%q) = %v", s, err)
@@ -130,7 +137,13 @@ func TestCheck(t *testing.T) {
 		"x $(vi {file})", "x `vi {file}`", `x "$(vi {file})"`, `sh -c vi\ {file}`, `x \"{file}`, "x $'{file}'", "x ${Y:-a{file}}",
 		"eval vi {file}", "vi # {file}", "vi <<E\n{file}\nE", `sh -c "vi $REXIEW_FILE"`, `sh -c "vi ${REXIEW_FILE}"`, `sh -c vi\ $REXIEW_FILE`,
 		`sh -c "vi ${REXIEW_FILE:-x}"`, "sh -c vi${REXIEW_FILE:+x}", `sh -c "vi ${REXIEW_LINE:+x}"`, "vi ${REXIEW_FILE%x}",
-		"eval vi +{line}", "true && eval vi", `tmux split-window 'vi "$REXIEW_FILE"'`,
+		"eval vi +{line}", "$()eval vi", `\eval vi`, "true && eval vi", `tmux split-window 'vi "$REXIEW_FILE"'`,
+		`eval vi "$REXIEW_FILE"`, `true; eval vi "${REXIEW_FILE}"`, `eval 2>&1 vi "$REXIEW_FILE"`, `eval vi "$(realpath "$REXIEW_FILE")"`,
+		`sh -c 'eval vi "$REXIEW_FILE"'`, `(eval vi "$REXIEW_FILE")`, `sh -c 'sh -c "vi $REXIEW_FILE"'`,
+		"vi $REXIEW_FILE", "vi ${REXIEW_FILE}", "vi $REXIEW_FILE:{line}", "sh -c 'vi $REXIEW_FILE'", `vi "$(realpath $REXIEW_FILE)"`, "eval \"`a 'b`\" vi \"$REXIEW_FILE\"",
+		`sh -c 'eval vi ''"$REXIEW_FILE"'`, `sh -c 'vi '\''x'\'' $REXIEW_FILE'`, `sh -c "vi \$REXIEW_FILE"`, `sh -c "eval vi \"\$REXIEW_FILE\""`,
+		// As strict outside of '…' as {file} is
+		`vi "${REXIEW_FILE%x}"`, `vi "$(realpath "$REXIEW_FILE")"`, `vi "$REXIEW_FILE"$(printf .bak)`, "vi \"$REXIEW_FILE\"`printf .bak`", "vi `printf x`\"$REXIEW_FILE\"",
 	} {
 		if Check(s) == nil {
 			t.Errorf("Check(%q) finds nothing", s)
@@ -138,5 +151,12 @@ func TestCheck(t *testing.T) {
 	}
 	if err := Check(`tmux split-window "vi {file}"`); err == nil || !strings.Contains(err.Error(), "split-window -e REXIEW_FILE={file} -e REXIEW_LINE={line} '…'") {
 		t.Errorf("for tmux it says %v", err)
+	}
+	_ = Check("\x00") // does not panic
+	if err := Check(`eval vi "$REXIEW_FILE"`); !errors.Is(err, errEval) {
+		t.Errorf("for eval it says %v", err)
+	}
+	if err := Check(`sh -c 'vi $REXIEW_FILE'`); !errors.Is(err, errBare) {
+		t.Errorf("without quotes it says %v", err)
 	}
 }

@@ -46,6 +46,8 @@ func TestLetters(t *testing.T) {
 		{"cart/Cart.go", "Cg", []int{5, 10}},
 		{"日本/語.go", "本語g", []int{3, 7, 11}},
 		{"abc", "cb", nil}, {"abc", "", nil}, {"a", "aa", nil}, {"a\xffb", "ab", []int{0, 2}},
+		// A byte that is not UTF-8 is not the character that stands for one
+		{"abc\xff", "\ufffdx", nil}, {"a\xff\ufffd", "\ufffd", []int{2}},
 	} {
 		if got, ok := Letters(c.text, c.words); ok != (c.want != nil) || !slices.Equal(got, c.want) {
 			t.Errorf("Letters(%q, %q) = %v, %v; want %v", c.text, c.words, got, ok, c.want)
