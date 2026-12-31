@@ -214,9 +214,9 @@ func TestProgramFinger(t *testing.T) {
 	x, y := p.find("esc close")
 	tap(x+len("esc close")+1, y)
 	p.until("the list closes", func() bool { return !strings.Contains(p.screen(), "files (2)") })
-	x, y = p.find("1/3")
-	tap(x, y)
-	p.wants("2 Files ›")
+	x, y = p.find("Changes ›")
+	tap(x+len("Changes "), y)
+	p.wants("2/3 Files")
 	p.types("q")
 	p.ends()
 }

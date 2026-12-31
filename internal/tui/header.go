@@ -182,23 +182,23 @@ const leastSubject = 10
 // written.
 func (m *model) narrowHeader(p *picture) {
 	ink := m.theme.Plain
-	word, at3, next := text.Const("1 Changes"), text.Const("1/3 "), keymap.TabAllFiles
+	// The names are as wide as the longest, so that the button stays as it is while
+	// one goes through the tabs.
+	name, next := text.Const("1/3 Changes"), keymap.TabAllFiles
 	if m.tab == filesTab {
-		word, at3, next = text.Const("2 Files"), text.Const("2/3 "), keymap.TabPR
+		name, next = text.Const(" 2/3 Files "), keymap.TabPR
 	}
 	if m.pr.open {
-		word, at3, next = text.Const("3 PR"), text.Const("3/3 "), keymap.TabChanges
+		name, next = text.Const("  3/3 PR   "), keymap.TabChanges
 	}
-	name := m.label(word, m.theme.Selected.Text, true, "")
-	name.Ground = m.theme.Selected.Ground
-	tab, _ := m.pen.Labels(name, m.label(text.Const(" ›"), ink.Faint, false, ""))
-	count, _ := m.pen.Labels(m.label(at3, ink.Faint, false, ""))
-	at := max((m.width-tab.Width())/2, 0)
-	// Where the middle is too near for the longest scope, the name goes on by as
-	// much as there is, in every scope, so that it stays where it is.
+	on := m.label(name, m.theme.Selected.Text, true, "")
+	on.Ground = m.theme.Selected.Ground
+	tab, _ := m.pen.Labels(m.label(text.Const("‹ "), ink.Faint, false, ""), on, m.label(text.Const(" ›"), ink.Faint, false, ""))
+	// There is a blank after it, which the longest scope has where it is too near,
+	// in every scope, so that the button stays where it is.
 	apart := m.pen.Width(scopeName(comment.Uncommitted)) + 2 // a blank on either side
-	at = max(at, min(apart, m.width-tab.Width()-count.Width()))
-	word = text.Concat(text.Const(" "), scopeName(m.view.Scope))
+	at := max(m.width-tab.Width()-1, min(apart, m.width-tab.Width()), 0)
+	word := text.Concat(text.Const(" "), scopeName(m.view.Scope))
 	labels := []draw.Label{m.label(word, ink.Faint, false, keymap.ScopeNext)}
 	if which, pick := m.comparedShort(); which != (text.Line{}) {
 		dot := m.label(text.Const(" · "), ink.Heading, false, "")
@@ -210,9 +210,9 @@ func (m *model) narrowHeader(p *picture) {
 	}
 	scope, scopes := m.pen.Labels(labels...)
 	left := draw.Join(m.pen.Fit(scope, at, ink.Ground), tab)
-	// With three tabs one way round is enough, and leaves all of the row from the
-	// name on to a finger.
-	p.row(m.ends(left, count), append(scopes, draw.Place{X: at, W: m.width - at, H: 1, Target: next, Small: true}))
+	// All of it goes on to the next tab, and around at the end: with three of them
+	// one way is enough, and a finger need not find an arrow.
+	p.row(m.pen.Fit(left, m.width, ink.Ground), append(scopes, draw.Place{X: at, W: tab.Width(), H: 1, Target: next, Small: true}))
 	if m.pr.open || m.inStack() {
 		return
 	}

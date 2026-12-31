@@ -833,8 +833,8 @@ func TestPRMouse(t *testing.T) {
 	// On a narrow screen the list is a popup, where the second tap chooses.
 	in(t, 50, 40, nil, func(w *world) {
 		w.openPR(shopPR())
-		w.clickOn("3 PR ›") // goes to the next tab
-		w.want("1 Changes ›")
+		w.clickOn("PR    ›") // goes to the next tab
+		w.want("‹ 1/3 Changes ›")
 		w.keys("3", "z")
 		w.want("PR #42")
 		w.clickOn("aoi")
@@ -1091,7 +1091,7 @@ func TestNarrowHeader(t *testing.T) {
 			w.files(shop()...)
 			row := func() (string, int) {
 				l := w.m.screen().lines[0].Plain()
-				before, _, ok := strings.Cut(l, "1 Changes")
+				before, _, ok := strings.Cut(l, "‹ 1/3 Changes ›")
 				if !ok {
 					t.Fatalf("%d: %q", width, l)
 				}
