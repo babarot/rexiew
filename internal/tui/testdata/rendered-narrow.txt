@@ -37,4 +37,4 @@
      ‹      │      AGENTS.md ▴       │     ›      
   cart.go   │       1/2  +5 -5       │  cart.go   
 ────────────┴────────────────────────┴────────────
- c comment · m source · z files · ? keys          
+ c comment · m source · z files · ? keys · q quit 

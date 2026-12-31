@@ -139,17 +139,23 @@ func (m *model) hints() []hint {
 			add(keymap.Enter, text.Const("diff"))
 		}
 	}
-	return append(out, m.lastHints(in)...)
+	return append(out, m.lastHints(in, out)...)
 }
 
-// lastHints are the hints that end the row in every pane. A narrow screen has
-// room for the list of keys alone, which tells of the others.
-func (m *model) lastHints(in keymap.Place) []hint {
-	if m.narrow() {
-		return []hint{m.hint(keymap.KeyList, in, text.Const("keys"))}
+// lastHints are the hints that end the row in every pane, after those before them.
+// A narrow screen has room for few: the way to quit is there where it takes no
+// more rows, and the list of keys tells of the settings.
+func (m *model) lastHints(in keymap.Place, before []hint) []hint {
+	quit := m.hint(keymap.Quit, in, text.Const("quit"))
+	if !m.narrow() {
+		return []hint{m.hint(keymap.Settings, in, text.Const("settings")), m.hint(keymap.KeyList, in, text.Const("all keys")), quit}
 	}
-	return []hint{m.hint(keymap.Settings, in, text.Const("settings")),
-		m.hint(keymap.KeyList, in, text.Const("all keys")), m.hint(keymap.Quit, in, text.Const("quit"))}
+	last := []hint{m.hint(keymap.KeyList, in, text.Const("keys"))}
+	all := slices.Concat(m.marks(), before, last)
+	if with := append(all, quit); len(m.breakHints(with, m.width-1)) == len(m.breakHints(all, m.width-1)) {
+		last = append(last, quit)
+	}
+	return last
 }
 
 // tapWords is what a press on a hint that sends does. The first one asks for

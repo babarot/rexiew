@@ -53,4 +53,4 @@
 ╭ README.md ──────────────────────────────── 1h ╮│
 │ ken · 1h                                      │↓
 ──────────────────────────────────────────────────
- l unfold · o browser · z list · ? keys           
+ l unfold · o browser · z list · ? keys · q quit  

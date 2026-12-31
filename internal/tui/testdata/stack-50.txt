@@ -47,4 +47,4 @@
     7 + new 7                                    │
     8 + new 8                                    ↓
 ──────────────────────────────────────────────────
- c comment · z files · ? keys                     
+ c comment · z files · ? keys · q quit            

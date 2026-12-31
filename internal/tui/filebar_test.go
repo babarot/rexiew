@@ -257,3 +257,17 @@ func TestFileBarFrames(t *testing.T) {
 		})
 	}
 }
+
+// TestQuitHint has the way to quit on a narrow screen only where it takes no row
+// from the diff.
+func TestQuitHint(t *testing.T) {
+	t.Parallel()
+	in(t, 40, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.want("c comment · z files · ? keys · q quit")
+		w.comments("line 21")
+		w.toLine("line 22")
+		w.want("c comment · s send · z files · ? keys")
+		w.wantNot("q quit")
+	})
+}

@@ -27,7 +27,7 @@
    │ to sum                                      │
  ◌ e2e                                     2m00s ↓
 ──────────────────────────────────────────────────
- l unfold · o browser · z list · ? keys           
+ l unfold · o browser · z list · ? keys · q quit  
  1 Changes  2 Files  3 PR  │ ● open #42 Add Remove to the cart                         rexiew // send → claude · cart-total 
 ╭ PR #42 ──────────────────────────────────────────────────────────────────────────────────────╮ ╭ info ───────────────────╮
 │ Add Remove to the cart                                                                      ↑│ │ Reviewers               │

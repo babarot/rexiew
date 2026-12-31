@@ -192,7 +192,8 @@ func (m *model) pullHints() []hint {
 		}
 	}
 	last := func() []hint {
-		return append(append(out, m.sendHint(in)), m.lastHints(in)...)
+		out = append(out, m.sendHint(in))
+		return append(out, m.lastHints(in, out)...)
 	}
 	i, ok := p.Chosen()
 	if !ok {

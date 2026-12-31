@@ -53,4 +53,4 @@
      ‹      │     cart/cart.go ▴     │     ›      
   test.yml  │      2/10  +14 -2      │ cart_test… 
 ────────────┴────────────────────────┴────────────
- c comment · z files · ? keys                     
+ c comment · z files · ? keys · q quit            
