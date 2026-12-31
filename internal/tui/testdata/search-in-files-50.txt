@@ -1,4 +1,4 @@
- uncommitted        2 Files ›                 2/3 
+ uncommitted                      ‹  2/3 Files  › 
    28  term 28                                   ↑
    29  term 29                                   │
    30  term 30                                   │

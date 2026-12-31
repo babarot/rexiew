@@ -1,4 +1,4 @@
- uncommitted        2 Files ›                 2/3 
+ uncommitted                      ‹  2/3 Files  › 
      Shop                                         
                                                   
     A small shop that runs in the terminal.       

@@ -1,4 +1,4 @@
- ● open #42           3 PR ›                  3/3 
+ ● open #42                       ‹   3/3 PR    › 
    │ to sum                                      ↑
  ◌ e2e                                     2m00s │
  ▸ 2 passed, 1 skipped                           │
