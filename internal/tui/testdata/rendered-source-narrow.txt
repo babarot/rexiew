@@ -1,4 +1,4 @@
- uncommitted       1 Changes ›                1/3 
+ uncommitted                      ‹ 1/3 Changes › 
     …  ⋯ 4 lines  @@ -5,20 +5,20 @@               
     5   ## Use                                    
     6                                             

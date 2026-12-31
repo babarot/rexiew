@@ -434,16 +434,19 @@ func (w *world) owner(x, y int) any { return w.m.screen().places.At(x, y).Target
 func TestFinger(t *testing.T) {
 	in(t, 50, 40, nil, func(w *world) {
 		w.files(shop()...)
-		// All from the name of the tab on goes to the next one.
-		x, y := w.at("1 Changes ›")
-		for i, want := range map[int]any{-4: nil, -3: keymap.TabAllFiles, 0: keymap.TabAllFiles, 9: keymap.TabAllFiles, 49 - x: keymap.TabAllFiles} {
+		// All of the button goes to the next tab, with the blanks beside it, and
+		// what is between it and the scope does nothing.
+		x, y := w.at("‹ 1/3 Changes ›")
+		for i, want := range map[int]any{-4: nil, -3: keymap.TabAllFiles, 0: keymap.TabAllFiles, 7: keymap.TabAllFiles, 14: keymap.TabAllFiles, 49 - x: keymap.TabAllFiles} {
 			if got := w.owner(x+i, y); got != want {
 				t.Errorf("cell %d of the tabs is for %v, not %v", i, got, want)
 			}
 		}
-		for _, tap := range []struct{ on, to string }{{"1 Changes", "2 Files ›"}, {"2/3", "3 PR ›"}, {"›  ", "1 Changes ›"}} {
-			w.clickOn(tap.on)
-			w.want(tap.to)
+		for _, at := range []int{0, 14} { // around, at the same cell in every tab
+			for _, to := range []string{"‹  2/3 Files  ›", "‹   3/3 PR    ›", "‹ 1/3 Changes ›"} {
+				w.click(x+at, y)
+				w.want(to)
+			}
 		}
 		// The dot between two hints is of the left one.
 		x, y = w.at(" · ")

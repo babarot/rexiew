@@ -1,4 +1,4 @@
- uncommitted        2 Files ›                 2/3 
+ uncommitted                      ‹  2/3 Files  › 
    89  line 89                                   ↑
    90  line 90                                   │
    91  line 91                                   │
