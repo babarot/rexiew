@@ -193,14 +193,7 @@ func (m *model) pullHints() []hint {
 	}
 	last := func() []hint {
 		out = append(out, m.sendHint(in))
-		add(keymap.Settings, text.Const("settings"))
-		if m.narrow() {
-			add(keymap.KeyList, text.Const("keys"))
-		} else {
-			add(keymap.KeyList, text.Const("all keys"))
-		}
-		add(keymap.Quit, text.Const("quit"))
-		return out
+		return append(out, m.lastHints(in, out)...)
 	}
 	i, ok := p.Chosen()
 	if !ok {
@@ -211,7 +204,6 @@ func (m *model) pullHints() []hint {
 		default:
 			add(keymap.Refresh, text.Const("try again"))
 		}
-		add(keymap.TabChanges, text.Const("changes"))
 		return last()
 	}
 	thread := i.Kind == prpane.Thread

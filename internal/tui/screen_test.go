@@ -61,6 +61,7 @@ func TestScreens(t *testing.T) {
 		{"loading-narrow", 50, 12, nil, func(w *world) { w.pass(time.Second) }},
 		{"empty", 100, 12, nil, answer(changes.Update{State: &changes.State{Head: git.Commit{ID: sha("8d0e4b7"), Short: "8d0e4b7", Subject: "cart: add Remove"}}, Changed: true})},
 		{"failed", 100, 12, func(o *Options) { o.Problems = mistakes(1) }, answer(changes.Update{Err: errors.New("git diff: fatal: unable to read tree")})},
+		{"failed-narrow", 50, 12, nil, answer(changes.Update{Err: errors.New("git diff: fatal: unable to read tree")})},
 		{"many", 100, 12, nil, answer(changes.Update{State: &changes.State{TooMany: 20431}, Changed: true})},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

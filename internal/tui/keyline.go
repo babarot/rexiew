@@ -14,6 +14,10 @@ import (
 // leastRuled is how high a narrow screen is for a rule above the keys.
 const leastRuled = 12
 
+// messageRows is how many rows a narrow screen has at least for a message that
+// takes them.
+const messageRows = 2
+
 // hint tells what a key does, and does it when it is pressed. A mark is not
 // about a key: it tells how things are, in a color of its own.
 type hint struct {
@@ -60,7 +64,8 @@ func (m *model) hint(a keymap.Action, in keymap.Place, what text.Line) hint {
 }
 
 // hints are the ways to go on from here. Only what works where the focus is
-// stands there; every other key is in the list of keys.
+// stands there; every other key is in the list of keys, and the header has the
+// tabs.
 func (m *model) hints() []hint {
 	if m.pr.open {
 		return m.pullHints()
@@ -92,11 +97,6 @@ func (m *model) hints() []hint {
 		}
 		if !m.narrow() {
 			add(keymap.ScopeNext, text.Const("scope"))
-		}
-		if m.tab == changesTab {
-			add(keymap.TabAllFiles, text.Const("all files"))
-		} else {
-			add(keymap.TabChanges, text.Const("changes"))
 		}
 		out = append(out, m.sendHint(in))
 	case m.narrow():
@@ -139,14 +139,23 @@ func (m *model) hints() []hint {
 			add(keymap.Enter, text.Const("diff"))
 		}
 	}
-	add(keymap.Settings, text.Const("settings"))
-	if m.narrow() {
-		add(keymap.KeyList, text.Const("keys"))
-	} else {
-		add(keymap.KeyList, text.Const("all keys"))
+	return append(out, m.lastHints(in, out)...)
+}
+
+// lastHints are the hints that end the row in every pane, after those before them.
+// A narrow screen has room for few: the way to quit is there where it takes no
+// more rows, and the list of keys tells of the settings.
+func (m *model) lastHints(in keymap.Place, before []hint) []hint {
+	quit := m.hint(keymap.Quit, in, text.Const("quit"))
+	if !m.narrow() {
+		return []hint{m.hint(keymap.Settings, in, text.Const("settings")), m.hint(keymap.KeyList, in, text.Const("all keys")), quit}
 	}
-	add(keymap.Quit, text.Const("quit"))
-	return out
+	last := []hint{m.hint(keymap.KeyList, in, text.Const("keys"))}
+	all := slices.Concat(m.marks(), before, last)
+	if with := append(all, quit); len(m.breakHints(with, m.width-1)) == len(m.breakHints(all, m.width-1)) {
+		last = append(last, quit)
+	}
+	return last
 }
 
 // tapWords is what a press on a hint that sends does. The first one asks for
@@ -329,7 +338,8 @@ type keyRow struct {
 }
 
 // keyRows is keyLine for a narrow screen: as many rows as it takes, broken
-// between the hints. A message has as many, so that the diff does not move. The
+// between the hints. A message has as many, so that the diff does not move, or
+// messageRows when it would be cut in fewer. The
 // panes have no frame there, so a rule above tells where they end. A screen of a
 // few rows has none, for the diff to have the row.
 func (m *model) keyRows() []keyRow {
@@ -355,9 +365,13 @@ func (m *model) keyRows() []keyRow {
 	if m.height >= leastRuled {
 		rule = []keyRow{{line: m.rule(text.Const("┴"), joins)}}
 	}
+	var said []text.Line
+	if m.message.shown() {
+		said = m.pen.WrapWords(m.message.text, max(room, 1))
+		rows = append(rows, make([][]draw.Label, max(min(len(said), messageRows)-len(rows), 0))...)
+	}
 	out := make([]keyRow, len(rows))
 	if m.message.shown() {
-		said := m.pen.WrapWords(m.message.text, max(room, 1))
 		for i := range out {
 			var t text.Line
 			if i < len(said) {

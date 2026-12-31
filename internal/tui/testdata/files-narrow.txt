@@ -22,6 +22,7 @@
         out of the cart. It reports whether       
    37 + // the cart had the item.                 
    38 + func (c *Cart) Remove(sku string) bool {  
+   39 +   for i, it := range c.items {            
 ╭ files (4) ─────────────────────────────────────╮
 │▎M cart.go                               +14 -2 │
 │▎  cart/                                        │
@@ -37,4 +38,3 @@
  README.md  │      1/4  +14 -2       │ cart_test… 
 ────────────┴────────────────────────┴────────────
  esc close                                        
-                                                  

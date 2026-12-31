@@ -17,4 +17,4 @@
 │                                                                                              │ │                         │
 │                                                                                              │ │                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ ╰─────────────────────────╯
- r try again  B base branch  ⇧tab scope  2 all files  , settings  ? all keys  q quit                                        
+ r try again  B base branch  ⇧tab scope  , settings  ? all keys  q quit                                                     

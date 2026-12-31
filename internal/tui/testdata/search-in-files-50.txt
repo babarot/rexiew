@@ -1,5 +1,6 @@
  uncommitted                      ‹  2/3 Files  › 
-   28  term 28                                   ↑
+   27  term 27                                   ↑
+   28  term 28                                   │
    29  term 29                                   │
    30  term 30                                   │
    31  term 31                                   │
@@ -13,7 +14,7 @@
    39  term 39                                   │
    40  term 40                                   │
    41  term 41                                   │
-   42  term 42                                   │
+   42  term 42                                   █
    43  term 43                                   █
    44  term 44                                   █
    45  term 45                                   █
@@ -37,4 +38,3 @@
     a.go    │          2/3           │ README.md  
 ────────────┴────────────────────────┴────────────
  opened in Files: it has no changes               
-                                                  

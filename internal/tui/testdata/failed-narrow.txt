@@ -1,0 +1,12 @@
+ uncommitted                      ‹ 1/3 Changes › 
+ files                                            
+                                                  
+           Could not read the changes             
+                                                  
+      git diff: fatal: unable to read tree        
+         rexiew keeps trying by itself.           
+                                                  
+                                                  
+                                                  
+──────────────────────────────────────────────────
+ r try again · ? keys · q quit                    

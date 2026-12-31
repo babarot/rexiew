@@ -23,6 +23,7 @@
    37 + // the cart had the item.                 
    38 + func (c *Cart) Remove(sku string) bool {  
    39 +   for i, it := range c.items {            
+   40 +     if it.SKU == sku {                    
 ╭ edit config.toml ──────────────────────────────╮
 │ config.toml cannot be written: it is in the    │
 │ Nix store.                                     │
@@ -37,4 +38,3 @@
 ╰────────────────────────────────────────────────╯
 ──────────────────────────────────────────────────
  esc back                                         
-                                                  

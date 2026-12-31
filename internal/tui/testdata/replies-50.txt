@@ -33,12 +33,12 @@
 → sent 00:00 · no change · sent 2                █
    41 +       c.items = append(c.items[:i],      █
         c.items[i+1:]...)                        █
-   42 +       return true                        │
-   43 +     }                                    │
-   44 +   }                                      ↓
+   42 +       return true                        █
+   43 +     }                                    █
+   44 +   }                                      │
+   45 +   return false                           ↓
 ────────────┬────────────────────────┬────────────
      ‹      │     cart/cart.go ▴     │     ›      
  README.md  │      1/4  +14 -2       │ cart_test… 
 ────────────┴────────────────────────┴────────────
  enter fold · d dismiss · ↑↓ move · ? all keys    
-                                                  
