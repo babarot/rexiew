@@ -9,7 +9,7 @@ A TUI in Go (Bubble Tea) that shows a diff in a Rex pane and sends the comments 
 
 ## Checking a change
 
-- `mise run test`, `mise run lint` and `mise run vuln` are what CI runs.
+- `mise run test`, `mise run lint` and `mise run vuln` are what CI runs. It also builds for Windows and runs the tests of some packages there, which `.github/workflows/test.yaml` lists; `GOOS=windows go build ./...` checks the first here.
 
 ## Packages
 

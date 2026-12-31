@@ -91,6 +91,10 @@ func (b build) run(args, env []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "rexiew", version.String())
 		return exitOK
 	}
+	if err := ready(env); err != nil {
+		fmt.Fprintf(stderr, "rexiew: %v\n", err)
+		return exitError
+	}
 	if fs.NArg() > 0 {
 		switch args := fs.Args()[1:]; fs.Arg(0) {
 		case "config":

@@ -7,11 +7,9 @@ package flock
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"syscall"
 	"time"
 )
 
@@ -63,22 +61,6 @@ func take(ctx context.Context, f *os.File, wait time.Duration) (unlock func(), e
 			t.Stop()
 			_ = f.Close()
 			return nil, context.Cause(ctx)
-		}
-	}
-}
-
-// Try takes the lock of f unless someone has it, and tells whether it did.
-// Closing f lets go of it.
-func Try(f *os.File) (bool, error) {
-	for {
-		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
-		switch {
-		case err == nil:
-			return true, nil
-		case errors.Is(err, syscall.EWOULDBLOCK):
-			return false, nil
-		case !errors.Is(err, syscall.EINTR):
-			return false, &os.PathError{Op: "lock", Path: f.Name(), Err: err}
 		}
 	}
 }

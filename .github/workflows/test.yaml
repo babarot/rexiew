@@ -38,6 +38,40 @@ jobs:
       - if: runner.os == 'Linux'
         uses: k1LoW/octocov-action@a167dc0dee441b7ffc45e1b862ab55ec0d87f278 # v1.5.2
 
+  # The packages whose tests pass on Windows so far. The others need programs
+  # that stand in for rex and gh, which are scripts for sh
+  windows:
+    name: windows (${{ matrix.os }})
+    strategy:
+      matrix:
+        include:
+          - os: windows-2025
+            race: -race
+          # The race detector does not work on this one
+          - os: windows-11-arm
+            race: ''
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build ./...
+      - env:
+          RACE: ${{ matrix.race }}
+        run: |
+          go test $RACE . \
+            ./internal/{diff,flock,highlight,inputbox,match,near,text,turn,version} \
+            ./internal/tui/{diffpane,draw,field,keyhelp,keymap,listpane,mdrow,pick,prpane,theme,whatsnew}
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
