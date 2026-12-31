@@ -36,5 +36,5 @@
      ‹      │     cart/cart.go ▴     │     ›      
   price.go  │      1/3  +23 -1       │ cart_test… 
 ────────────┴────────────────────────┴────────────
- c comment · z files · , settings · ? keys        
- q quit                                           
+ c comment · z files · ? keys                     
+                                                  

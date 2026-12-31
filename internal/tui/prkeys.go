@@ -192,15 +192,7 @@ func (m *model) pullHints() []hint {
 		}
 	}
 	last := func() []hint {
-		out = append(out, m.sendHint(in))
-		add(keymap.Settings, text.Const("settings"))
-		if m.narrow() {
-			add(keymap.KeyList, text.Const("keys"))
-		} else {
-			add(keymap.KeyList, text.Const("all keys"))
-		}
-		add(keymap.Quit, text.Const("quit"))
-		return out
+		return append(append(out, m.sendHint(in)), m.lastHints(in)...)
 	}
 	i, ok := p.Chosen()
 	if !ok {

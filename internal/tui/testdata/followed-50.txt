@@ -36,5 +36,5 @@
      ‹      │     cart/cart.go ▴     │     ›      
  README.md  │     1/4  ●2 +16 -2     │ cart_test… 
 ────────────┴────────────────────────┴────────────
- c edit comment · s send · z files · , settings   
- ? keys · q quit                                  
+ c edit comment · s send · z files · ? keys       
+                                                  

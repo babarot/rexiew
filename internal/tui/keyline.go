@@ -93,9 +93,11 @@ func (m *model) hints() []hint {
 		if !m.narrow() {
 			add(keymap.ScopeNext, text.Const("scope"))
 		}
-		if m.tab == changesTab {
+		switch {
+		case m.narrow() && m.failed() != nil: // the ways to have it read go first
+		case m.tab == changesTab:
 			add(keymap.TabAllFiles, text.Const("all files"))
-		} else {
+		default:
 			add(keymap.TabChanges, text.Const("changes"))
 		}
 		out = append(out, m.sendHint(in))
@@ -139,14 +141,17 @@ func (m *model) hints() []hint {
 			add(keymap.Enter, text.Const("diff"))
 		}
 	}
-	add(keymap.Settings, text.Const("settings"))
+	return append(out, m.lastHints(in)...)
+}
+
+// lastHints are the hints that end the row in every pane. A narrow screen has
+// room for the list of keys alone, which tells of the others.
+func (m *model) lastHints(in keymap.Place) []hint {
 	if m.narrow() {
-		add(keymap.KeyList, text.Const("keys"))
-	} else {
-		add(keymap.KeyList, text.Const("all keys"))
+		return []hint{m.hint(keymap.KeyList, in, text.Const("keys"))}
 	}
-	add(keymap.Quit, text.Const("quit"))
-	return out
+	return []hint{m.hint(keymap.Settings, in, text.Const("settings")),
+		m.hint(keymap.KeyList, in, text.Const("all keys")), m.hint(keymap.Quit, in, text.Const("quit"))}
 }
 
 // tapWords is what a press on a hint that sends does. The first one asks for

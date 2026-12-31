@@ -27,4 +27,4 @@
                                                   
                                                   
 ──────────────────────────────────────────────────
- z files · , settings · ? keys · q quit           
+ z files · ? keys                                 
