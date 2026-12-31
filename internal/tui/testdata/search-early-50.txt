@@ -16,6 +16,7 @@
 │                                                │
 │                                                │
 │                                                │
+│                                                │
 │   ended after 2 s: there can be more           │
 │ ─ internal/tax/rate.go ─────────────────────── │
 │     1  package tax                             │
@@ -37,4 +38,3 @@
 ╰────────────────────────────────────────────────╯
 ──────────────────────────────────────────────────
  enter open · tab files · esc close               
-                                                  

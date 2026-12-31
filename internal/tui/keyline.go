@@ -14,6 +14,10 @@ import (
 // leastRuled is how high a narrow screen is for a rule above the keys.
 const leastRuled = 12
 
+// messageRows is how many rows a narrow screen has at least for a message that
+// takes them.
+const messageRows = 2
+
 // hint tells what a key does, and does it when it is pressed. A mark is not
 // about a key: it tells how things are, in a color of its own.
 type hint struct {
@@ -334,7 +338,8 @@ type keyRow struct {
 }
 
 // keyRows is keyLine for a narrow screen: as many rows as it takes, broken
-// between the hints. A message has as many, so that the diff does not move. The
+// between the hints. A message has as many, so that the diff does not move, or
+// messageRows when it would be cut in fewer. The
 // panes have no frame there, so a rule above tells where they end. A screen of a
 // few rows has none, for the diff to have the row.
 func (m *model) keyRows() []keyRow {
@@ -360,9 +365,13 @@ func (m *model) keyRows() []keyRow {
 	if m.height >= leastRuled {
 		rule = []keyRow{{line: m.rule(text.Const("┴"), joins)}}
 	}
+	var said []text.Line
+	if m.message.shown() {
+		said = m.pen.WrapWords(m.message.text, max(room, 1))
+		rows = append(rows, make([][]draw.Label, max(min(len(said), messageRows)-len(rows), 0))...)
+	}
 	out := make([]keyRow, len(rows))
 	if m.message.shown() {
-		said := m.pen.WrapWords(m.message.text, max(room, 1))
 		for i := range out {
 			var t text.Line
 			if i < len(said) {

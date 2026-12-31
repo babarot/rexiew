@@ -23,9 +23,9 @@ const (
 	leastBarWidth = 24
 	leastBeside   = 10
 	// barredKeys is how many rows the keys have at least below the file bar. The
-	// hints take one or two, by the file and by what the cursor is on, and the
-	// bar is to stay under the finger while one goes through the files.
-	barredKeys = 2
+	// hints nearly always fit in one. Where they take two, the bar goes up a row,
+	// which is better than an empty row everywhere else.
+	barredKeys = 1
 )
 
 // fileBarPlace is a part of the file bar.

@@ -35,17 +35,19 @@ func mixed() []changes.File {
 }
 
 // TestFileBarPlaces has every cell of the three parts do the same in every file,
-// however long its name is, so that one can go on without looking.
+// however long its name is, so that one can go on without looking. A second row of
+// keys moves the bar by one row, and a press in the middle of it still hits it.
 func TestFileBarPlaces(t *testing.T) {
 	t.Parallel()
 	for _, width := range []int{leastBarWidth, 40, 50, 53, narrowWidth - 1} {
 		in(t, width, 40, nil, func(w *world) {
 			w.files(mixed()...)
 			first, _ := w.barAt()
+			below := w.m.layout().keys
 			side := w.m.besideWidth()
 			for range mixed() {
 				y, ok := w.barAt()
-				if !ok || y != first {
+				if !ok || y != first+below-w.m.layout().keys || y < first-1 || y > first+1 {
 					t.Fatalf("%d wide: the file bar went from row %d to %d:\n%s", width, first, y, w.text())
 				}
 				for dy := range fileBarRows {
@@ -61,7 +63,7 @@ func TestFileBarPlaces(t *testing.T) {
 						}
 					}
 				}
-				w.click(width-1, y+2)
+				w.click(width-1, first+1)
 			}
 		})
 	}
@@ -213,21 +215,23 @@ func TestFileBarWheel(t *testing.T) {
 	})
 }
 
-// TestFileBarUnderPopups has the bar stay where it is, and whole, behind a popup in
+// TestFileBarUnderPopups has the bar stay right above the keys, and whole, behind a popup in
 // the middle of the screen, and joined to nothing below one that is over it.
 func TestFileBarUnderPopups(t *testing.T) {
 	t.Parallel()
 	in(t, 50, 40, nil, func(w *world) {
 		w.files(shop()...)
 		w.comments("line 21")
-		y, _ := w.barAt()
+		first, _ := w.barAt()
+		below := w.m.layout().keys
 		for _, key := range []string{"z", "C", "?", ","} {
 			w.keys(key)
 			if w.m.over == nil {
 				t.Fatalf("%s opens no popup", key)
 			}
-			if now, _ := w.barAt(); now != y {
-				t.Errorf("after %s the bar went from row %d to %d:\n%s", key, y, now, w.text())
+			y, _ := w.barAt()
+			if y != first+below-w.m.layout().keys { // the keys of a popup can take one more
+				t.Errorf("after %s the bar went from row %d to %d:\n%s", key, first, y, w.text())
 			}
 			rows := strings.Split(w.text(), "\n")
 			if above, below := strings.Contains(rows[y], "┬"), strings.Contains(rows[y+fileBarRows], "┴"); above != below {
