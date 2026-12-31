@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.4.1](https://github.com/babarot/rexiew/compare/v0.4.0...v0.4.1) - 2026-12-31
+
+### Bug fixes
+- Add the config schema to the release checksums by @babarot in https://github.com/babarot/rexiew/pull/28
+- Fix a crash in the file search and refuse unsafe editor commands by @babarot in https://github.com/babarot/rexiew/pull/32
+- Fix rexiew not opening in a session on another machine by @babarot in https://github.com/babarot/rexiew/pull/24
+### Improvements
+- Limit the height of the key list and release notes by @babarot in https://github.com/babarot/rexiew/pull/31
+- Show the tabs of a narrow screen as one button by @babarot in https://github.com/babarot/rexiew/pull/35
+
 ## [v0.4.0](https://github.com/babarot/rexiew/compare/v0.3.0...v0.4.0) - 2026-12-27
 
 ### New Features
