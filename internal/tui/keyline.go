@@ -64,7 +64,8 @@ func (m *model) hint(a keymap.Action, in keymap.Place, what text.Line) hint {
 }
 
 // hints are the ways to go on from here. Only what works where the focus is
-// stands there; every other key is in the list of keys.
+// stands there; every other key is in the list of keys, and the header has the
+// tabs.
 func (m *model) hints() []hint {
 	if m.pr.open {
 		return m.pullHints()
@@ -96,13 +97,6 @@ func (m *model) hints() []hint {
 		}
 		if !m.narrow() {
 			add(keymap.ScopeNext, text.Const("scope"))
-		}
-		switch {
-		case m.narrow() && m.failed() != nil: // the ways to have it read go first
-		case m.tab == changesTab:
-			add(keymap.TabAllFiles, text.Const("all files"))
-		default:
-			add(keymap.TabChanges, text.Const("changes"))
 		}
 		out = append(out, m.sendHint(in))
 	case m.narrow():

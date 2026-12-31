@@ -203,7 +203,6 @@ func (m *model) pullHints() []hint {
 		default:
 			add(keymap.Refresh, text.Const("try again"))
 		}
-		add(keymap.TabChanges, text.Const("changes"))
 		return last()
 	}
 	thread := i.Kind == prpane.Thread

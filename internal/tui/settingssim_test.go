@@ -144,6 +144,7 @@ func (s *simulation) quietSettings() {
 		s.t.Errorf("the file is not in use: %v", m.settings.problems)
 	}
 	tried = m.settings.unsaved()
+	s.pass(5 * time.Second) // for what the file had read again, as keys wait for that
 	s.keys("esc", "esc", "esc", "esc", ",", "s")
 	s.pass(5 * time.Second)
 	if len(m.settings.unsaved()) > 0 {
