@@ -28,8 +28,7 @@ go test -race ./... -coverprofile=coverage.out -covermode=atomic
 description = "Run golangci-lint, for Windows too, and check that go.mod and go.sum are tidy"
 run = '''
 golangci-lint run ./...
-# Not all tests build for Windows yet, and what only a test uses would seem unused
-GOOS=windows golangci-lint run --tests=false --disable=unused ./...
+GOOS=windows golangci-lint run ./...
 go mod tidy -diff
 '''
 

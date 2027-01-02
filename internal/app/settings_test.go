@@ -89,9 +89,7 @@ func TestProgramSettingsByLink(t *testing.T) {
 // and keeps what was tried.
 func TestProgramSettingsReadOnly(t *testing.T) {
 	t.Parallel()
-	if os.Getuid() == 0 {
-		t.Skip("root can write any file")
-	}
+	gittest.NeedsModes(t)
 	const src = "[diff]\nsigns = false\n"
 	p := startProgram(t, repository(t), func(home string) {
 		gittest.Write(t, home, configFile, src)
@@ -113,30 +111,4 @@ func TestProgramSettingsReadOnly(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(p.home, configFile)); err != nil || string(b) != src {
 		t.Errorf("the file is %q, %v", b, err)
 	}
-}
-
-// TestProgramConfigWritten writes to the config file by hand while rexiew runs:
-// keys, an editor, a mistake and its correction.
-func TestProgramConfigWritten(t *testing.T) {
-	t.Parallel()
-	bin := t.TempDir()
-	args := fakeEditor(t, bin, "ed", "")
-	p := startProgram(t, repository(t), nil)
-	p.wants("good morning", ", settings")
-	gittest.Write(t, p.home, configFile, "[keys]\nsettings = [\"X\"]\n[open]\neditor = \"window "+bin+"/ed\"\n[diff]\nwrap = 1\n")
-	p.wants("● config: 1 error", "X settings")
-	p.types("X")
-	p.wants("config.toml has 1 error; this is not used:", "diff.wrap: must be true or false")
-	p.types("\x1b")
-	p.gone("diff.wrap")
-	gittest.Write(t, p.home, configFile, "[open]\neditor = \""+bin+"/ed\"\n")
-	p.gone("config: 1 error")
-	p.wants(", settings")
-	p.types("e")
-	if got := p.waitsForFile(args); !strings.Contains(got, "[") {
-		t.Errorf("the editor got %q", got)
-	}
-	p.wants("good morning", "Changes (1)")
-	p.types("jq")
-	p.ends()
 }

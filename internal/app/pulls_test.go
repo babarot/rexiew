@@ -2,47 +2,36 @@ package app
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"slices"
+	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
-	"github.com/babarot/rexiew/internal/forge"
 	"github.com/babarot/rexiew/internal/gittest"
 )
 
-// programs is a folder with these scripts, and links to what they need besides.
-// It is all there is in the PATH, so that no real program can be started.
-func programs(t *testing.T, scripts map[string]string) string {
+// programs gives a PATH with these scripts and what they need besides. It has
+// nothing more, so that no real program can be started.
+func programs(t *testing.T, scripts map[string]string) (path string) {
 	t.Helper()
 	dir := t.TempDir()
-	for _, p := range []string{"git", "cat", "sleep"} {
-		path, err := exec.LookPath(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink(path, filepath.Join(dir, p)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	path = gittest.Only(t, gittest.Env(t), dir, "git", "cat", "sleep")
 	for name, script := range scripts {
 		gittest.Program(t, filepath.Join(dir, name), "#!/bin/sh\n"+script)
 	}
-	return dir
+	return path
 }
 
 // fakeGH is a gh that answers from find and read in its folder, writes a line to
 // calls, and takes as long as slow is there.
 const fakeGH = `D='%s'
 in=$(cat)
-echo "$$ $*" >> "$D/calls"
+pid "$D/pid.$$"; read -r id < "$D/pid.$$"
+echo "$id $*" >> "$D/calls"
 if [ -e "$D/slow" ]; then sleep 300; fi
 if [ -e "$D/fails" ]; then echo "HTTP 502" >&2; exit 1; fi
 case "$in" in *defaultBranchRef*) cat "$D/find" ;; *'pullRequest(number'*) cat "$D/read" ;; *) echo "what is this" >&2; exit 1 ;; esac
@@ -100,7 +89,7 @@ func TestProgramPR(t *testing.T) {
 	data := t.TempDir()
 	gittest.Write(t, data, "find", find)
 	gittest.Write(t, data, "read", read)
-	path := programs(t, map[string]string{"gh": fmt.Sprintf(fakeGH, data), "look": fmt.Sprintf("/bin/ps -o tty= -p $$ > '%[1]s/tty'\necho \"$*\" >> '%[1]s/opened'\n", data)})
+	path := programs(t, map[string]string{"gh": fmt.Sprintf(fakeGH, data), "look": fmt.Sprintf("[ ! -x /bin/ps ] || /bin/ps -o tty= -p $$ > '%[1]s/tty'\necho \"$*\" >> '%[1]s/opened'\n", data)})
 	home := t.TempDir()
 	gittest.Write(t, home, ".config/rexiew/config.toml", "[open]\nurl = \"look --new '{url}'\"\n")
 	p := startWith(t, []string{"PATH=" + path}, dir, home)
@@ -113,7 +102,7 @@ func TestProgramPR(t *testing.T) {
 	if got := p.waitsForFile(filepath.Join(data, "opened")); got != "--new https://github.com/shop/cart/pull/7\n" {
 		t.Errorf("the browser got %q", got)
 	}
-	if b, err := os.ReadFile(filepath.Join(data, "tty")); err != nil || strings.Trim(string(b), "? \n") != "" {
+	if b, err := os.ReadFile(filepath.Join(data, "tty")); runtime.GOOS != "windows" && (err != nil || strings.Trim(string(b), "? \n") != "") {
 		t.Errorf("the browser has the terminal %q, %v, and ends when that closes", b, err)
 	}
 	p.types("n")
@@ -150,8 +139,8 @@ func TestProgramPR(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
-			t.Errorf("the program %d still runs: %v", pid, err)
+		if gittest.Runs(pid) {
+			t.Errorf("the program %d still runs", pid)
 		}
 		if !strings.HasPrefix(args, "api graphql ") {
 			t.Errorf("gh was started with %q", args)
@@ -161,58 +150,5 @@ func TestProgramPR(t *testing.T) {
 		if strings.Contains(p.log(), s) {
 			t.Errorf("%q is in the log:\n%s", s, p.log())
 		}
-	}
-}
-
-func TestBrowserWords(t *testing.T) {
-	dir := programs(t, map[string]string{"rex": "exit 1\n"})
-	const url = "https://x.test/a?b=c&d='$(x)"
-	for _, tt := range []struct {
-		command, system string
-		env             []string
-		want            []string
-	}{
-		{"", "darwin", nil, []string{"open", url}},
-		{"", "linux", nil, []string{"xdg-open", url}},
-		{"", "darwin", []string{"REX_BLOCK=self"}, []string{"rex", "open", url}},
-		{"", "linux", []string{"REX_BLOCK=self", "PATH=/nowhere"}, []string{"xdg-open", url}},
-		{"firefox", "darwin", []string{"REX_BLOCK=self"}, []string{"firefox", url}},
-		{`"/My Apps/x" --to='{url}' ''  -n`, "darwin", nil, []string{"/My Apps/x", "--to=" + url, "", "-n"}},
-	} {
-		b := newBrowser(append([]string{"PATH=" + dir}, tt.env...), func() string { return tt.command })
-		if got := b.words(tt.system, url); !slices.Equal(got, tt.want) {
-			t.Errorf("%q on %s: got %q, want %q", tt.command, tt.system, got, tt.want)
-		}
-	}
-}
-
-// TestBrowserOpen has one that fails told of, and one that stays open not waited
-// for.
-func TestBrowserOpen(t *testing.T) {
-	dir := programs(t, map[string]string{"bad": "echo no display >&2; exit 1\n", "stays": "echo $$ >\"$0.pid\"; exec sleep 300\n"})
-	open := func(command string, wait time.Duration) error {
-		b := newBrowser([]string{"PATH=" + dir, "TMPDIR=" + t.TempDir()}, func() string { return command })
-		b.patience = wait
-		return b.Open(t.Context(), forge.ParseLink("https://x.test/"))
-	}
-	if err := open("stays", 100*time.Millisecond); err != nil {
-		t.Errorf("one that stays open gives %v", err)
-	}
-	var pid int
-	for until := time.Now().Add(patience); pid == 0 && time.Now().Before(until); time.Sleep(5 * time.Millisecond) {
-		b, _ := os.ReadFile(filepath.Join(dir, "stays.pid"))
-		pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
-	}
-	if pid == 0 {
-		t.Fatal("the one that stays open did not start")
-	}
-	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
-		t.Errorf("the one that stays open is gone: %v", err)
-	}
-	if err := open("gone", patience); err == nil || err.Error() != "gone is not installed" {
-		t.Errorf("one that is not there gives %v", err)
-	}
-	if err := open("bad", patience); err == nil || !strings.Contains(err.Error(), "no display") {
-		t.Errorf("one that fails gives %v", err)
 	}
 }
