@@ -12,7 +12,7 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/inputbox` | What is in the input of a coding agent, read off its screen: all that is known of how each agent looks | - | `github.com/charmbracelet/x/ansi` |
 | 0 | `internal/logging` | The slog logger, the log file and the attribute keys | - | - |
 | 0 | `internal/editor` | The command that opens a file at a line in the editor of the user, whatever the file is called | - | - |
-| 0 | `internal/flock` | The lock of a file, for what several rexiew must not do at the same moment | - | - |
+| 0 | `internal/flock` | The lock of a file, for what several rexiew must not do at the same moment | - | `golang.org/x/sys` |
 | 0 | `internal/match` | Where the words one searches for are in a text, by one rule for every search | - | - |
 | 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
 | 0 | `internal/state` | How the screen was left, kept for the next time, and replacing a file whole | - | - |

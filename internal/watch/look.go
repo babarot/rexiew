@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"syscall"
 	"time"
 
 	"github.com/babarot/rexiew/internal/git"
@@ -79,11 +78,7 @@ func stampOf(stat statFunc, path string, follow bool) stamp {
 	if err != nil {
 		return stamp{} // one that cannot be looked at is as good as gone
 	}
-	s := stamp{size: fi.Size(), mtime: fi.ModTime().UnixNano(), mode: fi.Mode()}
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		s.inode = st.Ino
-	}
-	return s
+	return stamp{size: fi.Size(), mtime: fi.ModTime().UnixNano(), mode: fi.Mode(), inode: inode(fi)}
 }
 
 // own is the stamp of a file of git's or of a folder. A link is followed: git

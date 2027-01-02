@@ -28,7 +28,7 @@ var layers = []layer{
 	{"internal/inputbox", 0, nil, []string{"github.com/charmbracelet/x/ansi"}, "What is in the input of a coding agent, read off its screen: all that is known of how each agent looks"},
 	{"internal/logging", 0, nil, nil, "The slog logger, the log file and the attribute keys"},
 	{"internal/editor", 0, nil, nil, "The command that opens a file at a line in the editor of the user, whatever the file is called"},
-	{"internal/flock", 0, nil, nil, "The lock of a file, for what several rexiew must not do at the same moment"},
+	{"internal/flock", 0, nil, []string{"golang.org/x/sys"}, "The lock of a file, for what several rexiew must not do at the same moment"},
 	{"internal/match", 0, nil, nil, "Where the words one searches for are in a text, by one rule for every search"},
 	{"internal/near", 0, nil, nil, "The name closest to a mistyped one, for did-you-mean"},
 	{"internal/state", 0, nil, nil, "How the screen was left, kept for the next time, and replacing a file whole"},
@@ -94,22 +94,37 @@ type goPackage struct {
 	Imports    []string
 }
 
+// listPackages gives each package with what it imports on any of the systems,
+// so that the test finds the same wherever it runs.
 func listPackages(t *testing.T) []goPackage {
 	t.Helper()
-	out, err := exec.Command("go", "list", "-json", "./...").Output()
-	if err != nil {
-		t.Fatalf("go list: %v", err)
-	}
 	var pkgs []goPackage
-	dec := json.NewDecoder(bytes.NewReader(out))
-	for {
-		var p goPackage
-		if err := dec.Decode(&p); err == io.EOF {
-			break
-		} else if err != nil {
-			t.Fatal(err)
+	for _, goos := range []string{"darwin", "linux", "windows"} {
+		cmd := exec.Command("go", "list", "-json=ImportPath,Imports", "./...")
+		cmd.Env = append(os.Environ(), "GOOS="+goos, "CGO_ENABLED=0")
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("go list for %s: %v", goos, err)
 		}
-		pkgs = append(pkgs, p)
+		dec := json.NewDecoder(bytes.NewReader(out))
+		for {
+			var p goPackage
+			if err := dec.Decode(&p); err == io.EOF {
+				break
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(pkgs, func(q goPackage) bool { return q.ImportPath == p.ImportPath })
+			if i < 0 {
+				pkgs = append(pkgs, p)
+				continue
+			}
+			for _, imp := range p.Imports {
+				if !slices.Contains(pkgs[i].Imports, imp) {
+					pkgs[i].Imports = append(pkgs[i].Imports, imp)
+				}
+			}
+		}
 	}
 	return pkgs
 }

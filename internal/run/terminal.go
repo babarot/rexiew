@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"syscall"
 	"time"
 )
 
@@ -47,7 +46,7 @@ func (t *Terminal) Run() error {
 		return t.cmd.fail(stopOf(t.ctx), err, nil)
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = t.in, t.out, t.er
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGHUP) }
+	cmd.Cancel = func() error { return hangUp(cmd.Process) }
 	cmd.WaitDelay = hangUpWait
 	cmd.SysProcAttr = nil
 	if err := cmd.Run(); err != nil {
@@ -72,7 +71,7 @@ func Start(ctx context.Context, c Cmd, settle time.Duration) error {
 	}
 	_ = os.Remove(said.Name())
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, said
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		_ = said.Close()
 		return c.fail(nil, err, nil)

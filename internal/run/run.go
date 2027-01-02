@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/babarot/rexiew/internal/xdg"
@@ -28,10 +27,6 @@ const DefaultTimeout = time.Minute
 // stopWait is how long a program told to stop has before it is killed. It is
 // also how long something it left behind can keep its output open.
 const stopWait = time.Second
-
-// NonBlock is a flag for os.OpenFile that opens a named pipe without waiting
-// for another program to open its other end.
-const NonBlock = syscall.O_NONBLOCK
 
 // ErrNotFound is wrapped by the error of a program that is not in PATH.
 var ErrNotFound = exec.ErrNotFound
@@ -158,17 +153,11 @@ func (c Cmd) command(ctx context.Context) (*exec.Cmd, *tail, error) {
 	cmd.Stdin = c.Stdin
 	stderr := &tail{}
 	cmd.Stderr = stderr
-	// SIGTERM lets git remove its lock files, which SIGKILL would leave.
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.Cancel = func() error { return terminate(cmd.Process) }
 	cmd.WaitDelay = stopWait
 	if c.OwnGroup {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		cmd.Cancel = func() error {
-			if syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) != nil {
-				return os.ErrProcessDone // it is all ours, so none of it is left
-			}
-			return nil
-		}
+		ownGroup(cmd)
+		cmd.Cancel = func() error { return terminateGroup(cmd.Process) }
 	}
 	return cmd, stderr, nil
 }
@@ -177,7 +166,7 @@ func (c Cmd) command(ctx context.Context) (*exec.Cmd, *tail, error) {
 // ended. What a program leaves behind by itself is let be, as without a group.
 func (c Cmd) killRest(ctx context.Context, cmd *exec.Cmd) {
 	if c.OwnGroup && ctx.Err() != nil && cmd.Process != nil {
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		killGroup(cmd.Process)
 	}
 }
 
