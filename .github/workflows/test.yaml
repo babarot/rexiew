@@ -38,8 +38,8 @@ jobs:
       - if: runner.os == 'Linux'
         uses: k1LoW/octocov-action@a167dc0dee441b7ffc45e1b862ab55ec0d87f278 # v1.5.2
 
-  # The packages whose tests pass on Windows so far. The others need programs
-  # that stand in for rex and gh, which are scripts for sh
+  # Every package but the two that do nothing on Windows yet: opening an editor,
+  # and adding rexiew to Rex
   windows:
     name: windows (${{ matrix.os }})
     strategy:

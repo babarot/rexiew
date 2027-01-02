@@ -1,0 +1,35 @@
+name: Windows with Rex
+
+# Sends comments through a real Rex on Windows. It is a workflow of its own, as it
+# needs a download from elsewhere: no merge and no release waits for it.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rex:
+    name: real Rex
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The latest stable version is the only one there is an address for. The test
+      # logs which one it was
+      - name: Get Rex
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\rex"
+          Invoke-WebRequest https://blob.superlogical.com/download/rex/stable/latest/rex-windows-amd64.zip -OutFile "$dir.zip"
+          Expand-Archive "$dir.zip" $dir
+          (Get-ChildItem $dir -Recurse -Filter rex.exe | Select-Object -First 1).DirectoryName >> $env:GITHUB_PATH
+      - run: go test -v -run TestRealRex ./internal/app
+        env:
+          REXIEW_TEST_REAL_REX: '1'
