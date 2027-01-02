@@ -22,6 +22,12 @@ var allowed = []string{previewEnv + "=1"}
 // homeName is the variable that is named when there is no home.
 const homeName = "%USERPROFILE%"
 
+// homeKey is that variable, and configIn where the settings are below it.
+const (
+	homeKey  = "USERPROFILE"
+	configIn = "AppData/Roaming"
+)
+
 // homeEnv has rexiew keep its files in home and tmp, in the folders they are in on
 // Unix, where the tests look for them.
 func homeEnv(t *testing.T, home, tmp string) []string {

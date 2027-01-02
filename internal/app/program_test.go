@@ -109,7 +109,7 @@ func startWith(t *testing.T, env []string, dir, home string, args ...string) *pr
 	p.cmd.Env = append(p.cmd.Env, env...) // the last of two counts
 	// A race that the detector finds is told on the screen, which rexiew draws over.
 	races := filepath.Join(t.TempDir(), "race")
-	p.cmd.Env = append(p.cmd.Env, "GORACE=log_path="+races)
+	p.cmd.Env = append(p.cmd.Env, `GORACE=log_path="`+races+`"`)
 	t.Cleanup(func() {
 		found, _ := filepath.Glob(races + "*")
 		for _, f := range found {
@@ -207,7 +207,7 @@ func (p *program) wait() error {
 func (p *program) ends() {
 	p.t.Helper()
 	if err := p.wait(); err != nil {
-		p.t.Fatalf("it ended with %v:\n%s", err, p.screen())
+		p.t.Fatalf("it ended with %v:\n%s\nthe log:\n%s", err, p.screen(), p.log())
 	}
 	if files, err := os.ReadDir(p.tmp); err != nil || len(files) > 0 {
 		p.t.Errorf("it left the files %v, %v", files, err)

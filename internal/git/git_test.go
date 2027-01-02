@@ -47,6 +47,14 @@ var oddName = func() string {
 	return "a repo "
 }()
 
+// magic is how a name begins that git could take for more than a name.
+var magic = func() string {
+	if runtime.GOOS == "windows" {
+		return "!(" // a name has no colon there
+	}
+	return ":("
+}()
+
 func repoEnv(t *testing.T, env xdg.Env) (*Repo, string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), oddName)

@@ -22,6 +22,12 @@ var allowed []string
 // homeName is the variable that is named when there is no home.
 const homeName = "$HOME"
 
+// homeKey is that variable, and configIn where the settings are below it.
+const (
+	homeKey  = "HOME"
+	configIn = ".config"
+)
+
 // homeEnv has rexiew keep its files in home and tmp.
 func homeEnv(_ *testing.T, home, tmp string) []string {
 	return []string{"HOME=" + home, "TMPDIR=" + tmp}

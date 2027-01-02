@@ -37,8 +37,8 @@ func TestConfigCheck(t *testing.T) {
 		stdout, stderr string
 	}{
 		{"the user's file", []string{"check"}, env, 1, at("rexiew/config.toml") + ":2:8: diff.wrap: must be true or false, not 1\n  |\n2 | wrap = 1\n  |        ^\n\n1 error, 0 warnings\n", ""},
-		{"no file", []string{"check"}, []string{"HOME=" + at("home")}, 0, at("home/.config/rexiew/config.toml") + " is not there, so the defaults are used\n", ""},
-		{"no home", []string{"check"}, nil, 1, "", "rexiew: $HOME is not set to an absolute path\n"},
+		{"no file", []string{"check"}, []string{homeKey + "=" + at("home")}, 0, at("home/"+configIn+"/rexiew/config.toml") + " is not there, so the defaults are used\n", ""},
+		{"no home", []string{"check"}, nil, 1, "", homeName},
 		{"a path needs no home", []string{"check", at("good.toml")}, nil, 0, at("good.toml") + " has no mistakes\n", ""},
 		{"a path that is not there", []string{"check", at("gone.toml")}, env, 1, "", "rexiew: " + at("gone.toml") + " is not there\n"},
 		{"a warning", []string{"check", at("warn.toml")}, nil, 0, "2:12: warning: keys.down: ", ""},
@@ -48,9 +48,9 @@ func TestConfigCheck(t *testing.T) {
 		{"a flag of another command", []string{"check", "--diff"}, env, 2, "", "--diff is only for config show"},
 		{"a word too many", []string{"show", "diff"}, env, 2, "", "config show takes no arguments"},
 
-		{"show", []string{"show"}, []string{"HOME=" + at("home")}, 0, "[theme]\nmode = \"auto\"\n", ""},
+		{"show", []string{"show"}, []string{homeKey + "=" + at("home")}, 0, "[theme]\nmode = \"auto\"\n", ""},
 		{"show what differs", []string{"show", "--diff"}, []string{"XDG_CONFIG_HOME=" + at("other")}, 0, "[diff]\nview = \"split\"\n", ""},
-		{"nothing differs", []string{"show", "--diff"}, []string{"HOME=" + at("home")}, 0, "", "every setting is at its default\n"},
+		{"nothing differs", []string{"show", "--diff"}, []string{homeKey + "=" + at("home")}, 0, "", "every setting is at its default\n"},
 		{"show with a mistake", []string{"show"}, env, 1, "\nwrap = true\n", "config.toml has 1 error, and what is wrong is not used; see rexiew config check\n"},
 		{"reference", []string{"reference"}, nil, 0, "\n[keys.list]\n", ""},
 		{"reference of one", []string{"reference", "diff.wrap"}, nil, 0, "[diff]\n# Wrap long lines; without it they are cut and scroll sideways.\nwrap = true\n", ""},
@@ -73,7 +73,7 @@ func TestConfigCheck(t *testing.T) {
 	// What cannot be seen in the file is shown, and the mark is still under
 	// the mistake after a tab.
 	var out bytes.Buffer
-	Run([]string{"config", "check", at("bad.toml")}, nil, &out, &out)
+	Run([]string{"config", "check", at("bad.toml")}, allowed, &out, &out)
 	s := out.String()
 	if strings.ContainsAny(s, "\u202e\t") || !strings.Contains(s, "\n2 |     view = \"both\" # <U+202E>\n  |            ^^^^^^\n") {
 		t.Errorf("printed is\n%s", s)
@@ -82,10 +82,10 @@ func TestConfigCheck(t *testing.T) {
 
 func TestConfigInit(t *testing.T) {
 	home := t.TempDir()
-	path := filepath.Join(home, ".config", "rexiew", config.FileName)
+	path := filepath.Join(home, configIn, "rexiew", config.FileName)
 	run := func() (int, string, string) {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"config", "init"}, []string{"HOME=" + home}, &stdout, &stderr)
+		code := Run([]string{"config", "init"}, append([]string{homeKey + "=" + home}, allowed...), &stdout, &stderr)
 		return code, stdout.String(), stderr.String()
 	}
 	if code, out, _ := run(); code != 0 || out != "wrote "+path+", with no settings in it yet\n" {

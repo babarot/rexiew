@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -53,7 +54,11 @@ func TestSearchTakesWordsLiterally(t *testing.T) {
 func TestSearchFiles(t *testing.T) {
 	t.Parallel()
 	r, dir := repo(t)
-	for _, name := range []string{"tracked", "gone", "ignored", "new/one", "a\nb", "-c", "+!sh", "日本"} {
+	odd := "a\nb"
+	if runtime.GOOS == "windows" {
+		odd = "a b" // no name has a new line there
+	}
+	for _, name := range []string{"tracked", "gone", "ignored", "new/one", odd, "-c", "+!sh", "日本"} {
 		gittest.Write(t, dir, name, "needle\n")
 	}
 	gittest.Write(t, dir, "binary", "needle\x00\n")
@@ -74,7 +79,7 @@ func TestSearchFiles(t *testing.T) {
 	hits, more := search(t, r, "needle", 100)
 	got := strings.Split(foundAt(hits), " ")
 	slices.Sort(got)
-	if want := []string{"+!sh:1", "-c:1", "a\nb:1", "new/one:1", "tracked:2", "日本:1"}; !slices.Equal(got, want) || more {
+	if want := []string{"+!sh:1", "-c:1", odd + ":1", "new/one:1", "tracked:2", "日本:1"}; !slices.Equal(got, want) || more {
 		t.Errorf("found in %q (more: %v), want %q", got, more, want)
 	}
 }

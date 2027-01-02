@@ -65,7 +65,7 @@ func TestPushFiles(t *testing.T) {
 	remotes := filepath.Join(dir, ".git", "refs", "remotes")
 	inRepo := func() (out []string) {
 		for _, f := range r.PushFiles() {
-			out = append(out, f[strings.LastIndex(f, "refs"):])
+			out = append(out, filepath.ToSlash(f[strings.LastIndex(f, "refs"):]))
 		}
 		return out
 	}

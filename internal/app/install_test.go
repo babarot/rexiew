@@ -58,7 +58,7 @@ func TestInstall(t *testing.T) {
 
 func TestInstallArguments(t *testing.T) {
 	dir := t.TempDir()
-	env := []string{"HOME=" + dir}
+	env := []string{homeKey + "=" + dir}
 	for _, tt := range []struct {
 		name   string
 		args   []string
@@ -70,7 +70,7 @@ func TestInstallArguments(t *testing.T) {
 		{"help of uninstall", []string{"uninstall", "-h"}, env, 0, "Usage:"},
 		{"an argument", []string{"install", "key=x"}, env, 2, "takes no arguments"},
 		{"a flag", []string{"uninstall", "--nope"}, env, 2, "not defined: -nope"},
-		{"no home", []string{"install"}, nil, 1, "$HOME"},
+		{"no home", []string{"install"}, nil, 1, homeName},
 		{"a temporary build", []string{"install"}, env, 1, "temporary build"}, // as the test itself is
 	} {
 		t.Run(tt.name, func(t *testing.T) {

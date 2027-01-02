@@ -53,7 +53,7 @@ func check(t *testing.T, name, got, want string) {
 func TestStartLogs(t *testing.T) {
 	state := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	if code := Run(nil, []string{"XDG_STATE_HOME=" + state, "XDG_CONFIG_HOME=" + state}, &stdout, &stderr); code != exitError {
+	if code := Run(nil, append([]string{"XDG_STATE_HOME=" + state, "XDG_CONFIG_HOME=" + state}, allowed...), &stdout, &stderr); code != exitError {
 		t.Errorf("without a terminal it exits with %d", code)
 	}
 	check(t, "stderr", stderr.String(), "not a terminal")

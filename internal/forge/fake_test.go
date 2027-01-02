@@ -28,8 +28,9 @@ import (
 const fakeProgram = `#!/bin/sh
 D='%s'
 in=$(cat)
+where=$PWD; case $where in /?) where=/ ;; esac # the top of a drive of Windows
 n=1; while [ -e "$D/stdin.$n" ]; do n=$((n+1)); done; printf '%%s' "$in" > "$D/stdin.$n"
-{ echo "== ${0##*/} in $PWD"; for a in "$@"; do printf '%%s\n' "$a"; done; } >> "$D/calls"
+{ echo "== ${0##*/} in $where"; for a in "$@"; do printf '%%s\n' "$a"; done; } >> "$D/calls"
 env > "$D/env"
 case "${0##*/} $1 $2" in
 "gh api graphql")

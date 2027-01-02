@@ -87,7 +87,16 @@ func (s *session) env() []string {
 
 func (s *session) start(dir, home string, args ...string) *program {
 	s.t.Helper()
-	return startWith(s.t, s.env(), dir, home, args...)
+	p := startWith(s.t, s.env(), dir, home, args...)
+	// Before the terminal closes, which can wait for the fakes that follow these.
+	s.t.Cleanup(func() {
+		for _, f := range s.events {
+			if f != nil {
+				_ = f.Close()
+			}
+		}
+	})
+	return p
 }
 
 func (s *session) write(name, content string) {
@@ -614,7 +623,7 @@ func TestNoRex(t *testing.T) {
 		"not in Rex, press y to copy":                    nil,
 		"the rex command is not installed, press y to c": {"PATH=" + gittest.Only(t, gittest.Env(t), t.TempDir(), "git"), "REX_BLOCK=self"},
 	} {
-		p := startWith(t, env, repository(t), t.TempDir())
+		p := startWith(t, env, repository(t), t.TempDir(), "--debug")
 		p.comments("here")
 		p.types("s")
 		p.wants(want)

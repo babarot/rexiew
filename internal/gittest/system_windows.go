@@ -141,8 +141,10 @@ func NeedsModes(tb testing.TB) {
 type Stream struct{ *os.File }
 
 // funcs are what the scripts of Program can use, see there. The sh of Git has
-// numbers of its own for processes, and starts another one for exec.
-const funcs = `pid() { cat /proc/$$/winpid > "$1"; }
+// numbers of its own for processes, and starts another one for exec. The first line
+// takes the arguments from the shim.
+const funcs = `eval "set -- $SHIM_ARGS"; unset SHIM_ARGS
+pid() { cat /proc/$$/winpid > "$1"; }
 hang() { sleep 300 & cat /proc/$!/winpid > "$1"; wait; }
 follow() {
 	while :; do

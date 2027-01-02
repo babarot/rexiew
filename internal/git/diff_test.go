@@ -7,9 +7,11 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/run"
@@ -45,7 +47,7 @@ func TestDiffKindsOfFiles(t *testing.T) {
 	gittest.Write(t, dir, "moved-edited.txt", same+"six\n")
 	gittest.Commit(t, dir, "files")
 
-	outside := t.TempDir()
+	outside := filepath.ToSlash(t.TempDir())
 	symlink(t, outside, filepath.Join(dir, "link"))
 	if err := os.Chmod(filepath.Join(dir, "mode.sh"), 0o755); err != nil {
 		t.Fatal(err)
@@ -78,6 +80,9 @@ func TestDiffKindsOfFiles(t *testing.T) {
 		fmt.Sprintf(`R moved.txt -> to/moved.txt: 100644 %q 24/5 | 100644 %q 24/5`, same, same),
 		`M type: 100644 "a file\n" 7/1 | 120000 "a.txt" 5/1`,
 	}
+	if runtime.GOOS == "windows" { // a file has no such mode there
+		want = slices.DeleteFunc(want, func(s string) bool { return strings.HasPrefix(s, "M mode.sh") })
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
@@ -106,6 +111,9 @@ func TestDiffHostilePaths(t *testing.T) {
 		"-n", "--output=x", "-", ":(glob)x", ":100644", "tab\tname", "new\nline", "end\n",
 		`say "hi"`, `back\slash`, "ünï cödé", " spaces ", "*", "[a]", "esc\x1b[31m", "zero\u200bwidth", "\xff\xfe",
 	} {
+		if runtime.GOOS == "windows" && (strings.HasSuffix(p, " ") || !utf8.ValidString(p)) {
+			continue // it makes another name of it
+		}
 		text := fmt.Sprintf("%d\n", i)
 		if err := os.WriteFile(filepath.Join(dir, p), []byte(text), 0o644); err != nil {
 			t.Logf("this file system has no %q: %v", p, err) // macOS wants UTF-8
@@ -236,6 +244,10 @@ func TestTooManyFiles(t *testing.T) {
 	dir := t.TempDir()
 	gittest.Init(t, dir)
 	const renamed, added = 5, MaxFiles
+	colon := ":"
+	if runtime.GOOS == "windows" {
+		colon = "" // git takes none in a name there
+	}
 	var b strings.Builder
 	b.WriteString("blob\nmark :1\ndata 2\nx\n\n")
 	for i := range renamed {
@@ -248,10 +260,10 @@ func TestTooManyFiles(t *testing.T) {
 	}
 	b.WriteString("commit refs/heads/main\ncommitter a <a@example.com> 1 +0000\ndata 4\nnew\n")
 	for i := range renamed {
-		fmt.Fprintf(&b, "R old/%d :new%d\n", i, i)
+		fmt.Fprintf(&b, "R old/%d %s%d\n", i, colon+"new", i)
 	}
 	for i := range added {
-		fmt.Fprintf(&b, "M 100644 :1 :added%d\n", i)
+		fmt.Fprintf(&b, "M 100644 :1 %s%d\n", colon+"added", i)
 	}
 	gittest.GitInput(t, dir, b.String(), "fast-import", "--quiet")
 	r := open(t, dir)

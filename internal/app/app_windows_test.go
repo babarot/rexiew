@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"encoding/json"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/babarot/rexiew/internal/gittest"
+	"github.com/babarot/rexiew/internal/replace"
 )
 
 // TestPaneClosed closes the terminal while a comment is being written, which ends
@@ -24,6 +26,7 @@ func TestPaneClosed(t *testing.T) {
 	p.wants("greeting.go:3", "enter save")
 	p.types("not finished")
 	p.wants("not finished")
+	p.draftKept("not finished")
 	p.pty.closes()
 	_ = p.wait()
 
@@ -35,6 +38,19 @@ func TestPaneClosed(t *testing.T) {
 	}
 }
 
+// draftKept waits until s is in the file of what is being written, which is a moment
+// after it is on the screen.
+func (p *program) draftKept(s string) {
+	p.t.Helper()
+	p.until(s+" is kept", func() bool {
+		files, _ := filepath.Glob(filepath.Join(p.home, ".local", "state", "rexiew", "comments", "*"))
+		return slices.ContainsFunc(files, func(f string) bool {
+			b, err := replace.ReadFile(f)
+			return err == nil && bytes.Contains(b, []byte(s))
+		})
+	})
+}
+
 // TestKilled is TestPaneClosed for a rexiew that is killed alone.
 func TestKilled(t *testing.T) {
 	t.Parallel()
@@ -43,6 +59,7 @@ func TestKilled(t *testing.T) {
 	p.wants("good morning")
 	p.types("cnot finished")
 	p.wants("not finished", "enter save")
+	p.draftKept("not finished")
 	if err := p.cmd.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +100,13 @@ func TestReplyByFile(t *testing.T) {
 	p.types("s")
 	p.wants("sent 1 comment to claude")
 	p.noneUnsent()
-	review := s.read("paste.1")
+	var paste struct {
+		Event struct{ Payload struct{ Text string } }
+	}
+	if err := json.Unmarshal([]byte(s.read("paste.1")), &paste); err != nil {
+		t.Fatal(err)
+	}
+	review := paste.Event.Payload.Text
 	id := regexp.MustCompile(`Reply ID: ([A-Z2-7]{8}\.1)`).FindStringSubmatch(review)
 	if id == nil || !strings.Contains(review, "rexiew reply --file <path> <reply ID>") || strings.Contains(review, "<<") {
 		t.Fatalf("the review does not tell how to reply:\n%s", review)

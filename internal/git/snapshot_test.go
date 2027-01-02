@@ -170,15 +170,15 @@ func TestSnapshotEditedThenIgnored(t *testing.T) {
 	wantUncommitted(t, r, "A.gitignore")
 }
 
-// A name is not a pattern: an ignored file called *.txt must not take the
+// A name is not a pattern: an ignored file called [n]ew.txt must not take the
 // others out with it.
 func TestSnapshotIgnoredNameLikeAPattern(t *testing.T) {
 	t.Parallel()
 	r, dir := repo(t)
-	gittest.Write(t, dir, "*.txt", "star\n")
+	gittest.Write(t, dir, "[n]ew.txt", "a name\n")
 	gittest.Write(t, dir, "new.txt", "new\n")
-	wantUncommitted(t, r, "A*.txt Anew.txt")
-	gittest.Write(t, dir, ".gitignore", "\\*.txt\n")
+	wantUncommitted(t, r, "A[n]ew.txt Anew.txt")
+	gittest.Write(t, dir, ".gitignore", "\\[n]ew.txt\n")
 	wantUncommitted(t, r, "A.gitignore Anew.txt")
 }
 
@@ -332,7 +332,7 @@ func TestSnapshotTemporaryFolderInTheWorkingTree(t *testing.T) {
 	gittest.Init(t, dir)
 	gittest.Write(t, dir, "tmp/a.txt", "a\n")
 	gittest.Commit(t, dir, "one")
-	r := openEnv(t, dir, append(gittest.Env(t), "TMPDIR="+filepath.Join(dir, "tmp")))
+	r := openEnv(t, dir, append(gittest.Env(t), "TMPDIR="+filepath.Join(dir, "tmp"), "TMP="+filepath.Join(dir, "tmp")))
 	wantUncommitted(t, r, "")
 }
 
@@ -341,7 +341,7 @@ func TestSnapshotTemporaryFolderInTheWorkingTree(t *testing.T) {
 func TestSnapshotTemporaryFiles(t *testing.T) {
 	t.Parallel()
 	tmp := t.TempDir()
-	r, dir := repoEnv(t, append(gittest.Env(t), "TMPDIR="+tmp))
+	r, dir := repoEnv(t, append(gittest.Env(t), "TMPDIR="+tmp, "TMP="+tmp))
 	copies := func() []string {
 		t.Helper()
 		m, err := filepath.Glob(filepath.Join(tmp, "*", "index"))
