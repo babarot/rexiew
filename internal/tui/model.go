@@ -260,6 +260,8 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		return m.onNextComments(msg)
 	case keptDraftMsg:
 		return m.onKeptDraft(msg)
+	case retryDraftMsg:
+		m.drafts.at = unkept{} // keepDraft sees to it
 	case savedCommentsMsg:
 		return m.onSavedComments(msg)
 	case sentLoadedMsg:

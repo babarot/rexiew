@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -124,21 +125,29 @@ func (w *world) fail(err error) {
 	w.notes.err = err
 }
 
-type badDrafts struct{}
+type badDrafts struct{ tries atomic.Int32 }
 
-func (badDrafts) Keep(int, comment.Changes) error { return errors.New("no room") }
-func (badDrafts) Close()                          {}
+func (d *badDrafts) Keep(int, comment.Changes) error { d.tries.Add(1); return errors.New("no room") }
+func (d *badDrafts) Close()                          {}
 
 // TestNoDrafts tells when what is written cannot be kept, and saves it all the
 // same.
 func TestNoDrafts(t *testing.T) {
 	t.Parallel()
-	in(t, 170, 40, func(o *Options) { o.Drafts = badDrafts{} }, func(w *world) {
+	d := &badDrafts{}
+	in(t, 170, 40, func(o *Options) { o.Drafts = d }, func(w *world) {
 		w.files(shop()...)
 		w.keys("c")
 		w.types("a")
 		synctest.Wait()
 		w.want("save your comment before you close this pane")
+		if before := d.tries.Load(); before != 1 {
+			t.Errorf("%d tries at once", before)
+		}
+		w.pass(saveRetry + time.Second)
+		if after := d.tries.Load(); after != 2 {
+			t.Errorf("%d tries after a while", after)
+		}
 		w.send(tea.PasteMsg{Content: strings.Repeat("b", 3)})
 		w.keys("enter")
 		w.wantKept("abbb")

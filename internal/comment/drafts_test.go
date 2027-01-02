@@ -1,6 +1,7 @@
 package comment
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -282,8 +283,16 @@ func TestDraftsUnreadable(t *testing.T) {
 			st.every = time.Millisecond
 			write(t, st.draft("X"), []byte(content))
 			set := load(t, st)
+			if _, err := st.Next(t.Context()); err == nil || strings.Contains(err.Error(), "SECRET") {
+				t.Errorf("Next tells %v", err)
+			}
 			add(set, "cart.go", 1, "one")
 			save(t, set, st)
+			ctx, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
+			defer stop()
+			if r, err := st.Next(ctx); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("then it tells %+v, %v", r, err)
+			}
 			if b, _ := os.ReadFile(st.draft("X")); string(b) != content {
 				t.Errorf("it has %q now", b)
 			}

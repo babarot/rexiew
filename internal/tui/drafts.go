@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -29,7 +30,10 @@ type unkept struct {
 	code             *comment.Code // of a new one, which has no ID yet
 }
 
-type keptDraftMsg struct{ err error }
+type (
+	keptDraftMsg  struct{ err error }
+	retryDraftMsg struct{}
+)
 
 func (m *model) unkept() unkept {
 	u := unkept{}
@@ -86,11 +90,12 @@ func (m *model) onKeptDraft(msg keptDraftMsg) tea.Cmd {
 		return nil
 	}
 	m.log.Warn("cannot keep what is being written", logging.KeyError, msg.err)
+	again := tea.Tick(saveRetry, func(time.Time) tea.Msg { return retryDraftMsg{} })
 	if m.drafts.told {
-		return nil
+		return again
 	}
 	m.drafts.told = true
-	return m.say(text.Concat(text.Const("save your comment before you close this pane, as it could not be kept: "), text.Clean(msg.err.Error()).Line()))
+	return tea.Batch(again, m.say(text.Concat(text.Const("save your comment before you close this pane, as it could not be kept: "), text.Clean(msg.err.Error()).Line())))
 }
 
 // keepLast is for the end: what could not be saved stays in the file.

@@ -162,6 +162,7 @@ func (s *Store) Load(ctx context.Context) (Result, error) {
 	}
 	defer s.leave()
 	_ = s.takeLeft(ctx) // Next tries it again, and tells of it
+	clear(s.unreadable)
 	return s.load(ctx)
 }
 

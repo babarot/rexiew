@@ -343,12 +343,19 @@ func (s *Store) abandoned(name string, do func(b []byte) (done bool, err error))
 	if err == nil && done {
 		err = emptyDraft(path)
 	}
-	_ = f.Close()
-	if err == nil && done {
-		_ = os.Remove(path + draftNew)
-		_ = os.Remove(path + draftLock)
+	if err != nil || !done {
+		_ = f.Close()
+		return err
 	}
-	return err
+	_ = os.Remove(path + draftNew)
+	// While the lock is held, so that it is not that of another by then. Windows
+	// removes no file that is open, and so none that another has the lock of.
+	if os.Remove(f.Name()) == nil {
+		return f.Close()
+	}
+	_ = f.Close()
+	_ = os.Remove(f.Name())
+	return nil
 }
 
 // takeLeft takes in what rexiew that were ended left.
