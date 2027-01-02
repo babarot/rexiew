@@ -3,10 +3,10 @@ version: 2
 builds:
   - env:
       - CGO_ENABLED=0
-    # Rex runs its sessions on macOS and Linux
     goos:
       - linux
       - darwin
+      - windows
     goarch:
       - amd64
       - arm64
@@ -19,6 +19,9 @@ builds:
 archives:
   - id: archive
     formats: ["tar.gz"]
+    format_overrides:
+      - goos: windows
+        formats: ["zip"]
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
     files:
       - README.md
@@ -57,6 +60,8 @@ release:
     - [Nix](https://nixos.org/): `nix profile install github:babarot/nur-packages#rexiew`
 
     - `go install github.com/babarot/rexiew@{{ .Tag }}`
+
+    - Windows: unpack the zip below to a folder in your `PATH`
 
 # Writes rexiew.rb to babarot/homebrew-tap. The Lua module is left out:
 # rexiew install writes it, with the path of the link that Homebrew keeps in
