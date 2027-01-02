@@ -103,7 +103,7 @@ func TestCommentsOfTwo(t *testing.T) {
 	a.ends()
 	b.ends()
 
-	p := startAt(t, dir, home, "--debug")
+	p := startWith(t, []string{asTest}, dir, home, "--debug")
 	p.wants("2 unsent comments are back", "of the first", "of the second")
 	p.types("QQ")
 	p.ends()

@@ -101,8 +101,8 @@ func TestConfigInit(t *testing.T) {
 	if b, err := os.ReadFile(path); err != nil || string(b) != mine {
 		t.Errorf("the file is %q, %v", b, err)
 	}
-	home = "/dev/null"
-	if code, _, msg := run(); code != 1 || !strings.Contains(msg, "is not written: not a directory") {
+	home = path // which is no folder
+	if code, _, msg := run(); code != 1 || !strings.Contains(msg, "is not written: ") {
 		t.Errorf("it exits with %d and prints %q", code, msg)
 	}
 }

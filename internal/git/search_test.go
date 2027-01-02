@@ -56,7 +56,7 @@ func TestSearchFiles(t *testing.T) {
 	r, dir := repo(t)
 	odd := "a\nb"
 	if runtime.GOOS == "windows" {
-		odd = "a b" // no name has a new line there
+		odd = "a;b" // no name has a new line there
 	}
 	for _, name := range []string{"tracked", "gone", "ignored", "new/one", odd, "-c", "+!sh", "日本"} {
 		gittest.Write(t, dir, name, "needle\n")

@@ -626,7 +626,7 @@ func TestNoRex(t *testing.T) {
 		"not in Rex, press y to copy":                    nil,
 		"the rex command is not installed, press y to c": {"PATH=" + gittest.Only(t, gittest.Env(t), t.TempDir(), "git"), "REX_BLOCK=self"},
 	} {
-		p := startWith(t, env, repository(t), t.TempDir(), "--debug")
+		p := startWith(t, append(env, asTest), repository(t), t.TempDir(), "--debug")
 		p.comments("here")
 		p.types("s")
 		p.wants(want)

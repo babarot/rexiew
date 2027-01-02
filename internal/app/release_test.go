@@ -18,10 +18,18 @@ import (
 // none, and looks for nothing.
 const releaseEnv = "REXIEW_TEST_RELEASE"
 
+// asTest has it be the rexiew that is built, and only so can it tell where it is
+// stuck.
+const asTest = releaseEnv + "= "
+
 func asRelease() (code int, ok bool) {
 	version, site, ok := strings.Cut(os.Getenv(releaseEnv), " ")
 	if !ok {
 		return 0, false
+	}
+	go tellStacks(os.Getenv(stacksEnv))
+	if version == "" {
+		return Run(os.Args[1:], os.Environ(), os.Stdout, os.Stderr), true
 	}
 	b := build{version: version, released: true, site: site + "/babarot/rexiew", files: site + "/files"}
 	return b.run(os.Args[1:], os.Environ(), os.Stdout, os.Stderr), true

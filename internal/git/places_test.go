@@ -67,7 +67,9 @@ func TestPlaces(t *testing.T) {
 	if got, want := under(t, r.Root(), p.Files), ".gitignore a.txt b.txt nested new/n.txt src/deep/x.go"; got != want {
 		t.Errorf("Files = %q, want %q", got, want)
 	}
-	if got, want := under(t, r.Root(), p.Dirs), ". "+magic+"x "+magic+"x/e empty empty/below fake fake/e logs logs/build nested new src src/deep src/hollow venv"; got != want {
+	wantDirs := strings.Fields(". " + magic + "x " + magic + "x/e empty empty/below fake fake/e logs logs/build nested new src src/deep src/hollow venv")
+	slices.Sort(wantDirs)
+	if got, want := under(t, r.Root(), p.Dirs), strings.Join(wantDirs, " "); got != want {
 		t.Errorf("Dirs = %q, want %q", got, want)
 	}
 	if got, want := under(t, r.Root(), p.Rules), ".git/index .git/info/exclude venv/.gitignore"; got != want {

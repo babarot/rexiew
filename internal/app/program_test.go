@@ -50,6 +50,29 @@ func testMain(m *testing.M) int {
 	return m.Run()
 }
 
+// stacksEnv names the file in which a rexiew that is this test binary tells what it
+// does, once there is another beside it with the ending .ask.
+const stacksEnv = "REXIEW_TEST_STACKS"
+
+func tellStacks(path string) {
+	for path != "" {
+		time.Sleep(100 * time.Millisecond)
+		if _, err := os.Stat(path + ".ask"); err == nil {
+			b := make([]byte, 1<<20)
+			_ = os.WriteFile(path, b[:runtime.Stack(b, true)], 0o600)
+			return
+		}
+	}
+}
+
+// stuck is what the program does, if it can tell.
+func (p *program) stuck() string {
+	_ = os.WriteFile(p.stacks+".ask", nil, 0o600)
+	time.Sleep(2 * time.Second)
+	b, _ := os.ReadFile(p.stacks)
+	return string(b)
+}
+
 // repository has one file, which was never committed.
 func repository(t *testing.T) string {
 	t.Helper()
@@ -66,6 +89,8 @@ type program struct {
 	pty  *terminal
 	home string
 	tmp  string // of this run alone
+
+	stacks string // see stacksEnv
 
 	mu  sync.Mutex
 	emu *vt.Emulator
@@ -107,6 +132,8 @@ func startWith(t *testing.T, env []string, dir, home string, args ...string) *pr
 	p.cmd.Env = append(p.cmd.Env, homeEnv(t, p.home, p.tmp)...)
 	p.cmd.Env = append(p.cmd.Env, noWayOut(t)...)
 	p.cmd.Env = append(p.cmd.Env, env...) // the last of two counts
+	p.stacks = filepath.Join(t.TempDir(), "stacks")
+	p.cmd.Env = append(p.cmd.Env, stacksEnv+"="+p.stacks)
 	// A race that the detector finds is told on the screen, which rexiew draws over.
 	races := filepath.Join(t.TempDir(), "race")
 	p.cmd.Env = append(p.cmd.Env, `GORACE=log_path="`+races+`"`)
@@ -198,7 +225,12 @@ func (p *program) types(s string) {
 // wait waits for the program to end by itself.
 func (p *program) wait() error {
 	p.t.Helper()
-	stuck := time.AfterFunc(patience, func() { _ = p.cmd.Process.Kill() })
+	stuck := time.AfterFunc(patience, func() {
+		if s := p.stuck(); s != "" {
+			p.t.Logf("it does not end:\n%s", s)
+		}
+		_ = p.cmd.Process.Kill()
+	})
 	defer stuck.Stop()
 	return p.cmd.Wait()
 }
