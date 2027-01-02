@@ -461,7 +461,7 @@ func TestRexPaths(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tt.fail) {
 				t.Errorf("%q: %v", env, err)
 			}
-		} else if err != nil || p.Init != tt.init || p.Module != filepath.Join(filepath.Dir(tt.init), "rexiew.lua") {
+		} else if err != nil || filepath.FromSlash(p.Init) != tt.init || p.Module != filepath.Join(filepath.Dir(tt.init), "rexiew.lua") {
 			t.Errorf("%q: %+v, %v", env, p, err)
 		}
 	}
