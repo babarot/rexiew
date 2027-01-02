@@ -18,7 +18,7 @@ const patience = 2 * time.Second
 
 // Rename is os.Rename, which replaces what is at to.
 func Rename(from, to string) error {
-	return again(func() error { return os.Rename(from, to) })
+	return again(func() error { return rename(from, to) })
 }
 
 // Remove is os.Remove.

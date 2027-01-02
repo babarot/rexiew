@@ -75,3 +75,24 @@ func TestInUseKeeps(t *testing.T) {
 		}
 	}
 }
+
+// TestReplaceWhileRead replaces a file that is open all the time by those who let
+// it be removed. They go on with the old one.
+func TestReplaceWhileRead(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a 日本"), filepath.Join(dir, "b")
+	put(t, a, "old")
+	put(t, b, "new")
+	let := hold(t, a, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE)
+	defer let()
+	begun := time.Now()
+	if err := Rename(b, a); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(begun); d > patience/2 {
+		t.Errorf("it took %v", d)
+	}
+	if got, err := ReadFile(a); string(got) != "new" || err != nil {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
