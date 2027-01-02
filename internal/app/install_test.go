@@ -5,20 +5,17 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/babarot/rexiew/internal/config"
+	"github.com/babarot/rexiew/internal/install"
 	"github.com/babarot/rexiew/internal/xdg"
 )
 
 func TestInstall(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("it cannot add itself to Rex there yet")
-	}
 	dir := t.TempDir()
-	env := xdg.Env{"HOME=" + dir}
+	env := xdg.Env{homeKey + "=" + dir}
 	program := func(xdg.Env) (string, error) { return "/opt/bin/rexiew", nil }
 	var stdout, stderr bytes.Buffer
 	if code := runInstall(nil, env, program, &stdout, &stderr); code != exitOK {
@@ -26,23 +23,24 @@ func TestInstall(t *testing.T) {
 	}
 	check(t, "stdout", stdout.String(), "    require(\"rexiew\").setup{}\n")
 	check(t, "stdout", stdout.String(), "rexiew.lua, which starts /opt/bin/rexiew\n")
+	check(t, "stdout", stdout.String(), "The key is "+install.Key+",")
 	check(t, "stderr", stderr.String(), "")
 
 	// The config file it wrote has no mistakes.
-	path := filepath.Join(dir, ".config", "rexiew", config.FileName)
+	path := filepath.Join(dir, configIn, "rexiew", config.FileName)
 	if f := config.Load(path); f.Missing || len(f.Problems) > 0 {
 		t.Errorf("the config file is %+v", f)
 	}
 
 	stdout.Reset()
-	if code := Run([]string{"uninstall"}, append(env, allowed...), &stdout, &stderr); code != exitOK {
+	if code := Run([]string{"uninstall"}, env, &stdout, &stderr); code != exitOK {
 		t.Errorf("uninstall exits with %d", code)
 	}
 	check(t, "stdout", stdout.String(), "removed "+path)
 	check(t, "stderr", stderr.String(), "")
 
 	// What is left to do goes to stderr.
-	init := filepath.Join(dir, ".config", "rex", "init.lua")
+	init := filepath.Join(dir, configIn, "rex", "init.lua")
 	if err := os.WriteFile(init, []byte("return 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +73,7 @@ func TestInstallArguments(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run(tt.args, append(tt.env, allowed...), &stdout, &stderr); code != tt.code {
+			if code := Run(tt.args, tt.env, &stdout, &stderr); code != tt.code {
 				t.Errorf("exit code %d, want %d", code, tt.code)
 			}
 			check(t, "stdout", stdout.String(), "")

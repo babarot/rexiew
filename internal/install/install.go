@@ -53,12 +53,13 @@ type Paths struct {
 }
 
 // RexPaths are Rex's settings and the module beside them, as Rex finds them:
-// $REX_CONFIG, or rex/init.lua in the config directory. Config is left empty.
+// $REX_CONFIG, or rex/init.lua in the config directory, which is %AppData% on
+// Windows. Config is left empty.
 func RexPaths(env xdg.Env) (Paths, error) {
 	init := env.Get("REX_CONFIG")
 	switch {
 	case init == "":
-		dir, err := xdg.ConfigHome(env)
+		dir, err := rexHome(env)
 		if err != nil {
 			return Paths{}, err
 		}

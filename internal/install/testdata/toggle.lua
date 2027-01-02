@@ -84,9 +84,14 @@ local function world()
   rex.log = function(...) R.logs[#R.logs + 1] = table.concat({ ... }, " ") end
   rex.bind = function(key, name) R.bound[key] = name end
   rex.action = function(a) R.actions[a.name] = a end
-  rex.exec = function(argv)
-    eq(argv[1], "mkdir", "the program run")
-    MKDIR(argv[#argv])
+  rex.exec = function(argv, opts)
+    if argv[1] == "powershell.exe" then
+      R.made = opts.env.REXIEW_FOLDER
+      if not R.files then MKDIR(R.made) end
+    else
+      eq(argv[1], "mkdir", "the program run")
+      MKDIR(argv[#argv])
+    end
     return { ok = true, code = 0 }
   end
   rex.json = {
@@ -124,7 +129,12 @@ local function world()
       end
       return { records = records }
     end
+    if method == "pwd" then return R.told or {} end
     eq(method, "process", "the method of the pane")
+    if runs == "prompt" then
+      local shell = { pid = 2, name = "pwsh.exe", cwd = "C:\\began" }
+      return { foreground = shell, child = shell }
+    end
     if runs == "failed" then return { last_exit = { exit_code = 1 } } end
     if runs == "rexiew" then return { foreground = rexiew } end
     if runs == "reused" then return { foreground = { pid = 7, name = "vim" } } end
@@ -178,7 +188,7 @@ local function reload(settings) LOAD().setup(settings) end
 function cases.opens_beside_the_agent_and_closes()
   setup()
   tab("a", { pane("agent", "agent"), pane("shell", "shell") })
-  eq(R.bound["shift+cmd+r"], "rexiew_toggle", "the action of the key")
+  eq(R.bound[KEY], "rexiew_toggle", "the action of the key")
   eq(press().opened, "new1", "what was opened")
   local o = R.opened[1]
   eq(o.how, "split", "the way")
@@ -402,7 +412,7 @@ function cases.mistakes_are_told_by_the_key()
   } do
     setup(settings)
     tab("a", { pane("agent", "agent") })
-    eq(R.bound["shift+cmd+r"], "rexiew_toggle", "the action of the key")
+    eq(R.bound[KEY], "rexiew_toggle", "the action of the key")
     refuses(want)
     eq(#R.opened, 0, "the number of panes opened")
     eq(#R.logs, 1, "the number of log lines")
@@ -434,6 +444,74 @@ function cases.on_another_machine()
   R.runs.new1 = "rexiew"
   eq(press().closed, "new1", "what was closed")
   eq(focused(), "agent", "the focus after")
+end
+
+-- on_windows has the module be that of a Windows computer, wherever this runs:
+-- the files are made up, and os.rename does not replace one.
+local function on_windows(run)
+  local open, rename, remove, getenv = io.open, os.rename, os.remove, os.getenv
+  local bin, state = "C:\\b in\\rexiew.exe", "C:\\Users\\日本 & %x%\\AppData\\Local"
+  world()
+  R.files = { [bin] = "" }
+  io.open = function(path, mode)
+    if mode == "rb" then
+      local text = R.files[path]
+      return text and { read = function() return text end, close = function() return true end }
+    end
+    if R.made ~= state .. "\\rexiew" then return nil, "no folder" end
+    return {
+      write = function(_, text) R.files[path] = text return true end,
+      close = function() return true end,
+    }
+  end
+  os.rename = function(from, to)
+    if R.files[to] then return nil, "it is there" end
+    R.files[from], R.files[to] = nil, R.files[from]
+    return true
+  end
+  os.remove = function(path) R.files[path] = nil return true end
+  os.getenv = function(name) return ({ LOCALAPPDATA = state, HOME = "/c/Users/x", XDG_STATE_HOME = "/x" })[name] end
+  local ok, err = pcall(run, bin, state)
+  io.open, os.rename, os.remove, os.getenv = open, rename, remove, getenv
+  if not ok then error(err, 0) end
+end
+
+function cases.windows_keeps_what_it_opened()
+  on_windows(function(bin, state)
+    LOAD(bin).setup{ placement = "tab" }
+    eq(R.bound["alt+shift+r"], "rexiew_toggle", "the action of the key")
+    eq(R.bound["shift+cmd+r"], nil, "the action of the key of macOS")
+    tab("a", { pane("agent", "agent") })
+    for n = 1, 2 do
+      press("agent")
+      eq(R.opened[n].command[1], bin, "the program")
+      eq(type(R.files[state .. "\\rexiew\\toggle.json"]), "string", "what is kept")
+      R.runs["new" .. n] = "rexiew"
+      LOAD(bin).setup()
+      eq(press("agent").closed, "new" .. n, "what was closed")
+    end
+    eq(#R.logs, 0, "the number of log lines")
+  end)
+end
+
+function cases.windows_opens_where_the_shell_says_it_is()
+  on_windows(function(bin)
+    for _, c in ipairs{
+      { nil, 2, "C:\\began" },
+      { "file://PC/C:/a%20b/%E6%97%A5", 2, "C:/a b/日" },
+      { "C:\\a b%20c", 2, "C:\\a b%20c" },
+      { "file://PC/C:/other", 3, "C:\\began" }, -- a program in it that is gone
+      { "file://linux/home/me", 2, "C:\\began" },
+    } do
+      world()
+      R.files = { [bin] = "" }
+      R.told = { pwd = c[1], owner = { pid = c[2], name = "x" } }
+      LOAD(bin).setup()
+      tab("a", { pane("shell", "prompt") })
+      press()
+      eq(R.opened[1].cwd, c[3], "the folder")
+    end
+  end)
 end
 
 function cases.a_broken_memory_is_forgotten()

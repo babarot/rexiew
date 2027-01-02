@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -14,6 +15,9 @@ import (
 // The command of a layout, and of a session on another machine, looks for
 // rexiew where it runs, so it is run here by a real sh.
 func TestCommandFindsRexiew(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the command is for the sh of macOS and Linux")
+	}
 	for _, tt := range []struct {
 		name           string
 		atPath, inPATH bool
