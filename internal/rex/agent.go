@@ -202,6 +202,9 @@ func path(s string) string {
 			return ""
 		}
 		s = u.Path
+		if drive := strings.TrimPrefix(s, "/"); filepath.VolumeName(drive) != "" {
+			s = drive // file:///C:/work
+		}
 	}
 	if !filepath.IsAbs(s) {
 		return ""

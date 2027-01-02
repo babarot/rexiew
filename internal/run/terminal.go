@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"time"
+
+	"github.com/babarot/rexiew/internal/xdg"
 )
 
 // hangUpWait is how long a program that has the terminal gets to keep what is
@@ -68,7 +70,7 @@ func Start(ctx context.Context, c Cmd, settle time.Duration) error {
 	// A pipe would break when this process ends, and take the program along with
 	// the next thing it says. The file has no name, so nothing is left of it, but
 	// on Windows, where it keeps the name while it is open.
-	said, err := os.CreateTemp(c.Env.Get("TMPDIR"), "rexiew-")
+	said, err := os.CreateTemp(xdg.TempDir(c.Env), "rexiew-")
 	if err != nil {
 		return c.fail(nil, err, nil)
 	}

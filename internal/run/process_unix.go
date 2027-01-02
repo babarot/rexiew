@@ -51,6 +51,12 @@ func (g *group) killRest() {
 // close is for the end, whatever still runs.
 func (g *group) close() {}
 
+// executable tells whether path is a program, and gives the path of its file.
+func executable(path string) (string, bool) {
+	fi, err := os.Stat(path)
+	return path, err == nil && fi.Mode().IsRegular() && fi.Mode()&0o111 != 0
+}
+
 // hangUp tells p that its terminal is gone.
 func hangUp(p *os.Process) error { return p.Signal(syscall.SIGHUP) }
 

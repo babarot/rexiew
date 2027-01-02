@@ -196,11 +196,13 @@ func AbsolutePath(path string) string {
 // LookPath is the full path of the program name, looked for only in the
 // absolute entries of the PATH in env. A relative one, such as ".", can point
 // into the repository under review, which must not choose what runs. A name
-// with a slash is a path already.
+// with a slash is a path already. On Windows only an .exe is a program, and is
+// found without that ending: a .cmd would have its arguments read by cmd.exe,
+// which can take the name of a file for a command.
 func LookPath(env xdg.Env, name string) (string, error) {
-	if strings.ContainsRune(name, filepath.Separator) {
-		if filepath.IsAbs(name) && executable(name) {
-			return name, nil
+	if strings.ContainsFunc(name, func(r rune) bool { return r < 0x80 && os.IsPathSeparator(uint8(r)) }) {
+		if path, ok := executable(name); ok && filepath.IsAbs(name) {
+			return path, nil
 		}
 		return "", &exec.Error{Name: name, Err: ErrNotFound}
 	}
@@ -208,14 +210,9 @@ func LookPath(env xdg.Env, name string) (string, error) {
 		if !filepath.IsAbs(dir) {
 			continue
 		}
-		if path := filepath.Join(dir, name); executable(path) {
+		if path, ok := executable(filepath.Join(dir, name)); ok {
 			return path, nil
 		}
 	}
 	return "", &exec.Error{Name: name, Err: ErrNotFound}
-}
-
-func executable(path string) bool {
-	fi, err := os.Stat(path)
-	return err == nil && fi.Mode().IsRegular() && fi.Mode()&0o111 != 0
 }

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -98,7 +99,7 @@ func TestOpenIsPrivate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := fi.Mode().Perm(); got != want {
+		if got := fi.Mode().Perm(); got != want && runtime.GOOS != "windows" {
 			t.Errorf("%s has mode %o, want %o", name, got, want)
 		}
 	}

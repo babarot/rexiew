@@ -3,6 +3,8 @@ package run
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 
@@ -71,6 +73,16 @@ func (g *group) close() {
 		_ = windows.CloseHandle(g.job)
 	}
 	g.job, g.in = 0, false
+}
+
+// executable tells whether path is a program, and gives the path of its file.
+func executable(path string) (string, bool) {
+	const ending = ".exe"
+	if !strings.EqualFold(filepath.Ext(path), ending) {
+		path += ending
+	}
+	fi, err := os.Stat(path)
+	return path, err == nil && fi.Mode().IsRegular()
 }
 
 func hangUp(p *os.Process) error { return p.Kill() }

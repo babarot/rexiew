@@ -1,6 +1,7 @@
 package git
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/babarot/rexiew/internal/logging"
 	"github.com/babarot/rexiew/internal/run"
+	"github.com/babarot/rexiew/internal/xdg"
 )
 
 // addTimeout is the time limit of adding the files. The first time can take
@@ -130,10 +132,11 @@ func (r *Repo) copyIndex() error {
 	if err := r.snap.discard(); err != nil {
 		return err
 	}
-	tmp := r.env.Get("TMPDIR")
-	if !filepath.IsAbs(tmp) || r.Contains(tmp) {
+	tmp := xdg.TempDir(r.env)
+	if r.Contains(tmp) {
 		// In the working tree, the copy would be a part of the snapshot.
-		tmp = "/tmp"
+		// That of git is not in one, and is for where there is no other place.
+		tmp = cmp.Or(xdg.TempDir(nil), r.gitDir)
 	}
 	dir, err := os.MkdirTemp(tmp, "rexiew-index-*")
 	if err != nil {

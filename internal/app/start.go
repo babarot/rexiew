@@ -141,7 +141,7 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 
 // tilde is path as people write it, with ~ for the home directory.
 func tilde(env xdg.Env, path string) string {
-	home := env.Get("HOME")
+	home := xdg.Home(env)
 	if rest, ok := strings.CutPrefix(path, home+string(filepath.Separator)); ok && home != "" {
 		return filepath.Join("~", rest)
 	}

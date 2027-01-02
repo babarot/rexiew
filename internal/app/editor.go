@@ -117,7 +117,7 @@ func (e *editors) installed(program string) error {
 	}
 	path := program
 	if rest, ok := strings.CutPrefix(path, "~/"); ok {
-		path = filepath.Join(e.env.Get("HOME"), rest)
+		path = filepath.Join(xdg.Home(e.env), rest)
 	}
 	if _, err := run.LookPath(e.env, path); err != nil {
 		return fmt.Errorf("%s is not installed", program)
