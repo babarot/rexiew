@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.4.2](https://github.com/babarot/rexiew/compare/v0.4.1...v0.4.2) - 2027-01-02
+
+### Improvements
+- Make rexiew build for Windows by @babarot in https://github.com/babarot/rexiew/pull/40
+
 ## [v0.4.1](https://github.com/babarot/rexiew/compare/v0.4.0...v0.4.1) - 2026-12-31
 
 ### Bug fixes
