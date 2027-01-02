@@ -526,6 +526,9 @@ func TestSignalDuringPaste(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			if name == "hangup" && len(fromOutside) == 0 {
+				t.Skip("there is no signal that asks a program to end")
+			}
 			dir, home := repository(t), t.TempDir()
 			s := newSession(t, 1)
 			s.agent("b1", dir)

@@ -41,16 +41,14 @@ jobs:
   # Every package but the two that do nothing on Windows yet: opening an editor,
   # and adding rexiew to Rex
   windows:
-    name: windows (${{ matrix.os }})
+    name: windows (${{ matrix.os }}, ${{ matrix.part }})
     strategy:
       fail-fast: false # each of them tells something of its own
       matrix:
-        include:
-          - os: windows-2025
-            race: -race
-          # The race detector does not work on this one
-          - os: windows-11-arm
-            race: ''
+        os: [windows-2025, windows-11-arm]
+        # The tests that run rexiew itself take as long as all the others, and
+        # wait for what is on the screen: they have a runner for themselves
+        part: [app, rest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     permissions:
@@ -67,10 +65,16 @@ jobs:
           go-version-file: go.mod
       - run: go build ./...
       - env:
-          RACE: ${{ matrix.race }}
+          PART: ${{ matrix.part }}
+          # The race detector does not work on arm64
+          RACE: ${{ matrix.os == 'windows-2025' && '-race' || '' }}
         run: |
+          if [ "$PART" = app ]; then
+            go test ${RACE:+"$RACE"} ./internal/app
+            exit
+          fi
           go test ${RACE:+"$RACE"} . \
-            ./internal/{app,changes,comment,config,diff,flock,forge,git,gittest,highlight,inputbox,lastturn,logging,markdown,match,near,release,replace,rex,run,send,state,text,tui,turn,version,watch,xdg} \
+            ./internal/{changes,comment,config,diff,flock,forge,git,gittest,highlight,inputbox,lastturn,logging,markdown,match,near,release,replace,rex,run,send,state,text,tui,turn,version,watch,xdg} \
             ./internal/tui/{diffpane,draw,field,keyhelp,keymap,listpane,mdrow,pick,prpane,theme,whatsnew}
 
   lint:
