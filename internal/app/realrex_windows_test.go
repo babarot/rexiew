@@ -90,6 +90,16 @@ func (p pane) types(s string) {
 	p.must(string(b), "block", "call", "-b", p.id, "write", "-")
 }
 
+// session is the ID of the session that p is in.
+func (p pane) session() string {
+	p.t.Helper()
+	id := regexp.MustCompile(`session:[0-9a-f-]{36}`).FindString(p.must("", "api", "call", "-s", p.id, "session.view"))
+	if id == "" {
+		p.t.Fatal("the view has no session")
+	}
+	return id
+}
+
 func (p pane) screen() string {
 	out, _ := p.rex(`{"format":"text","trim":true}`, "block", "call", "-b", p.id, "format", "-")
 	var answer struct {
@@ -140,7 +150,12 @@ func TestRealRex(t *testing.T) {
 		"sent":               r.sent,
 		"another folder":     r.anotherFolder,
 		"back in the shell":  r.backInTheShell,
-		"closed while typed": r.closedWhileTyped,
+		"closed while typed": r.closedWhileTyped(func(p pane) { p.must("", "block", "close", p.id) }),
+		// What the key that opens rexiew does the second time.
+		"closed by a key": r.closedWhileTyped(func(p pane) {
+			p.must("", "do", "-s", p.id, "-b", p.id, "--origin", "key", "-e",
+				`rex.call("block.close", { session_id = rex.args.session, block_id = rex.args.block })`, "session="+p.session(), "block="+p.id)
+		}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := *r
@@ -236,15 +251,18 @@ func (*realRex) backInTheShell(t *testing.T, r *realRex, tree, log string) {
 
 // closedWhileTyped closes the pane with a comment that is being written. The next
 // rexiew has it.
-func (*realRex) closedWhileTyped(t *testing.T, r *realRex, tree, _ string) {
-	p := r.opens(tree, binary)
-	p.wants("good morning")
-	p.types("c")
-	p.wants("enter save")
-	p.types(says)
-	p.wants(says)
-	r.must("", "block", "close", p.id)
+func (*realRex) closedWhileTyped(closes func(pane)) func(*testing.T, *realRex, string, string) {
+	return func(t *testing.T, r *realRex, tree, _ string) {
+		p := r.opens(tree, binary)
+		p.wants("good morning")
+		p.types("c")
+		p.wants("enter save")
+		p.types(says)
+		p.wants(says)
+		time.Sleep(time.Second) // it is in its file a moment after it is on the screen
+		closes(p)
 
-	p = r.opens(tree, binary)
-	p.wants("1 unsent comment is back", says)
+		p = r.opens(tree, binary)
+		p.wants("1 unsent comment is back", says)
+	}
 }
