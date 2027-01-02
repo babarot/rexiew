@@ -204,7 +204,8 @@ func (*realRex) anotherFolder(t *testing.T, r *realRex, tree, log string) {
 	p := shell.beside(tree, binary)
 	p.comments()
 	p.types("s")
-	time.Sleep(3 * time.Second)
+	p.wants("No agent works in this repository")
+	p.types("\x1b")
 	p.wants("1 unsent comment")
 	if got := inLog(t, log); got != "" {
 		t.Errorf("the agent of another folder got %q", got)
