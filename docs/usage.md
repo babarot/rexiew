@@ -201,4 +201,4 @@ rexiew only reads the pull request, through the command of the host, which has t
 
 ## Where things are kept
 
-Your comments, the size of the list of files and the log are in `~/.local/state/rexiew`, or in `$XDG_STATE_HOME/rexiew`. The log has no text of your comments or your files. `rexiew --debug` writes more to it.
+Your comments, the size of the list of files and the log are in `~/.local/state/rexiew`, or in `$XDG_STATE_HOME/rexiew`. On Windows they are in `%LocalAppData%\rexiew`. The log has no text of your comments or your files. `rexiew --debug` writes more to it.

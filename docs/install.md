@@ -15,7 +15,7 @@ rex config reload
 | `~/.config/rex/init.lua` | A line that loads the module, unless this file or another Lua file beside it names rexiew. The rest stays as it is. |
 | `~/.config/rexiew/config.toml` | A config file with no settings, when there is none. |
 
-With `$REX_CONFIG` set, the first two are that file and `rexiew.lua` beside it. A file that is a link is written where the link leads. When one cannot be written, the command says what to add by hand.
+On Windows they are in `%AppData%\rex` and `%AppData%\rexiew`. With `$REX_CONFIG` set, the first two are that file and `rexiew.lua` beside it. A file that is a link is written where the link leads. When one cannot be written, the command says what to add by hand.
 
 `rexiew uninstall` takes the line and the module out again, and the config file when it has no settings in it.
 
@@ -27,7 +27,7 @@ The key is set in `init.lua`. These are the defaults:
 
 ```lua
 require("rexiew").setup{
-  key = "shift+cmd+r",  -- false for no key
+  key = "shift+cmd+r",  -- alt+shift+r on Windows; false for no key
   placement = "split",  -- split, zoomed, tab or overlay
   direction = "right",  -- where a split goes: right or down
 }
@@ -41,6 +41,8 @@ It acts on the rexiew of the tab it is pressed in, and leaves other tabs alone:
 
 ## In a layout
 
+This is for macOS and Linux.
+
 `require("rexiew").command()` is the command for a pane:
 
 ```lua
@@ -52,7 +54,7 @@ rex.layout.block{
 
 ## On another machine
 
-Rex can show a session that runs on another machine. The key then comes from the settings of the machine you sit at, but rexiew runs beside the agent, on the other one. So rexiew has to be installed on both; `rexiew install` is needed only where you press the key.
+Rex can show a session that runs on another machine. The key then comes from the settings of the machine you sit at, but rexiew runs beside the agent, on the other one. The other machine has to run macOS or Linux. rexiew has to be installed on both; `rexiew install` is needed only where you press the key.
 
 On the other machine, the path in the module is tried first, and then the `rexiew` in the `PATH` of the login shell. A `PATH` that is set only in `~/.zshrc` or `~/.bashrc` is not seen there: set it in `~/.zprofile`, `~/.bash_profile` or `~/.profile`. To check, run this on the other machine:
 
@@ -72,7 +74,7 @@ Only a released build looks. One that you built from the source, `go install` am
 
 ## With a plugin manager
 
-[Amber](https://github.com/rawnly/amber), a plugin manager for Rex, can clone, build and load rexiew, in place of `rexiew install`. It needs Go. When `rexiew install` has added rexiew before, run `rexiew uninstall` first, while the plugin is not in `init.lua` yet: Amber does not load a module that is loaded already.
+[Amber](https://github.com/rawnly/amber), a plugin manager for Rex, can clone, build and load rexiew, in place of `rexiew install`, on macOS and Linux. It needs Go. When `rexiew install` has added rexiew before, run `rexiew uninstall` first, while the plugin is not in `init.lua` yet: Amber does not load a module that is loaded already.
 
 Then add rexiew to the plugins:
 

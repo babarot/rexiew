@@ -18,7 +18,7 @@ An agent changes many files in one go, and you read them before you keep them. W
 
 rexiew runs in a pane next to the agent. You write each comment at the line it is about, and all of them go into the input of the agent at once, each with its place and its code. Then you look at what the agent did about them.
 
-It runs on macOS and Linux and needs `git`.
+It runs on macOS and Linux and needs `git`. It runs on Windows too, where it is new and [some things are missing](docs/windows.md).
 
 ## Install
 
@@ -40,6 +40,8 @@ With Go:
 go install github.com/babarot/rexiew@latest
 ```
 
+On Windows, unpack the zip of the [latest release](https://github.com/babarot/rexiew/releases/latest) to a folder in your `PATH`. [docs/windows.md](docs/windows.md) tells more.
+
 There are also archives on the [page of the releases](https://github.com/babarot/rexiew/releases). To check that one was built from this repository, by its workflow on GitHub, give it to the GitHub CLI:
 
 ```sh
@@ -53,7 +55,7 @@ rexiew install
 rex config reload
 ```
 
-That sets the key `shift+cmd+r`, which opens rexiew beside the pane you are in, and closes it again. [docs/install.md](docs/install.md) tells which files are written, how to change the key or have rexiew in a layout, and how to do it with home-manager or a plugin manager. `rexiew uninstall` takes it out of Rex.
+That sets the key `shift+cmd+r` (`alt+shift+r` on Windows), which opens rexiew beside the pane you are in, and closes it again. [docs/install.md](docs/install.md) tells which files are written, how to change the key or have rexiew in a layout, and how to do it with home-manager or a plugin manager. `rexiew uninstall` takes it out of Rex.
 
 A released build asks GitHub once a day for a newer version, and tells you once when there is one. [docs/install.md](docs/install.md#new-versions) tells how to stop that.
 
