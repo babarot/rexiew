@@ -186,7 +186,9 @@ func (m *model) goOn() tea.Cmd {
 // isModifier tells whether a key is one that only changes what the next one is. A
 // terminal on Windows tells of these too, and shift before a second Q would take
 // back the first.
-func isModifier(k tea.Key) bool { return k.Code >= tea.KeyLeftShift && k.Code <= tea.KeyIsoLevel5Shift || k.Code == tea.KeyCapsLock }
+func isModifier(k tea.Key) bool {
+	return k.Code >= tea.KeyLeftShift && k.Code <= tea.KeyIsoLevel5Shift || k.Code == tea.KeyCapsLock
+}
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
 	if k, ok := msg.(tea.KeyPressMsg); ok && isModifier(k.Key()) {
