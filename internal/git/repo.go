@@ -163,7 +163,7 @@ func WorktreeRoot(ctx context.Context, env []string, dir string) (string, error)
 		Env:  without(env, "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"),
 		What: "git rev-parse",
 	})
-	if _, exited := run.ExitCode(err); exited {
+	if code, exited := run.ExitCode(err); exited && code == 128 {
 		return "", nil // git ran, and dir is in no working tree
 	}
 	if err != nil {
