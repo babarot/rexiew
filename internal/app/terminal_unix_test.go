@@ -22,6 +22,9 @@ var allowed []string
 // homeName is the variable that is named when there is no home.
 const homeName = "$HOME"
 
+// notAFolder is why nothing can be made below a file.
+const notAFolder = "not a directory"
+
 // homeKey is that variable, and configIn where the settings are below it.
 const (
 	homeKey  = "HOME"

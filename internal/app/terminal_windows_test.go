@@ -22,6 +22,9 @@ var allowed = []string{previewEnv + "=1"}
 // homeName is the variable that is named when there is no home.
 const homeName = "%USERPROFILE%"
 
+// notAFolder is why nothing can be made below a file.
+const notAFolder = ""
+
 // homeKey is that variable, and configIn where the settings are below it.
 const (
 	homeKey  = "USERPROFILE"

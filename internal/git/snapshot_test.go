@@ -174,12 +174,17 @@ func TestSnapshotEditedThenIgnored(t *testing.T) {
 // others out with it.
 func TestSnapshotIgnoredNameLikeAPattern(t *testing.T) {
 	t.Parallel()
-	r, dir := repo(t)
-	gittest.Write(t, dir, "[n]ew.txt", "a name\n")
-	gittest.Write(t, dir, "new.txt", "new\n")
-	wantUncommitted(t, r, "A[n]ew.txt Anew.txt")
-	gittest.Write(t, dir, ".gitignore", "\\[n]ew.txt\n")
-	wantUncommitted(t, r, "A.gitignore Anew.txt")
+	for _, name := range []string{"[n]ew.txt", "*.txt"} {
+		if runtime.GOOS == "windows" && strings.Contains(name, "*") {
+			continue // no name has one there
+		}
+		r, dir := repo(t)
+		gittest.Write(t, dir, name, "a name\n")
+		gittest.Write(t, dir, "new.txt", "new\n")
+		wantUncommitted(t, r, "A"+name+" Anew.txt")
+		gittest.Write(t, dir, ".gitignore", "\\"+name+"\n")
+		wantUncommitted(t, r, "A.gitignore Anew.txt")
+	}
 }
 
 // Git cannot add a repository with no commit, nor a file it may not read. The

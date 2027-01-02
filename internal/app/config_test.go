@@ -38,7 +38,7 @@ func TestConfigCheck(t *testing.T) {
 	}{
 		{"the user's file", []string{"check"}, env, 1, at("rexiew/config.toml") + ":2:8: diff.wrap: must be true or false, not 1\n  |\n2 | wrap = 1\n  |        ^\n\n1 error, 0 warnings\n", ""},
 		{"no file", []string{"check"}, []string{homeKey + "=" + at("home")}, 0, at("home/"+configIn+"/rexiew/config.toml") + " is not there, so the defaults are used\n", ""},
-		{"no home", []string{"check"}, nil, 1, "", homeName},
+		{"no home", []string{"check"}, nil, 1, "", homeName + " is"},
 		{"a path needs no home", []string{"check", at("good.toml")}, nil, 0, at("good.toml") + " has no mistakes\n", ""},
 		{"a path that is not there", []string{"check", at("gone.toml")}, env, 1, "", "rexiew: " + at("gone.toml") + " is not there\n"},
 		{"a warning", []string{"check", at("warn.toml")}, nil, 0, "2:12: warning: keys.down: ", ""},
@@ -102,7 +102,7 @@ func TestConfigInit(t *testing.T) {
 		t.Errorf("the file is %q, %v", b, err)
 	}
 	home = path // which is no folder
-	if code, _, msg := run(); code != 1 || !strings.Contains(msg, "is not written: ") {
+	if code, _, msg := run(); code != 1 || !strings.Contains(msg, "is not written: "+notAFolder) {
 		t.Errorf("it exits with %d and prints %q", code, msg)
 	}
 }
