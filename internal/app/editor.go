@@ -94,6 +94,9 @@ func (e *editors) Open(ctx context.Context, path string, line int) (tui.Handover
 }
 
 func (e *editors) command(ctx context.Context, file string, line int) (editor.Command, error) {
+	if noEditor != nil {
+		return editor.Command{}, noEditor
+	}
 	s := editor.Sources{Setting: e.settings().Open.Editor, Visual: e.env.Get("VISUAL"), Editor: e.env.Get("EDITOR")}
 	if strings.TrimSpace(s.Setting+s.Visual+s.Editor) == "" {
 		var err error

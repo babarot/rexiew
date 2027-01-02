@@ -168,3 +168,47 @@ func TestReplyIsACommand(t *testing.T) {
 	}
 	check(t, "stderr", stderr.String(), "rexiew reply <ID>")
 }
+
+func TestReplyFile(t *testing.T) {
+	r := newReplying(t)
+	tmp := t.TempDir()
+	put := func(name, content string) string {
+		gittest.Write(t, tmp, name, content)
+		return filepath.Join(tmp, name)
+	}
+	gittest.Write(t, r.dir, "here.md", "from here\n")
+	for _, tt := range []struct {
+		name   string
+		args   []string
+		stderr string
+		said   string
+	}{
+		{"before the ID", []string{"--file", put("a 日本.md", "\ufeffはい: `x` & %PATH%\r\nb\r\n"), r.ref}, "", "はい: `x` & %PATH%\nb"},
+		{"after the ID", []string{r.ref, "--file", put("b", "after")}, "", "after"},
+		{"in the folder", []string{"--file=here.md", r.ref}, "", "from here"},
+		{"not there", []string{"--file", "none", r.ref}, "cannot be read", ""},
+		{"a folder", []string{"--file", tmp, r.ref}, "not a regular file", ""},
+		{"UTF-16", []string{"--file", put("c", "\xff\xfeS\x00E\x00"), r.ref}, "Write it again as UTF-8", ""},
+		{"Shift_JIS", []string{"--file", put("d", "\x82\xcd\x82\xa2"), r.ref}, "Write it again as UTF-8", ""},
+		{"empty", []string{"--file", put("e", ""), r.ref}, "empty", ""},
+		{"too long", []string{"--file", put("f", strings.Repeat("x", comment.MaxReplyBytes+1)), r.ref}, "8192", ""},
+		{"far too long", []string{"--file", put("g", strings.Repeat("x", 1<<20)), r.ref}, "8192", ""},
+		{"no ID", []string{"--file", put("h", "x")}, "needs the ID", ""},
+		{"more than the ID", []string{r.ref, "--file", put("i", "x"), "SECRET"}, "only the ID", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			want, code := r.said(t), 2
+			if tt.said != "" {
+				want, code = strings.TrimPrefix(want+"|"+tt.said, "|"), 0
+			}
+			var stdout, stderr bytes.Buffer
+			if got := runReply(tt.args, r.env, r.dir, strings.NewReader("not this"), &stdout, &stderr); got != code {
+				t.Errorf("exit code %d, want %d: %s", got, code, stderr.String())
+			}
+			check(t, "stderr", stderr.String(), tt.stderr)
+			if got := r.said(t); got != want {
+				t.Errorf("said is %q, want %q", got, want)
+			}
+		})
+	}
+}
