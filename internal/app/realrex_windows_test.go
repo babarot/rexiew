@@ -203,7 +203,6 @@ func (*realRex) installed(t *testing.T, r *realRex, tree, _ string) {
 		r.must("", "config", "reload")
 	}
 	does("install")
-	t.Cleanup(func() { does("uninstall") })
 
 	shell := r.opens(t.TempDir(), "pwsh.exe", "-NoLogo", "-NoProfile")
 	shell.wants("PS ")
@@ -233,6 +232,10 @@ func (*realRex) installed(t *testing.T, r *realRex, tree, _ string) {
 		if left := panes(); len(left) != 1 {
 			t.Fatalf("the key does not close it: there are %q", left)
 		}
+	}
+	does("uninstall")
+	if out := r.must("", "config", "check"); !strings.Contains(out, "bindings: 0") {
+		t.Errorf("the key is there still:\n%s", out)
 	}
 }
 
