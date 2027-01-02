@@ -8,10 +8,15 @@
 --     direction = "right",  -- where a split goes: right or down
 --   }
 --
--- These are the defaults, and what rexiew shows is set in its own
--- config.toml. To have rexiew in a layout, give the pane the command
--- require("rexiew").command().
+-- These are the defaults, but for the key on Windows, where it is alt+shift+r.
+-- What rexiew shows is set in its own config.toml. To have rexiew in a layout,
+-- give the pane the command require("rexiew").command().
 local BIN = "@rexiew@"
+
+-- Whether a path is a whole one of Windows, such as C:\bin or \\server\bin.
+local function of_windows(path) return path:find("^%a:[\\/]") ~= nil or path:find("^\\\\") ~= nil end
+
+local WINDOWS = of_windows(BIN)
 
 -- What sh runs to start rexiew on a machine that may not be this one, with BIN
 -- as $0. BIN comes first: where it is there too, it is the same program as
@@ -28,7 +33,8 @@ local M = {}
 
 local ACTION = "rexiew_toggle"
 local TERMINAL = "com.superlogical.terminal"
-local DEFAULTS = { key = "shift+cmd+r", placement = "split", direction = "right" }
+-- Windows has shift+cmd+r for a recording of the screen.
+local DEFAULTS = { key = WINDOWS and "alt+shift+r" or "shift+cmd+r", placement = "split", direction = "right" }
 local PLACEMENTS = { split = true, zoomed = true, tab = true, overlay = true }
 local DIRECTIONS = { right = "horizontal", down = "vertical" }
 
@@ -59,6 +65,10 @@ end
 -- for one of the layout, and one in a tab of its own would not be found.
 local function kept_path()
   local dir = os.getenv("XDG_STATE_HOME")
+  if WINDOWS then
+    if not dir or not of_windows(dir) then dir = os.getenv("LOCALAPPDATA") or "" end
+    return dir .. "\\rexiew", "\\toggle.json"
+  end
   if not dir or dir:sub(1, 1) ~= "/" then
     dir = (os.getenv("HOME") or "") .. "/.local/state"
   end
@@ -79,6 +89,16 @@ local function load_kept()
   return kept
 end
 
+local function make_folder(dir)
+  if not WINDOWS then return rex.exec({ "mkdir", "-p", "-m", "700", dir }) end
+  -- There is no program for it alone. The path goes in by the environment, so
+  -- that nothing in it is read as a command.
+  return rex.exec(
+    { "powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[void][IO.Directory]::CreateDirectory($env:REXIEW_FOLDER)" },
+    { env = { REXIEW_FOLDER = dir }, timeout = 10 }
+  )
+end
+
 -- A failure is only logged: the pane is open by then, and all that is lost is
 -- that the key will zoom it and not close it.
 local function save_kept(kept)
@@ -88,14 +108,17 @@ local function save_kept(kept)
     local tmp = dir .. name .. ".tmp"
     local file = io.open(tmp, "wb")
     if not file then
-      must(rex.exec({ "mkdir", "-p", "-m", "700", dir }))
+      must(make_folder(dir))
       file = assert(io.open(tmp, "wb"))
     end
     local ok, err = file:write(text)
     local closed, close_err = file:close()
     assert(ok, err)
     assert(closed, close_err)
-    assert(os.rename(tmp, dir .. name))
+    if not os.rename(tmp, dir .. name) then
+      os.remove(dir .. name) -- Windows renames to no name that is taken
+      assert(os.rename(tmp, dir .. name))
+    end
   end
   local ok, err = pcall(write)
   if not ok then rex.log("warn", "rexiew: cannot keep which pane the key opened: " .. tostring(err)) end
@@ -171,6 +194,20 @@ local function target(blocks, kept, here)
   return first or elsewhere
 end
 
+-- The folder that a shell of Windows says it is in, if it says so. PowerShell
+-- shows another folder after a cd, but as a process it stays in the one it began
+-- in.
+local function told_folder(id, process)
+  local front, child = process.foreground, process.child
+  if not WINDOWS or not front or not child or front.pid ~= child.pid then return nil end
+  local told = rex.block.call(TERMINAL, "pwd", { block_id = id })
+  local owner, path = told and told.owner, told and told.pwd
+  if not path or not owner or owner.pid ~= front.pid then return nil end
+  local url = path:match("^file://[^/]*/(.*)$")
+  if url then path = url:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end) end
+  if of_windows(path) and not path:find("%z") then return path end
+end
+
 local function open(ctx, settings, here, kept)
   local command, exit = { BIN }, nil
   if ctx.server then
@@ -194,7 +231,7 @@ local function open(ctx, settings, here, kept)
     options = {
       command = command,
       exit = exit,
-      cwd = (process.foreground or {}).cwd or (process.child or {}).cwd,
+      cwd = not ctx.server and told_folder(here.id, process) or (process.foreground or {}).cwd or (process.child or {}).cwd,
     },
   }
   local made

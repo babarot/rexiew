@@ -1,6 +1,6 @@
 # Settings
 
-The settings are in `~/.config/rexiew/config.toml`, or in `$XDG_CONFIG_HOME/rexiew/config.toml`. rexiew runs without the file. What is not in it has its default. The key that opens rexiew in Rex is not set here but in Rex's `init.lua`, see [install.md](install.md#the-key).
+The settings are in `~/.config/rexiew/config.toml`, or in `$XDG_CONFIG_HOME/rexiew/config.toml`. On Windows they are in `%AppData%\rexiew\config.toml`. rexiew runs without the file. What is not in it has its default. The key that opens rexiew in Rex is not set here but in Rex's `init.lua`, see [install.md](install.md#the-key).
 
 A rexiew that runs follows the file, so a change is there without a restart, for keys as well. Only the settings that changed take effect: what you turned with a key, such as `w`, stays. `start.scope` and `start.markdown` are for when rexiew opens.
 

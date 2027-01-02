@@ -38,8 +38,8 @@ jobs:
       - if: runner.os == 'Linux'
         uses: k1LoW/octocov-action@a167dc0dee441b7ffc45e1b862ab55ec0d87f278 # v1.5.2
 
-  # Every package but the two that do nothing on Windows yet: opening an editor,
-  # and adding rexiew to Rex
+  # Every package with tests but the one for opening an editor, which is not for
+  # Windows yet
   windows:
     name: windows (${{ matrix.os }}, ${{ matrix.part }})
     strategy:
@@ -74,7 +74,7 @@ jobs:
             exit
           fi
           go test ${RACE:+"$RACE"} . \
-            ./internal/{changes,comment,config,diff,flock,forge,git,gittest,highlight,inputbox,lastturn,logging,markdown,match,near,release,replace,rex,run,send,state,text,tui,turn,version,watch,xdg} \
+            ./internal/{changes,comment,config,diff,flock,forge,git,gittest,highlight,inputbox,install,lastturn,logging,markdown,match,near,release,replace,rex,run,send,state,text,tui,turn,version,watch,xdg} \
             ./internal/tui/{diffpane,draw,field,keyhelp,keymap,listpane,mdrow,pick,prpane,theme,whatsnew}
 
   lint:

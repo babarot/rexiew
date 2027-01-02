@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -26,7 +27,7 @@ type home struct {
 
 func newHome(t *testing.T) home {
 	dir := t.TempDir()
-	p, err := RexPaths(xdg.Env{"HOME=" + dir})
+	p, err := RexPaths(xdg.Env{"XDG_CONFIG_HOME=" + filepath.Join(dir, ".config"), "APPDATA=" + filepath.Join(dir, ".config")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +36,7 @@ func newHome(t *testing.T) home {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return home{t, dir, p, filepath.Join(real, "store") + "/"}
+	return home{t, dir, p, filepath.Join(real, "store") + string(filepath.Separator)}
 }
 
 func (h home) write(path, s string) {
@@ -54,6 +55,12 @@ func (h home) link(path, to string) string {
 	to = filepath.Join(h.dir, to)
 	for _, d := range []string{filepath.Dir(path), filepath.Dir(to)} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(to); err != nil && filepath.Ext(to) == "" {
+		// Windows has to know that the link is to a folder.
+		if err := os.MkdirAll(to, 0o755); err != nil {
 			h.t.Fatal(err)
 		}
 	}
@@ -88,6 +95,9 @@ func (h home) seal(path string) {
 	if os.Geteuid() == 0 {
 		h.t.Skip("root may write anything")
 	}
+	if fi.IsDir() && runtime.GOOS == "windows" {
+		h.t.Skip("the mode of a folder says nothing there")
+	}
 }
 
 func (h home) install() string {
@@ -111,7 +121,7 @@ func (h home) said(steps []Step) string {
 		if s.Failed {
 			b.WriteString("! ")
 		}
-		b.WriteString(strings.ReplaceAll(s.Text, h.dir, "~") + "\n" + s.Show)
+		b.WriteString(slashes(strings.ReplaceAll(s.Text, h.dir, "~")) + "\n" + s.Show)
 	}
 	_ = filepath.WalkDir(h.dir, func(path string, _ fs.DirEntry, _ error) error {
 		if base := filepath.Base(path); strings.HasPrefix(base, ".") && base != ".config" {
@@ -120,6 +130,12 @@ func (h home) said(steps []Step) string {
 		return nil
 	})
 	return b.String()
+}
+
+// slashes is a message with the paths in it as they are on Unix, and the reason
+// too.
+func slashes(s string) string {
+	return strings.ReplaceAll(filepath.ToSlash(s), "Access is denied.", "permission denied")
 }
 
 func want(t *testing.T, got string, parts ...string) {
@@ -207,7 +223,7 @@ func TestLinks(t *testing.T) {
 	want(t, h.install(), "added to ~/.config/rex/init.lua")
 	h.is(init, "x = 1\n"+added)
 	h.is(module, moduleFor(testProgram))
-	if fi, err := os.Stat(init); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(init); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("its mode is %v, %v", fi.Mode(), err)
 	}
 	h.write(init, added)
@@ -419,24 +435,34 @@ func TestNix(t *testing.T) {
 }
 
 func TestRexPaths(t *testing.T) {
+	home, config, xdgConfig, root := "HOME", "/h/.config", "/x", ""
+	if runtime.GOOS == "windows" {
+		home, config, xdgConfig, root = "USERPROFILE", "/h/AppData/Roaming", "/h/AppData/Roaming", "C:"
+	}
 	for _, tt := range []struct {
 		env        xdg.Env
 		init, fail string
 	}{
-		{xdg.Env{"HOME=/h"}, "/h/.config/rex/init.lua", ""},
-		{xdg.Env{"HOME=/h", "XDG_CONFIG_HOME=/x"}, "/x/rex/init.lua", ""},
-		{xdg.Env{"HOME=/h", "XDG_CONFIG_HOME=x"}, "/h/.config/rex/init.lua", ""},
+		{xdg.Env{"HOME=/h"}, config + "/rex/init.lua", ""},
+		{xdg.Env{"HOME=/h", "XDG_CONFIG_HOME=/x"}, xdgConfig + "/rex/init.lua", ""},
+		{xdg.Env{"HOME=/h", "XDG_CONFIG_HOME=x"}, config + "/rex/init.lua", ""},
 		{xdg.Env{"HOME=/h", "REX_CONFIG=/r/my.lua"}, "/r/my.lua", ""},
 		{xdg.Env{"HOME=/h", "REX_CONFIG=my.lua"}, "", "$REX_CONFIG"},
-		{nil, "", "$HOME"},
+		{nil, "", home},
 	} {
-		p, err := RexPaths(tt.env)
+		var env xdg.Env
+		for _, kv := range tt.env {
+			kv = strings.Replace(kv, "HOME=/h", home+"=/h", 1)
+			env = append(env, strings.Replace(kv, "=/", "="+root+"/", 1))
+		}
+		p, err := RexPaths(env)
+		tt.init = filepath.FromSlash(root + tt.init)
 		if tt.fail != "" {
 			if err == nil || !strings.Contains(err.Error(), tt.fail) {
-				t.Errorf("%q: %v", tt.env, err)
+				t.Errorf("%q: %v", env, err)
 			}
-		} else if err != nil || p.Init != tt.init || p.Module != filepath.Join(filepath.Dir(tt.init), "rexiew.lua") {
-			t.Errorf("%q: %+v, %v", tt.env, p, err)
+		} else if err != nil || filepath.FromSlash(p.Init) != tt.init || p.Module != filepath.Join(filepath.Dir(tt.init), "rexiew.lua") {
+			t.Errorf("%q: %+v, %v", env, p, err)
 		}
 	}
 }
@@ -446,23 +472,29 @@ func TestProgram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	at := func(name string) string { return filepath.Join(root, name) }
+	at := func(name string) string {
+		if dir, ok := strings.CutSuffix(name, "/rexiew"); ok {
+			name = dir + "/" + programName
+		}
+		return filepath.Join(root, name)
+	}
+	const list = string(os.PathListSeparator)
 	h := home{t: t, dir: root}
-	for _, f := range []string{"cellar/1/rexiew", "cellar/2/rexiew", "tmp/rexiew", "cache/go-build/ab/rexiew", "wrapped/.rexiew-wrapped", "wrapped/rexiew"} {
+	for _, f := range []string{"cellar/1/rexiew", "cellar/2/rexiew", "tmp/rexiew", "cache/go-build/ab/rexiew", "wrapped/." + programName + "-wrapped", "wrapped/rexiew"} {
 		h.write(at(f), "")
 	}
-	h.link(at("bin/rexiew"), "cellar/1/rexiew")
-	h.link(at("profile/rexiew"), "wrapped/rexiew")
+	h.link(at("bin/rexiew"), "cellar/1/"+programName)
+	h.link(at("profile/rexiew"), "wrapped/"+programName)
 	for _, tt := range []struct {
 		name, exe, path string
 		want, fail      string
 	}{
-		{"the link in PATH", "cellar/1/rexiew", at("none") + ":" + at("bin"), "bin/rexiew", ""},
+		{"the link in PATH", "cellar/1/rexiew", at("none") + list + at("bin"), "bin/rexiew", ""},
 		{"run by the link", "bin/rexiew", at("bin"), "bin/rexiew", ""},
 		{"another version in PATH", "cellar/2/rexiew", at("bin"), "cellar/2/rexiew", ""},
 		{"not in PATH", "cellar/1/rexiew", "", "cellar/1/rexiew", ""},
-		{"a relative PATH", "cellar/1/rexiew", "bin:.", "cellar/1/rexiew", ""},
-		{"a wrapper", "wrapped/.rexiew-wrapped", at("profile"), "profile/rexiew", ""},
+		{"a relative PATH", "cellar/1/rexiew", "bin" + list + ".", "cellar/1/rexiew", ""},
+		{"a wrapper", "wrapped/." + programName + "-wrapped", at("profile"), "profile/rexiew", ""},
 		{"a temporary build", "tmp/rexiew", at("bin"), "", "temporary build"},
 		{"go run", "cache/go-build/ab/rexiew", at("bin"), "", "temporary build"},
 		{"gone", "gone", "", "", "find the program"},
@@ -479,9 +511,9 @@ func TestProgram(t *testing.T) {
 		})
 	}
 	// With the versions in the store of Nix, only a link from outside will do.
-	store := at("cellar") + "/"
+	store := at("cellar") + string(filepath.Separator)
 	for _, tt := range []struct{ name, exe, path, want, fail string }{
-		{"a profile", "cellar/1/rexiew", at("cellar/1") + ":" + at("bin"), "bin/rexiew", ""},
+		{"a profile", "cellar/1/rexiew", at("cellar/1") + list + at("bin"), "bin/rexiew", ""},
 		{"a shell with the store in PATH", "cellar/1/rexiew", at("cellar/1"), "", "add rexiew to your Nix profile"},
 		{"a newer one in PATH", "cellar/2/rexiew", at("bin"), "", "run " + at("bin/rexiew") + " install"},
 	} {

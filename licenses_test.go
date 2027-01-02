@@ -55,7 +55,7 @@ func thirdParty(t *testing.T) string {
 	t.Helper()
 	files := map[string][]string{} // by module, each file once
 	// These are the builds of a release.
-	for _, goos := range []string{"darwin", "linux"} {
+	for _, goos := range []string{"darwin", "linux", "windows"} {
 		for _, arch := range []string{"amd64", "arm64"} {
 			for _, l := range golist(t, goos, arch) {
 				module, dirs, _ := strings.Cut(l, "\t")

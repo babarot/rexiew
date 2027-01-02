@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -12,6 +13,9 @@ import (
 // A plugin manager loads rex/rexiew.lua from a checkout, which has the module
 // with its mark and, once it is built, the program.
 func TestPluginModule(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the plugin manager builds with sh, and is not for Windows")
+	}
 	// start gives the module as PLUGIN and the checkout as DIR, with a made-up
 	// Rex that keeps what is defined and bound.
 	start := func(t *testing.T, built bool) (*lua.LState, string) {

@@ -81,7 +81,7 @@ func TestNoEditor(t *testing.T) {
 	p.ends()
 
 	var stdout, stderr bytes.Buffer
-	env := append(gittest.Env(t), "EDITOR=notepad", "XDG_CONFIG_HOME="+t.TempDir(), previewEnv+"=1")
+	env := append(gittest.Env(t), "EDITOR=notepad", "XDG_CONFIG_HOME="+t.TempDir())
 	if code := Run([]string{"config", "edit"}, env, &stdout, &stderr); code != exitError {
 		t.Errorf("exit code %d", code)
 	}

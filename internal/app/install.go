@@ -21,7 +21,7 @@ install adds rexiew to Rex. It writes rexiew.lua beside Rex's settings, adds a
 line to init.lua that loads it, and writes an empty config.toml for rexiew when
 there is none. It can be run again at any time: what you wrote in init.lua and
 in config.toml stays. Rex's settings are $REX_CONFIG, or rex/init.lua in
-$XDG_CONFIG_HOME or ~/.config.
+$XDG_CONFIG_HOME or ~/.config, or in %AppData% on Windows.
 `
 
 const uninstallUsage = `Usage:
@@ -56,7 +56,7 @@ func runInstall(args []string, env xdg.Env, program func(xdg.Env) (string, error
 	if !printSteps(install.Install(paths, bin, config.NewFile), stdout, stderr) {
 		return exitError
 	}
-	fmt.Fprintln(stdout, "\nNow run rex config reload. The key is shift+cmd+r, unless init.lua sets another.")
+	fmt.Fprintf(stdout, "\nNow run rex config reload. The key is %s, unless init.lua sets another.\n", install.Key)
 	return exitOK
 }
 

@@ -62,7 +62,7 @@ func TestConfigCheck(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run(append([]string{"config"}, tt.args...), append(tt.env, allowed...), &stdout, &stderr); code != tt.code {
+			if code := Run(append([]string{"config"}, tt.args...), tt.env, &stdout, &stderr); code != tt.code {
 				t.Errorf("exit code %d, want %d", code, tt.code)
 			}
 			check(t, "stdout", stdout.String(), tt.stdout)
@@ -73,7 +73,7 @@ func TestConfigCheck(t *testing.T) {
 	// What cannot be seen in the file is shown, and the mark is still under
 	// the mistake after a tab.
 	var out bytes.Buffer
-	Run([]string{"config", "check", at("bad.toml")}, allowed, &out, &out)
+	Run([]string{"config", "check", at("bad.toml")}, nil, &out, &out)
 	s := out.String()
 	if strings.ContainsAny(s, "\u202e\t") || !strings.Contains(s, "\n2 |     view = \"both\" # <U+202E>\n  |            ^^^^^^\n") {
 		t.Errorf("printed is\n%s", s)
@@ -85,7 +85,7 @@ func TestConfigInit(t *testing.T) {
 	path := filepath.Join(home, configIn, "rexiew", config.FileName)
 	run := func() (int, string, string) {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"config", "init"}, append([]string{homeKey + "=" + home}, allowed...), &stdout, &stderr)
+		code := Run([]string{"config", "init"}, []string{homeKey + "=" + home}, &stdout, &stderr)
 		return code, stdout.String(), stderr.String()
 	}
 	if code, out, _ := run(); code != 0 || out != "wrote "+path+", with no settings in it yet\n" {

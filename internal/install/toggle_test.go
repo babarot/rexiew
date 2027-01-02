@@ -3,6 +3,7 @@ package install
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	lua "github.com/yuin/gopher-lua"
@@ -13,7 +14,11 @@ import (
 // being a Go package it is there wherever the tests run; it is no part of
 // the rexiew that is built.
 func TestToggle(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), `a "quoted" \ name`)
+	name := `a "quoted" \ name`
+	if runtime.GOOS == "windows" {
+		name = "a 日本 & %PATH% name.exe"
+	}
+	bin := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(bin, nil, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -45,6 +50,7 @@ func TestToggle(t *testing.T) {
 			}
 			return 0
 		}))
+		l.SetGlobal("KEY", lua.LString(Key))
 		f, err := l.LoadFile(filepath.Join("testdata", "toggle.lua"))
 		if err != nil {
 			t.Fatal(err)

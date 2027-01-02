@@ -9,8 +9,6 @@ import (
 	"github.com/babarot/rexiew/internal/xdg"
 )
 
-const programName = "rexiew"
-
 // Program is the path to write into the module for the rexiew that runs from
 // exe. The module outlives this version of rexiew, so the path has to be one
 // that leads to the next version too.
@@ -42,7 +40,7 @@ func program(exe string, env xdg.Env, temps []string, store string) (string, err
 		if err != nil {
 			continue
 		}
-		if to == real || isWrapperOf(to, real) {
+		if samePath(to, real) || isWrapperOf(to, real) {
 			return path, nil
 		}
 		if other == "" {
