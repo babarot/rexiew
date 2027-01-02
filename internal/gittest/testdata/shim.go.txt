@@ -17,7 +17,7 @@ func main() {
 	if err != nil {
 		fail(err)
 	}
-	cmd := exec.Command(sh, append([]string{strings.TrimSuffix(self, ".exe")}, os.Args[1:]...)...)
+	cmd := exec.Command(sh, append([]string{filepath.ToSlash(strings.TrimSuffix(self, ".exe"))}, os.Args[1:]...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	// The programs a script uses come last, after those of the test. Without noglob,
 	// this sh takes a * in an argument for names of files.

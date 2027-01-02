@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -37,9 +38,18 @@ func repo(t *testing.T) (*Repo, string) {
 	return repoEnv(t, gittest.Env(t))
 }
 
+// oddName is a name that a folder can have and that is cut off where it is not
+// taken whole.
+var oddName = func() string {
+	if runtime.GOOS == "windows" {
+		return " a repo" // the end of a name is cut off there
+	}
+	return "a repo "
+}()
+
 func repoEnv(t *testing.T, env xdg.Env) (*Repo, string) {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "a repo ")
+	dir := filepath.Join(t.TempDir(), oddName)
 	gittest.Init(t, dir)
 	gittest.Write(t, dir, "a.txt", "one\n")
 	gittest.Commit(t, dir, "a")

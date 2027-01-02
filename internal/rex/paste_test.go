@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -168,6 +169,9 @@ func TestPasteFails(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			if tt.name == "killed" && runtime.GOOS == "windows" {
+				t.Skip("no signal ends a program")
+			}
 			f := newFake(t)
 			if errors.Is(tt.want, context.DeadlineExceeded) {
 				f.limits.call = 3 * time.Second // for each call, also of those before that answer

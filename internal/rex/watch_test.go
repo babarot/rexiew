@@ -442,7 +442,7 @@ func TestAnswerOfOldConnection(t *testing.T) {
 	if record, _, _ := m.need("b1"); !record {
 		t.Error("an old status was taken in")
 	}
-	p := &process{PID: 7, Name: "pi", Cwd: "/shop"}
+	p := &process{PID: 7, Name: "pi", Cwd: abs("/shop")}
 	m.setRecord(now, "b1", 0, &record{State: Idle, App: "pi", Owner: p})
 	m.setProcs(old, "b1", 0, processes{Foreground: &process{PID: 8}})
 	if _, procs, _ := m.need("b1"); !procs {
@@ -450,7 +450,7 @@ func TestAnswerOfOldConnection(t *testing.T) {
 	}
 	m.setProcs(now, "b1", 0, processes{Foreground: p})
 	m.work() // /shop is asked for
-	m.setRoot(old, "/shop", "/old", nil)
+	m.setRoot(old, abs("/shop"), abs("/old"), nil)
 	if as, _, _ := m.list(); show(as) != "b1 x t idle /shop ?" {
 		t.Errorf("an old root was taken in: %s", show(as))
 	}

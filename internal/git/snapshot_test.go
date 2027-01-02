@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -201,7 +202,7 @@ func TestSnapshotGoesOnWithoutWhatFails(t *testing.T) {
 	}
 	gittest.Write(t, dir, "z.txt", "z\n")
 	want := "Az.txt"
-	if os.Geteuid() == 0 {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" { // it can be read
 		want = "Asecret Az.txt"
 	}
 	wantUncommitted(t, r, want)

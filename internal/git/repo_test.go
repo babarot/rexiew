@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -23,6 +24,12 @@ func TestOpenRoot(t *testing.T) {
 	for _, name := range []string{"repo", "a\nb", "end\n", " spaces ", "-dash"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			if runtime.GOOS == "windows" && strings.ContainsAny(name, "\n") {
+				t.Skip("no name has a new line in it")
+			}
+			if runtime.GOOS == "windows" {
+				name = strings.TrimRight(name, " ") // which a name cannot end with
+			}
 			tmp := t.TempDir()
 			dir := filepath.Join(tmp, name)
 			gittest.Init(t, dir)

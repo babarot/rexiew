@@ -42,16 +42,6 @@ func TestInUse(t *testing.T) {
 				put(t, a, "old")
 				put(t, b, "new")
 				let := hold(t, a, share)
-				p, _ := windows.UTF16PtrFromString(a)
-				for _, flags := range []uint32{0, windows.FILE_FLAG_BACKUP_SEMANTICS} {
-					for _, s := range []uint32{0, windows.FILE_SHARE_READ, windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE, 7} {
-						h, err := windows.CreateFile(p, windows.GENERIC_READ, s, nil, windows.OPEN_EXISTING, flags, 0)
-						t.Logf("flags %#x, share %d: %v", flags, s, err)
-						if err == nil {
-							_ = windows.CloseHandle(h)
-						}
-					}
-				}
 				begun := time.Now()
 				if err := do(a, b); err == nil || !inUse(err) {
 					t.Errorf("held for long it gives %v", err)

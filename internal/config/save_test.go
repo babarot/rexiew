@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -65,7 +66,7 @@ func TestSave(t *testing.T) {
 	wantFile(t, path, asSplit)
 	wantOnly(t, dir, FileName)
 	fi, err := os.Stat(path)
-	if err != nil || fi.Mode().Perm() != 0o640 {
+	if err != nil || fi.Mode().Perm() != 0o640 && runtime.GOOS != "windows" {
 		t.Errorf("the file is %v, %v", fi.Mode(), err)
 	}
 

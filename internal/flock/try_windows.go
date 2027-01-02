@@ -9,7 +9,7 @@ import (
 )
 
 // Try takes the lock of f unless someone has it, and tells whether it did.
-// Closing f lets go of it. A folder has no such lock.
+// Closing f lets go of it. A folder has no such lock, see lockDir.
 func Try(f *os.File) (bool, error) {
 	// Windows keeps others from reading and writing the bytes that are locked.
 	// So it is one byte that no file is long enough to have.

@@ -26,10 +26,11 @@ func Remove(path string) error {
 	return again(func() error { return os.Remove(path) })
 }
 
-// ReadFile is os.ReadFile.
+// ReadFile is os.ReadFile, and does not keep another from replacing the file
+// meanwhile.
 func ReadFile(path string) (b []byte, err error) {
 	err = again(func() error {
-		b, err = os.ReadFile(path)
+		b, err = readFile(path)
 		return err
 	})
 	return b, err

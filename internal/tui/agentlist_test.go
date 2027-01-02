@@ -351,12 +351,12 @@ func TestSentRecord(t *testing.T) {
 }
 
 var (
-	howToReply = regexp.MustCompile(`(?s)When you are done with a comment, .*?\nEOF\n\n`)
+	howToReply = regexp.MustCompile(`(?s)When you are done with a comment, .*?\n\n(Worktree: )`)
 	replyID    = regexp.MustCompile(`(?m)^ *Reply ID: [A-Z2-7]{8}\.\d+\n`)
 )
 
 // withoutReply is what the agent got as another one is to get it, which cannot
 // reply.
 func withoutReply(sent string) string {
-	return replyID.ReplaceAllString(howToReply.ReplaceAllString(sent, ""), "")
+	return replyID.ReplaceAllString(howToReply.ReplaceAllString(sent, "$1"), "")
 }

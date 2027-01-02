@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -242,6 +243,9 @@ func TestNext(t *testing.T) {
 			}
 			t.Run(tt.name+"/"+layout, func(t *testing.T) {
 				t.Parallel()
+				if tt.name == "save by moving" && runtime.GOOS == "windows" {
+					t.Skip("another file of the same size and time is not told apart")
+				}
 				synctest.Test(t, func(t *testing.T) {
 					dir := repo(t)
 					clutter(t, dir)
@@ -401,6 +405,9 @@ func TestNextDoesNotFollowLinks(t *testing.T) {
 
 func TestNextRunsNoGitWhenNothingChanges(t *testing.T) {
 	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("a program is not found through a link, which this takes away")
+	}
 	synctest.Test(t, func(t *testing.T) {
 		dir := plain(t)
 		clutter(t, dir)
@@ -610,7 +617,7 @@ func TestNextStoppedAtTheEndOfACheck(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		w.stat = func(path string, follow bool) (fs.FileInfo, error) {
-			if strings.HasSuffix(path, "src/b.txt") {
+			if strings.HasSuffix(filepath.ToSlash(path), "src/b.txt") {
 				cancel()
 			}
 			return statPath(path, follow)

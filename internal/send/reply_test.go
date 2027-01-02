@@ -27,9 +27,7 @@ func TestReviewTellsHowToReply(t *testing.T) {
 		`Run it in the worktree. The user reads the reply below the comment. ` +
 		`If it fails for a reason you cannot fix, answer here, and do not run it for the other comments.
 
-rexiew reply <reply ID> <<'EOF'
-your reply
-EOF
+` + replyCommand + `
 
 Worktree: /shop
 
