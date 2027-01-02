@@ -68,7 +68,7 @@ jobs:
       - env:
           RACE: ${{ matrix.race }}
         run: |
-          go test $RACE . \
+          go test ${RACE:+"$RACE"} . \
             ./internal/{diff,flock,highlight,inputbox,match,near,text,turn,version} \
             ./internal/tui/{diffpane,draw,field,keyhelp,keymap,listpane,mdrow,pick,prpane,theme,whatsnew}
 
