@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/babarot/rexiew/internal/flock"
+
+	"github.com/babarot/rexiew/internal/replace"
 )
 
 const (
@@ -127,7 +129,7 @@ func save(ctx context.Context, path string, changes []Change, last func()) (now 
 		to, rerr := resolve(path)
 		return err == nil && rerr == nil && to == real && there == exists && bytes.Equal(now, src)
 	}
-	switch err := replace(real, out, unchanged); {
+	switch err := writeWhole(real, out, unchanged); {
 	case errors.Is(err, errChanged):
 		return nil, false, nil
 	case err != nil:
@@ -205,10 +207,10 @@ func written(ctx context.Context, path string) (src []byte, exists bool, err err
 	}
 }
 
-// replace writes a file whole, by a temporary one beside it, so that no failure
+// writeWhole writes a file, by a temporary one beside it, so that no failure
 // leaves half of it. The mode of the file stays, and a new one has that which
 // the umask gives. ok is asked at the last moment.
-func replace(path string, b []byte, ok func() bool) error {
+func writeWhole(path string, b []byte, ok func() bool) error {
 	mode := fs.FileMode(0o644)
 	fi, err := os.Stat(path)
 	if err == nil {
@@ -233,7 +235,7 @@ func replace(path string, b []byte, ok func() bool) error {
 	if !ok() {
 		return errChanged
 	}
-	return reason(os.Rename(name, path))
+	return reason(replace.Rename(name, path))
 }
 
 // clean removes the temporary files of saves of path that were killed. It is

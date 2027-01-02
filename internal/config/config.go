@@ -23,6 +23,8 @@ import (
 
 	"github.com/babarot/rexiew/internal/near"
 	"github.com/babarot/rexiew/internal/tui/keymap"
+
+	"github.com/babarot/rexiew/internal/replace"
 )
 
 // FileName is the config file in rexiew's config directory.
@@ -149,7 +151,7 @@ func read(path string) ([]byte, error) {
 	if fi.Size() > maxBytes {
 		return nil, errors.New("it is too large")
 	}
-	src, err := os.ReadFile(path)
+	src, err := replace.ReadFile(path)
 	return src, reason(err)
 }
 

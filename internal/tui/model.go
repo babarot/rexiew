@@ -57,7 +57,8 @@ type model struct {
 	scoping
 	turns turns
 	comments
-	sent records
+	drafts drafts
+	sent   records
 	following
 	seeking
 	searching
@@ -119,6 +120,7 @@ func newModel(ctx context.Context, o Options) (*model, error) {
 			kept: map[comment.Scope]map[string]diffpane.Place{}},
 		rendering: rendering{rendered: o.Settings.Start.Markdown == config.MarkdownRendered},
 		comments:  comments{store: o.Comments, set: comment.NewSet(time.Now), lost: map[string]bool{}},
+		drafts:    drafts{file: o.Drafts},
 		sent:      records{store: o.Sent, set: comment.NewSet(time.Now)},
 		following: following{tree: o.Worktree},
 		searching: searching{searcher: o.Search},
@@ -173,7 +175,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd = tea.Batch(cmd, m.arrange())
 	m.endSteady()
 	m.notices()
-	return m, cmd
+	return m, tea.Batch(cmd, m.keepDraft())
 }
 
 // goOn does what can be done now that a message was taken in.
@@ -256,6 +258,8 @@ func (m *model) take(msg tea.Msg) tea.Cmd {
 		return m.onLoaded(msg)
 	case nextCommentsMsg:
 		return m.onNextComments(msg)
+	case keptDraftMsg:
+		return m.onKeptDraft(msg)
 	case savedCommentsMsg:
 		return m.onSavedComments(msg)
 	case sentLoadedMsg:

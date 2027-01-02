@@ -12,26 +12,47 @@ import (
 // for another program to open its other end.
 const NonBlock = syscall.O_NONBLOCK
 
-// terminate tells p to end. SIGTERM lets git remove its lock files, which
-// SIGKILL would leave.
-func terminate(p *os.Process) error { return p.Signal(syscall.SIGTERM) }
+// group is a program with what it started, to stop them.
+type group struct {
+	cmd *exec.Cmd
+	own bool // it has a process group of its own
+}
 
-// hangUp tells p that its terminal is gone.
-func hangUp(p *os.Process) error { return p.Signal(syscall.SIGHUP) }
+// newGroup is to be made before cmd starts.
+func newGroup(cmd *exec.Cmd, own bool) *group {
+	if own {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	}
+	return &group{cmd, own}
+}
 
-// ownGroup makes cmd start in a process group of its own.
-func ownGroup(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} }
+// started is to be called once the program runs.
+func (g *group) started() {}
 
-// terminateGroup is terminate for the group of p, which ownGroup made.
-func terminateGroup(p *os.Process) error {
-	if syscall.Kill(-p.Pid, syscall.SIGTERM) != nil {
+// stop tells the program to end, and with a group of its own also what it
+// started. SIGTERM lets git remove its lock files, which SIGKILL would leave.
+func (g *group) stop() error {
+	if !g.own {
+		return g.cmd.Process.Signal(syscall.SIGTERM)
+	}
+	if syscall.Kill(-g.cmd.Process.Pid, syscall.SIGTERM) != nil {
 		return os.ErrProcessDone // it is all ours, so none of it is left
 	}
 	return nil
 }
 
-// killGroup kills what is left of the group of p.
-func killGroup(p *os.Process) { _ = syscall.Kill(-p.Pid, syscall.SIGKILL) }
+// killRest kills what is left of a group that was stopped.
+func (g *group) killRest() {
+	if g.own && g.cmd.Process != nil {
+		_ = syscall.Kill(-g.cmd.Process.Pid, syscall.SIGKILL)
+	}
+}
+
+// close is for the end, whatever still runs.
+func (g *group) close() {}
+
+// hangUp tells p that its terminal is gone.
+func hangUp(p *os.Process) error { return p.Signal(syscall.SIGHUP) }
 
 // detach makes cmd start without the terminal of this process.
 func detach(cmd *exec.Cmd) { cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }

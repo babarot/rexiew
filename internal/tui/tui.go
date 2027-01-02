@@ -84,6 +84,14 @@ type Comments interface {
 	LockSend() (unlock func(), err error)
 }
 
+// Drafts is the file of what is not in that of the comments yet. Every method can
+// block.
+type Drafts interface {
+	// Keep writes what there is now. It does nothing after one with a higher n.
+	Keep(n int, c comment.Changes) error
+	Close()
+}
+
 // Records is the file with the comments that were sent, which other rexiew can
 // write to as well. Every method can block.
 type Records interface {
@@ -123,6 +131,9 @@ type Options struct {
 	Turns Turns
 
 	Comments Comments
+	// Drafts is nil where the program is told when it is to end, and has the time
+	// to save.
+	Drafts Drafts
 	// Sent keeps the comments once they are sent.
 	Sent     Records
 	Worktree Worktree

@@ -50,8 +50,7 @@ func (s *Store) LockSend() (unlock func(), err error) {
 			there, err = os.Stat(path)
 		}
 		if err == nil && os.SameFile(mine, there) {
-			// Removed while it is held, so that no worktree leaves one.
-			return func() { _ = os.Remove(path); _ = f.Close() }, nil
+			return func() { letGo(f) }, nil
 		}
 		_ = f.Close()
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {

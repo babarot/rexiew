@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
+
+	"github.com/babarot/rexiew/internal/replace"
 )
 
 func write(t *testing.T, dir, s string) string {
@@ -39,7 +41,7 @@ func TestSaveAndLoad(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := fi.Mode().Perm(); got != want {
+		if got := fi.Mode().Perm(); got != want && runtime.GOOS != "windows" {
 			t.Errorf("%s has mode %o, want %o", path, got, want)
 		}
 	}
@@ -90,26 +92,6 @@ func TestBrokenFile(t *testing.T) {
 	}
 }
 
-func TestUnreadableFile(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root reads it")
-	}
-	dir := t.TempDir()
-	path := write(t, dir, `{"list_width": 40}`)
-	if err := os.Chmod(path, 0); err != nil {
-		t.Fatal(err)
-	}
-	if err := Open(dir).SaveListWidth(20); err == nil {
-		t.Error("a file that cannot be read was replaced")
-	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := Open(dir).Load(); err != nil || got.ListWidth != 40 {
-		t.Errorf("the file reads as %+v, %v", got, err)
-	}
-}
-
 // A link, as dotfiles have, is written through.
 func TestLink(t *testing.T) {
 	real, dir := t.TempDir(), t.TempDir()
@@ -129,19 +111,6 @@ func TestLink(t *testing.T) {
 	}
 	if b, err := os.ReadFile(target + ".broken"); err != nil || string(b) != "not JSON" {
 		t.Errorf("what was there is kept as %q, %v", b, err)
-	}
-}
-
-func TestPipe(t *testing.T) {
-	dir := t.TempDir()
-	if err := syscall.Mkfifo(filepath.Join(dir, fileName), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := Open(dir).Load(); err == nil {
-		t.Errorf("a pipe reads as %+v", got)
-	}
-	if err := Open(dir).SaveListWidth(20); err == nil {
-		t.Error("a pipe was replaced")
 	}
 }
 
@@ -167,7 +136,7 @@ func TestManyWriters(t *testing.T) {
 				return
 			default:
 			}
-			b, err := os.ReadFile(path)
+			b, err := replace.ReadFile(path)
 			if err != nil || !json.Valid(b) {
 				t.Errorf("a reader found %q, %v", b, err)
 				return

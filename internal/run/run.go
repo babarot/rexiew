@@ -62,14 +62,18 @@ type Cmd struct {
 func Output(ctx context.Context, c Cmd) ([]byte, error) {
 	ctx, cancel := c.limit(ctx)
 	defer cancel()
-	cmd, stderr, err := c.command(ctx)
+	cmd, group, stderr, err := c.command(ctx)
 	if err != nil {
 		return nil, c.fail(stopOf(ctx), err, nil)
 	}
 	var out bytes.Buffer
 	cmd.Stdout = &out
-	err = finished(ctx, cmd.Run())
-	c.killRest(ctx, cmd)
+	defer group.close()
+	if err = cmd.Start(); err == nil {
+		group.started()
+		err = finished(ctx, cmd.Wait())
+	}
+	c.killRest(ctx, group)
 	if err != nil {
 		return nil, c.fail(stopOf(ctx), err, stderr)
 	}
@@ -82,10 +86,11 @@ func Output(ctx context.Context, c Cmd) ([]byte, error) {
 func Stream(ctx context.Context, c Cmd, read func(stdout io.Reader) error) error {
 	ctx, cancel := c.limit(ctx)
 	defer cancel()
-	cmd, stderr, err := c.command(ctx)
+	cmd, group, stderr, err := c.command(ctx)
 	if err != nil {
 		return c.fail(stopOf(ctx), err, nil)
 	}
+	defer group.close()
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return c.fail(stopOf(ctx), err, nil)
@@ -93,6 +98,7 @@ func Stream(ctx context.Context, c Cmd, read func(stdout io.Reader) error) error
 	if err := cmd.Start(); err != nil {
 		return c.fail(stopOf(ctx), err, nil)
 	}
+	group.started()
 	rerr := read(out) // ends stopWait after a stop, whatever holds the pipe
 	stopped := stopOf(ctx)
 	if rerr != nil && stopped == nil {
@@ -102,7 +108,7 @@ func Stream(ctx context.Context, c Cmd, read func(stdout io.Reader) error) error
 		defer time.AfterFunc(stopWait, cancel).Stop()
 	}
 	werr := finished(ctx, cmd.Wait())
-	c.killRest(ctx, cmd)
+	c.killRest(ctx, group)
 	if c.Stderr != nil {
 		*c.Stderr = stderr.String()
 	}
@@ -133,11 +139,12 @@ func (c Cmd) what() string {
 	return filepath.Base(c.Name)
 }
 
-// command is c ready to start, and where its stderr goes.
-func (c Cmd) command(ctx context.Context) (*exec.Cmd, *tail, error) {
+// command is c ready to start, with what stops it and where its stderr goes. The
+// group is to be closed.
+func (c Cmd) command(ctx context.Context) (*exec.Cmd, *group, *tail, error) {
 	path, err := LookPath(c.Env, c.Name)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	cmd := exec.CommandContext(ctx, path, c.Args...)
 	cmd.Args[0] = c.Name
@@ -153,20 +160,17 @@ func (c Cmd) command(ctx context.Context) (*exec.Cmd, *tail, error) {
 	cmd.Stdin = c.Stdin
 	stderr := &tail{}
 	cmd.Stderr = stderr
-	cmd.Cancel = func() error { return terminate(cmd.Process) }
+	group := newGroup(cmd, c.OwnGroup)
+	cmd.Cancel = group.stop
 	cmd.WaitDelay = stopWait
-	if c.OwnGroup {
-		ownGroup(cmd)
-		cmd.Cancel = func() error { return terminateGroup(cmd.Process) }
-	}
-	return cmd, stderr, nil
+	return cmd, group, stderr, nil
 }
 
 // killRest kills what is left of a group that was stopped, once its program has
 // ended. What a program leaves behind by itself is let be, as without a group.
-func (c Cmd) killRest(ctx context.Context, cmd *exec.Cmd) {
-	if c.OwnGroup && ctx.Err() != nil && cmd.Process != nil {
-		killGroup(cmd.Process)
+func (c Cmd) killRest(ctx context.Context, g *group) {
+	if c.OwnGroup && ctx.Err() != nil {
+		g.killRest()
 	}
 }
 

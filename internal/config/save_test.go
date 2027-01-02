@@ -138,7 +138,7 @@ func TestSaveCleans(t *testing.T) {
 
 func TestReplaceSaysWhy(t *testing.T) {
 	dir := t.TempDir()
-	err := replace(dir, nil, func() bool { return true }) // a directory is no file to replace
+	err := writeWhole(dir, nil, func() bool { return true }) // a directory is no file to replace
 	if err == nil || strings.Contains(err.Error(), "/") {
 		t.Errorf("the error is %v", err)
 	}

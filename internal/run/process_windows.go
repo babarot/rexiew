@@ -3,30 +3,79 @@ package run
 import (
 	"os"
 	"os/exec"
+	"sync"
 	"syscall"
+
+	"golang.org/x/sys/windows"
 )
 
 // NonBlock is no flag here: a named pipe is not among the files.
 const NonBlock = 0
 
-// A program cannot be told to end here, only be ended. What it started goes on.
+// group is a program with what it started, to stop them. A program cannot be
+// told to end here, only be ended, and what it started would go on. So it is put
+// in a job, where all it starts is from then on.
+type group struct {
+	cmd *exec.Cmd
+	mu  sync.Mutex
+	job windows.Handle // 0 when there is none
+	in  bool           // the program is in it
+}
 
-func terminate(p *os.Process) error { return p.Kill() }
+// newGroup is to be made before cmd starts. With own, ctrl+c in the terminal does
+// not reach the program.
+func newGroup(cmd *exec.Cmd, own bool) *group {
+	if own {
+		cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP}
+	}
+	g := &group{cmd: cmd}
+	// Without a job the program itself can still be ended.
+	g.job, _ = windows.CreateJobObject(nil, nil)
+	return g
+}
+
+// started is to be called once the program runs. What it started before that is
+// not in the job.
+func (g *group) started() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.job == 0 {
+		return
+	}
+	_ = g.cmd.Process.WithHandle(func(h uintptr) {
+		g.in = windows.AssignProcessToJobObject(g.job, windows.Handle(h)) == nil
+	})
+}
+
+// stop ends the program and all it started.
+func (g *group) stop() error {
+	err := g.cmd.Process.Kill()
+	g.killRest()
+	return err
+}
+
+// killRest ends what is left.
+func (g *group) killRest() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.in {
+		_ = windows.TerminateJobObject(g.job, 1)
+	}
+}
+
+// close is for the end, whatever still runs: that goes on without the job.
+func (g *group) close() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.job != 0 {
+		_ = windows.CloseHandle(g.job)
+	}
+	g.job, g.in = 0, false
+}
 
 func hangUp(p *os.Process) error { return p.Kill() }
 
-// ownGroup makes cmd start in a process group of its own, which ctrl+c in the
-// terminal does not reach.
-func ownGroup(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP}
-}
-
-func terminateGroup(p *os.Process) error { return p.Kill() }
-
-func killGroup(p *os.Process) { _ = p.Kill() }
-
 // detach makes cmd start without the console of this process.
 func detach(cmd *exec.Cmd) {
-	const detachedProcess = 0x8
-	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess}
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.DETACHED_PROCESS}
 }

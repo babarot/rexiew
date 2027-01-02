@@ -161,6 +161,11 @@ type Draft struct {
 	Quote string
 
 	was *Code // of the comment being rewritten
+	// base is the comment being rewritten as it was then, and fresh the ID a new
+	// one gets. It is known from the start, so that what was kept of a draft can
+	// be told from the comment it became.
+	base  Comment
+	fresh string
 }
 
 // Edit rewrites a comment whose lines are not on the screen. Page.Edit is for
@@ -170,7 +175,7 @@ func (s *Set) Edit(id string) (Draft, bool) {
 	if !ok {
 		return Draft{}, false
 	}
-	return Draft{ID: id, Text: i.toEdit(), Quote: i.Quote, was: i.Code}, true
+	return Draft{ID: id, Text: i.toEdit(), Quote: i.Quote, was: i.Code, base: i.Comment}, true
 }
 
 // toEdit is the text to rewrite.
@@ -223,9 +228,10 @@ func (s *Set) Save(d Draft, text string) (Item, Outcome) {
 	now := s.now().Round(0).UTC() // as it will be read from the file
 	s.see(was.Comment)
 	if !there {
+		s.see(d.base)
 		id := d.ID
 		if id == "" {
-			id = rand.Text()
+			id = cmp.Or(d.fresh, rand.Text())
 		}
 		code := cmp.Or(d.Code, d.was)
 		i = &Item{Comment: Comment{ID: id, Created: now, Code: code, Quote: d.Quote}, Place: code.written()}
@@ -288,6 +294,9 @@ func (s *Set) Clear() {
 		s.Delete(id)
 	}
 }
+
+// Revision is another one after every change that Unsaved tells of.
+func (s *Set) Revision() (changes, unsaved int) { return s.last, len(s.unsaved) }
 
 // Changes are for Store.Save.
 type Changes struct{ byID map[string]change }

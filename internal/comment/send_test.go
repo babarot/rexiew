@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"runtime"
 	"strings"
-	wait "sync"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -165,7 +166,8 @@ func TestLockSend(t *testing.T) {
 	}
 	other()
 	unlock()
-	if left := names(t, dir); len(left) != 0 {
+	// On Windows the files stay, as one cannot be removed while it is open.
+	if left := names(t, dir); len(left) != 0 && runtime.GOOS != "windows" {
 		t.Errorf("left behind: %q", left)
 	}
 	// One that was killed leaves the file.
@@ -179,7 +181,7 @@ func TestLockSend(t *testing.T) {
 
 	// The file comes and goes, and still only one has the lock at a time.
 	var in, got atomic.Int32
-	var all wait.WaitGroup
+	var all sync.WaitGroup
 	for range 8 {
 		all.Go(func() {
 			s := Open(dir, "/shop")

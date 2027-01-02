@@ -6,7 +6,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -38,20 +37,33 @@ func child(what, dir string, args []string) error {
 		}
 		for i := range n {
 			it := add(set, "cart.go", i+1, fmt.Sprintf("%s %d", args[0], i))
-			if err := sync(ctx, set, st); err != nil {
+			if err := flush(ctx, set, st); err != nil {
 				return err
 			}
 			if i%3 == 2 {
 				set.Delete(it.ID)
-				if err := sync(ctx, set, st); err != nil {
+				if err := flush(ctx, set, st); err != nil {
 					return err
 				}
+			}
+		}
+	case "draft": // a comment that gets longer, until this is killed
+		d, f := st.Drafts(OpenSent(dir, "/shop", time.Now)), shop("cart.go")
+		draft := set.Page(uncommitted, f, rowsOf(f)).Start(0, 0, nil)
+		for n := 1; ; n++ {
+			now := set.Copy()
+			now.Save(draft, strings.Repeat("x", n))
+			c, _ := now.Unsaved()
+			if err := d.Keep(n, c); err != nil {
+				return err
 			}
 		}
 	case "die": // <step>: killed at this step of a write
 		st.step = func(name string) error {
 			if name == args[0] {
-				_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+				if p, err := os.FindProcess(os.Getpid()); err == nil {
+					_ = p.Kill()
+				}
 				select {}
 			}
 			return nil
@@ -66,12 +78,12 @@ func child(what, dir string, args []string) error {
 		} else {
 			add(set, "cart.go", 2, "from the dead")
 		}
-		return sync(ctx, set, st)
+		return flush(ctx, set, st)
 	}
 	return nil
 }
 
-func sync(ctx context.Context, set *Set, st *Store) error {
+func flush(ctx context.Context, set *Set, st *Store) error {
 	c, _ := set.Unsaved()
 	r, err := st.Save(ctx, c)
 	if err == nil {
