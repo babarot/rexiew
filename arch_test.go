@@ -48,7 +48,7 @@ var layers = []layer{
 	{"internal/tui/field", 2, []string{"internal/text", "internal/tui/draw"}, nil, "A place to write text in, of several lines or of one: its cursor, the keys that move and delete, and its rows, drawn"},
 	{"internal/forge", 2, []string{"internal/logging", "internal/run", "internal/text", "internal/xdg"}, nil, "Reading the pull request of a branch through gh or glab, and when to read it again"},
 	{"internal/git", 2, []string{"internal/logging", "internal/match", "internal/run", "internal/xdg"}, nil, "Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs, and searching its files"},
-	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, nil, "For tests: repositories, git with none of the user's settings, and programs that stand in for others"},
+	{"internal/gittest", 2, []string{"internal/run", "internal/xdg"}, []string{"golang.org/x/sys"}, "For tests: repositories, git with none of the user's settings, and programs that stand in for others"},
 	{"internal/install", 2, []string{"internal/replace", "internal/text", "internal/xdg"}, nil, "Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is"},
 	{"internal/release", 2, []string{"internal/flock", "internal/state", "internal/text", "internal/xdg"}, nil, "The releases of rexiew: whether a newer one is out or installed, what changed in each, and what to tell after an update, once for all panes"},
 	{"internal/send", 2, []string{"internal/comment", "internal/diff", "internal/text"}, []string{"github.com/charmbracelet/x/ansi"}, "Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent"},
@@ -84,7 +84,7 @@ type layer struct {
 var reach = map[string][]string{
 	"net":      {},
 	"net/http": {"internal/release"},
-	"os/exec":  {"internal/run"},
+	"os/exec":  {"internal/gittest", "internal/run"},
 	"syscall":  {"internal/app", "internal/flock", "internal/gittest", "internal/run", "internal/watch"},
 }
 

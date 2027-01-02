@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -134,16 +133,6 @@ var hard = []struct {
 	{"no width", filled("a\u200d")},
 	{"broken text", filled("\xff\xe3 ")},
 	{"zeros", filled("\x00")},
-}
-
-// used is how much of the processors the test has taken so far.
-func used(t *testing.T) time.Duration {
-	t.Helper()
-	var u syscall.Rusage
-	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
-		t.Fatal(err)
-	}
-	return time.Duration(u.Utime.Nano() + u.Stime.Nano())
 }
 
 // took is how much of the processors the text takes to parse and to lay out.

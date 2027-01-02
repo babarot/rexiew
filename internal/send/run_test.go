@@ -12,12 +12,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/diff"
+	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/text"
 )
 
@@ -336,9 +336,7 @@ func TestTooLarge(t *testing.T) {
 // TestCannotSave sends what cannot be written, and what was sent is not taken
 // out of the file either.
 func TestCannotSave(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root can write anywhere")
-	}
+	gittest.NeedsModes(t)
 	dir, ctx := t.TempDir(), t.Context()
 	p := open(dir)
 	p.add(t, "says one")
@@ -404,7 +402,9 @@ func child(what, dir, arg string) error {
 		return err
 	}
 	die := func() {
-		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		if self, err := os.FindProcess(os.Getpid()); err == nil {
+			_ = self.Kill() // at once, and nothing is tidied up
+		}
 		select {}
 	}
 	switch what {

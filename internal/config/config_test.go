@@ -5,11 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 
+	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/tui/keymap"
 )
 
@@ -400,7 +401,7 @@ func TestLoad(t *testing.T) {
 		os.WriteFile(file("large"), make([]byte, maxBytes+1), 0o600),
 		os.Symlink(file("good"), file("link")),
 		os.Symlink(file("gone"), file("broken")),
-		syscall.Mkfifo(file("pipe"), 0o600),
+		pipe(file("pipe")),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -423,8 +424,13 @@ func TestLoad(t *testing.T) {
 		{"large", false, "it is too large", true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.name == "closed" && os.Getuid() == 0 {
-				t.Skip("root reads it")
+			switch tt.name {
+			case "closed":
+				gittest.NeedsModes(t)
+			case "pipe":
+				if runtime.GOOS == "windows" {
+					t.Skip("there are no named pipes among the files")
+				}
 			}
 			f := Load(file(tt.name))
 			if f.Missing != tt.missing || f.Settings.Diff.Wrap != tt.wrap {

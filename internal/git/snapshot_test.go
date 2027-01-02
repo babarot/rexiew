@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -420,9 +419,7 @@ func hangingAdd(t *testing.T) (*Repo, string) {
 	env, bin := fakeGit(t, `case "$*" in *"add -A"*) echo > "$D/started"; exec sleep 20 ;; esac
 exec "$GIT" "$@"
 `)
-	if err := syscall.Mkfifo(filepath.Join(bin, "started"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Pipe(t, filepath.Join(bin, "started"))
 	r, _ := repoEnv(t, env)
 	return r, bin
 }

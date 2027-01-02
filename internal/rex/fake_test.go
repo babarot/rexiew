@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -21,7 +21,7 @@ import (
 //
 //	view                   session.view
 //	<method>.<block>       a method of a block; without the file it is not found
-//	events.<n>             a named pipe, what the nth rex events writes; 0 is
+//	events.<n>             a stream, what the nth rex events writes; 0 is
 //	                       for each that has none of its own
 //	fail.<what>            the shell commands to run instead, what being the
 //	                       name of the answer, or paste.<n>, focus or send-key
@@ -39,10 +39,10 @@ run() { if [ -e "$D/fail.$1" ]; then echo "$1" >> "$D/calls"; . "$D/fail.$1"; ex
 if [ "$1" = events ]; then
 	echo "$*" >> "$D/args"
 	n=1; while [ -e "$D/started.$n" ]; do n=$((n+1)); done; : > "$D/started.$n"
-	[ -p "$D/events.$n" ] || n=0
-	[ -p "$D/events.$n" ] || { echo "Error: no server" >&2; exit 4; }
+	[ -e "$D/events.$n" ] || n=0
+	[ -e "$D/events.$n" ] || { echo "Error: no server" >&2; exit 4; }
 	run events
-	exec cat "$D/events.$n"
+	follow "$D/events.$n"
 fi
 echo "$*" >> "$D/args"
 after() { [ -e "$D/after.$1" ] && . "$D/after.$1"; return 0; }
@@ -87,19 +87,20 @@ func newFake(t *testing.T) *fake {
 	f := &fake{t: t, dir: dir, log: &strings.Builder{}}
 	gittest.Program(t, filepath.Join(dir, "rex"), fmt.Sprintf(fakeRex, dir))
 	gittest.Program(t, filepath.Join(dir, "ps"), fmt.Sprintf(fakePS, dir))
-	c, err := New([]string{"PATH=" + dir + ":/usr/bin:/bin", "REX_BIN_DIR=" + dir, "REX_BLOCK=self"},
+	c, err := New([]string{"PATH=" + dir + string(filepath.ListSeparator) + gittest.Env(t).Get("PATH"), "REX_BIN_DIR=" + dir, "REX_BLOCK=self"},
 		slog.New(slog.NewTextHandler(f.log, nil)),
 		func(_ context.Context, dir string) (string, error) {
+			dir = fromAbs(dir)
 			if root, _, ok := strings.Cut(dir, "/sub"); ok {
-				return root, nil
+				return abs(root), nil
 			}
 			if strings.HasPrefix(dir, "/none") {
 				return "", nil
 			}
 			if strings.HasPrefix(dir, "/broken") {
-				return "/broken", errors.New("git died")
+				return abs("/broken"), errors.New("git died")
 			}
-			return dir, nil
+			return abs(dir), nil
 		})
 	if err != nil {
 		t.Fatal(err)
@@ -207,28 +208,20 @@ func status(app, state string) string {
 }
 
 func front(app, dir string) string {
-	return fmt.Sprintf(`{"foreground":{"pid":7,"name":%q,"cwd":%q},"child":{"pid":2,"name":"login"}}`, app, dir)
+	return fmt.Sprintf(`{"foreground":{"pid":7,"name":%q,"cwd":%q},"child":{"pid":2,"name":"login"}}`, app, abs(dir))
 }
 
-// events is the pipe that the nth rex events reads from, with the line of a
+// events is the stream that the nth rex events reads from, with the line of a
 // new connection in it. Closing it ends that rex.
 type events struct {
 	t *testing.T
-	*os.File
+	gittest.Stream
 }
 
 func (f *fake) events(n int) events {
 	f.t.Helper()
 	path := filepath.Join(f.dir, fmt.Sprintf("events.%d", n))
-	if err := syscall.Mkfifo(path, 0o600); err != nil {
-		f.t.Fatal(err)
-	}
-	p, err := os.OpenFile(path, os.O_RDWR, 0)
-	if err != nil {
-		f.t.Fatal(err)
-	}
-	f.t.Cleanup(func() { _ = p.Close() })
-	e := events{f.t, p}
+	e := events{f.t, gittest.NewStream(f.t, path)}
 	e.send(session("client_connected", `{"client_id":"client:1"}`))
 	return e
 }
@@ -268,6 +261,25 @@ func eventually(t *testing.T, what string, ok func() bool) {
 	}
 }
 
+// abs is a path of the tests, which are all as on Unix, as it is on this system.
+func abs(path string) string {
+	if runtime.GOOS != "windows" || !strings.HasPrefix(path, "/") {
+		return path
+	}
+	return "C:" + filepath.FromSlash(path)
+}
+
+// quoted is s in JSON.
+func quoted(s string) string { return fmt.Sprintf("%q", s) }
+
+// fromAbs undoes abs.
+func fromAbs(path string) string {
+	if runtime.GOOS != "windows" {
+		return path
+	}
+	return filepath.ToSlash(strings.TrimPrefix(path, "C:"))
+}
+
 func l(s string) text.Line { return text.Clean(s).Line() }
 
 // show is what the tests compare of an agent: its block, what it is called and
@@ -283,7 +295,7 @@ func show(agents []Agent) string {
 		if in == "" && a.Dir != "" {
 			in = filepath.Base(a.Dir)
 		}
-		out = append(out, strings.Join([]string{a.Block, cmp.Or(a.Label, a.App).String(), in, string(a.State), a.Dir, root}, " "))
+		out = append(out, strings.Join([]string{a.Block, cmp.Or(a.Label, a.App).String(), in, string(a.State), fromAbs(a.Dir), fromAbs(root)}, " "))
 	}
 	return strings.Join(out, "\n")
 }
