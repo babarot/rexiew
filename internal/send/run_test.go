@@ -9,15 +9,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
 	"github.com/babarot/rexiew/internal/comment"
 	"github.com/babarot/rexiew/internal/diff"
+	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/text"
 )
 
@@ -114,6 +115,11 @@ func (p *pane) took(d Done) {
 
 func (p *pane) add(t testing.TB, says string) comment.Item {
 	t.Helper()
+	// The order of the comments is that of their times, and the clock can stand
+	// still for some milliseconds. Nobody writes two in that time.
+	for now := time.Now(); !time.Now().After(now); {
+		time.Sleep(time.Millisecond)
+	}
 	return write(t, p.set, uncommitted, p.now, "\tdrop()", "\tdrop()", says)
 }
 
@@ -206,7 +212,9 @@ func TestSend(t *testing.T) {
 	check(t, "on the other screen", other.says(), "")
 	check(t, "sent in all", got(t, dir), "one|two|three")
 	left, _ := filepath.Glob(filepath.Join(dir, "comments", "[^.]*"))
-	left = slices.DeleteFunc(left, func(p string) bool { return strings.HasSuffix(p, ".sent.json") })
+	left = slices.DeleteFunc(left, func(p string) bool {
+		return strings.HasSuffix(p, ".sent.json") || runtime.GOOS == "windows" && strings.HasSuffix(p, ".sending")
+	})
 	if len(left) != 0 {
 		t.Errorf("left behind: %v", left)
 	}
@@ -336,9 +344,7 @@ func TestTooLarge(t *testing.T) {
 // TestCannotSave sends what cannot be written, and what was sent is not taken
 // out of the file either.
 func TestCannotSave(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root can write anywhere")
-	}
+	gittest.NeedsModes(t)
 	dir, ctx := t.TempDir(), t.Context()
 	p := open(dir)
 	p.add(t, "says one")
@@ -404,7 +410,9 @@ func child(what, dir, arg string) error {
 		return err
 	}
 	die := func() {
-		_ = syscall.Kill(os.Getpid(), syscall.SIGKILL)
+		if self, err := os.FindProcess(os.Getpid()); err == nil {
+			_ = self.Kill() // at once, and nothing is tidied up
+		}
 		select {}
 	}
 	switch what {

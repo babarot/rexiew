@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -13,6 +14,9 @@ import (
 )
 
 func TestInstall(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("it cannot add itself to Rex there yet")
+	}
 	dir := t.TempDir()
 	env := xdg.Env{"HOME=" + dir}
 	program := func(xdg.Env) (string, error) { return "/opt/bin/rexiew", nil }
@@ -31,7 +35,7 @@ func TestInstall(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if code := Run([]string{"uninstall"}, env, &stdout, &stderr); code != exitOK {
+	if code := Run([]string{"uninstall"}, append(env, allowed...), &stdout, &stderr); code != exitOK {
 		t.Errorf("uninstall exits with %d", code)
 	}
 	check(t, "stdout", stdout.String(), "removed "+path)
@@ -54,7 +58,7 @@ func TestInstall(t *testing.T) {
 
 func TestInstallArguments(t *testing.T) {
 	dir := t.TempDir()
-	env := []string{"HOME=" + dir}
+	env := []string{homeKey + "=" + dir}
 	for _, tt := range []struct {
 		name   string
 		args   []string
@@ -66,12 +70,12 @@ func TestInstallArguments(t *testing.T) {
 		{"help of uninstall", []string{"uninstall", "-h"}, env, 0, "Usage:"},
 		{"an argument", []string{"install", "key=x"}, env, 2, "takes no arguments"},
 		{"a flag", []string{"uninstall", "--nope"}, env, 2, "not defined: -nope"},
-		{"no home", []string{"install"}, nil, 1, "$HOME"},
+		{"no home", []string{"install"}, nil, 1, homeName},
 		{"a temporary build", []string{"install"}, env, 1, "temporary build"}, // as the test itself is
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run(tt.args, tt.env, &stdout, &stderr); code != tt.code {
+			if code := Run(tt.args, append(tt.env, allowed...), &stdout, &stderr); code != tt.code {
 				t.Errorf("exit code %d, want %d", code, tt.code)
 			}
 			check(t, "stdout", stdout.String(), "")

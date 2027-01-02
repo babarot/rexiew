@@ -15,24 +15,25 @@ rexiew is split into layers. A package imports only packages of lower layers, an
 | 0 | `internal/flock` | The lock of a file, for what several rexiew must not do at the same moment | - | `golang.org/x/sys` |
 | 0 | `internal/match` | Where the words one searches for are in a text, by one rule for every search | - | - |
 | 0 | `internal/near` | The name closest to a mistyped one, for did-you-mean | - | - |
-| 0 | `internal/state` | How the screen was left, kept for the next time, and replacing a file whole | - | - |
+| 0 | `internal/replace` | Replacing and reading a file that other programs can have open | - | `golang.org/x/sys` |
+| 1 | `internal/state` | How the screen was left, kept for the next time, and replacing a file whole | `internal/replace` | - |
 | 0 | `internal/text` | Text that others wrote made fit to draw or to send, as types only it can make | - | - |
 | 0 | `internal/tui/theme` | The built-in themes, and every color of the screen by what it means | - | `github.com/charmbracelet/x/ansi` |
 | 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/turn` | When a turn of the agents begins and ends, and whether a snapshot shows how the files were when the last one began | - | - |
 | 0 | `internal/xdg` | Where rexiew keeps its files, from the environment it is given | - | - |
-| 1 | `internal/comment` | The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in | `internal/diff`, `internal/flock` | - |
+| 1 | `internal/comment` | The review comments of a worktree: the set of them, where each is after its file changed, and the file they are kept in | `internal/diff`, `internal/flock`, `internal/replace` | - |
 | 1 | `internal/markdown` | Markdown as blocks that know their lines in the source: the rows of each as text that says what it is, and what changed in it | `internal/diff`, `internal/text` | `github.com/yuin/goldmark/v2` |
 | 1 | `internal/tui/draw` | What every pane draws with: lines of styled text cut by cells, frames, which rows of a list are in sight, the scrollbar and the places to press | `internal/text`, `internal/tui/theme` | `github.com/charmbracelet/x/ansi` |
 | 1 | `internal/tui/keymap` | The actions, their keys, and which action a key press is in each pane | `internal/near` | - |
-| 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | - |
-| 2 | `internal/config` | The settings: their table, what is told of them, and the config file: its mistakes, saving to it and reading it again when it changed | `internal/editor`, `internal/flock`, `internal/tui/keymap`, `internal/near` | `github.com/pelletier/go-toml/v2` |
+| 1 | `internal/run` | Running other programs: the PATH, time limits, stopping them and their errors | `internal/xdg` | `golang.org/x/sys` |
+| 2 | `internal/config` | The settings: their table, what is told of them, and the config file: its mistakes, saving to it and reading it again when it changed | `internal/editor`, `internal/flock`, `internal/tui/keymap`, `internal/near`, `internal/replace` | `github.com/pelletier/go-toml/v2` |
 | 2 | `internal/tui/listpane` | The list of the files, those that changed or all of them: its folders, the cursor and the file shown, also when the files change, and its rows, drawn | `internal/text`, `internal/tui/draw`, `internal/tui/theme` | - |
 | 2 | `internal/tui/field` | A place to write text in, of several lines or of one: its cursor, the keys that move and delete, and its rows, drawn | `internal/text`, `internal/tui/draw` | - |
 | 2 | `internal/forge` | Reading the pull request of a branch through gh or glab, and when to read it again | `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/git` | Reading a Git repository: the trees to compare, snapshots of the working tree, and what differs, and searching its files | `internal/logging`, `internal/match`, `internal/run`, `internal/xdg` | - |
-| 2 | `internal/gittest` | For tests: repositories, git with none of the user's settings, and programs that stand in for others | `internal/run`, `internal/xdg` | - |
-| 2 | `internal/install` | Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is | `internal/text`, `internal/xdg` | - |
+| 2 | `internal/gittest` | For tests: repositories, git with none of the user's settings, and programs that stand in for others | `internal/run`, `internal/xdg` | `golang.org/x/sys` |
+| 2 | `internal/install` | Adding rexiew to Rex and taking it out: the Lua module, the line of init.lua that loads it, and where rexiew itself is | `internal/replace`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/release` | The releases of rexiew: whether a newer one is out or installed, what changed in each, and what to tell after an update, once for all panes | `internal/flock`, `internal/state`, `internal/text`, `internal/xdg` | - |
 | 2 | `internal/send` | Sending the comments: which agent they go to, the text it gets, the order that keeps two rexiew from sending one twice, and what was sent | `internal/comment`, `internal/diff`, `internal/text` | `github.com/charmbracelet/x/ansi` |
 | 2 | `internal/rex` | The Rex terminal, through its rex command, and ps for the programs that Rex does not tell of: the agents of the session, when they change, pasting into one and pressing enter there, and a pane beside this one | `internal/inputbox`, `internal/logging`, `internal/run`, `internal/text`, `internal/xdg` | - |
@@ -56,7 +57,7 @@ Standard library packages that reach outside the process:
 |---|---|
 | `net` | none |
 | `net/http` | `internal/release` |
-| `os/exec` | `internal/run` |
+| `os/exec` | `internal/gittest`, `internal/run` |
 | `syscall` | `internal/app`, `internal/flock`, `internal/gittest`, `internal/run`, `internal/watch` |
 <!-- layers:end -->
 

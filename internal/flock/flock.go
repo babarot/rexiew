@@ -33,34 +33,33 @@ func Lock(ctx context.Context, path string, wait time.Duration) (unlock func(), 
 // among them. Some file systems have no such lock, and the error is an
 // *fs.PathError then.
 func LockDir(ctx context.Context, dir string, wait time.Duration) (unlock func(), err error) {
-	f, err := os.Open(dir)
-	if err != nil {
-		return nil, err
-	}
-	return take(ctx, f, wait)
+	return lockDir(ctx, dir, wait)
 }
 
 // take waits for the lock of f, and closes f without it.
 func take(ctx context.Context, f *os.File, wait time.Duration) (unlock func(), err error) {
-	ctx, cancel := context.WithTimeoutCause(ctx, wait, fmt.Errorf("%s: another rexiew has held it for %v", f.Name(), wait))
+	if err := until(ctx, f.Name(), wait, func() (bool, error) { return Try(f) }); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return func() { _ = f.Close() }, nil // which lets go of it
+}
+
+// until tries to take the lock called name until that is done.
+func until(ctx context.Context, name string, wait time.Duration, try func() (bool, error)) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, wait, fmt.Errorf("%s: another rexiew has held it for %v", name, wait))
 	defer cancel()
 	for pause := time.Millisecond; ; pause = min(2*pause, 50*time.Millisecond) {
 		// Asked again and again, as a call that waits cannot be stopped.
-		ok, err := Try(f)
-		if ok {
-			return func() { _ = f.Close() }, nil // which lets go of it
-		}
-		if err != nil {
-			_ = f.Close()
-			return nil, err
+		if ok, err := try(); ok || err != nil {
+			return err
 		}
 		t := time.NewTimer(pause)
 		select {
 		case <-t.C:
 		case <-ctx.Done():
 			t.Stop()
-			_ = f.Close()
-			return nil, context.Cause(ctx)
+			return context.Cause(ctx)
 		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -24,7 +25,11 @@ func TestListing(t *testing.T) {
 	gittest.Git(t, dir, "update-index", "--skip-worktree", "sparse.txt")
 	remove(t, filepath.Join(dir, "sparse.txt"))
 	remove(t, filepath.Join(dir, "gone.txt"))
-	gittest.Write(t, dir, "new\nline.txt", "x\n")
+	odd := "new\nline.txt"
+	if runtime.GOOS == "windows" {
+		odd = "new line.txt" // no name has a new line in it
+	}
+	gittest.Write(t, dir, odd, "x\n")
 	gittest.Write(t, dir, "ignored.log", "x\n")
 	gittest.Init(t, filepath.Join(dir, "inner"))
 	gittest.Write(t, dir, "inner/a.txt", "x\n")
@@ -34,7 +39,7 @@ func TestListing(t *testing.T) {
 	}
 	r := open(t, dir)
 
-	want := []string{".gitignore", "a.txt", "inner", "kept.log", "link", "new\nline.txt", "日本 語/x y.txt"}
+	want := []string{".gitignore", "a.txt", "inner", "kept.log", "link", odd, "日本 語/x y.txt"}
 	l, err := r.Listing(t.Context(), 100)
 	if err != nil || !slices.Equal(l.Paths, want) || l.Left != 0 {
 		t.Errorf("Listing = %q, %d left, %v; want %q", l.Paths, l.Left, err, want)

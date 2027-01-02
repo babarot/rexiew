@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/babarot/rexiew/internal/replace"
 )
 
 const (
@@ -70,6 +72,13 @@ type Store struct {
 	// twice, and by the second time another rexiew may have sent the comment.
 	done   map[changed]int
 	failed string // the failure Next last told of
+
+	// sent is set when what other rexiew left in their drafts is to be taken in.
+	sent *Store
+	// unreadable are the drafts that could not be read, and leftFailed is as
+	// failed for taking them in.
+	unreadable map[string]bool
+	leftFailed string
 
 	every time.Duration // between two looks
 	// step is called before each step of a write, for tests. An error ends
@@ -152,6 +161,8 @@ func (s *Store) Load(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 	defer s.leave()
+	_ = s.takeLeft(ctx) // Next tries it again, and tells of it
+	clear(s.unreadable)
 	return s.load(ctx)
 }
 
@@ -305,10 +316,18 @@ func (s *Store) look(ctx context.Context) (r Result, changed bool, err error) {
 		return Result{}, false, err
 	}
 	defer s.leave()
+	lerr := s.takeLeft(ctx)
+	if lerr == nil {
+		s.leftFailed = ""
+	}
 	at, err := stampOf(s.path())
 	if err == nil {
 		if s.looked && at.same(s.seen) {
-			return Result{}, false, nil
+			if lerr == nil || ctx.Err() != nil || lerr.Error() == s.leftFailed {
+				return Result{}, false, nil
+			}
+			s.leftFailed = lerr.Error()
+			return Result{}, false, lerr
 		}
 		if r, err = s.load(ctx); err == nil {
 			return r, true, nil
@@ -334,7 +353,7 @@ func (a stamp) same(b stamp) bool {
 }
 
 func stampOf(path string) (stamp, error) {
-	fi, err := os.Stat(path)
+	fi, err := replace.Stat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return stamp{}, nil
 	}
@@ -355,7 +374,7 @@ func (s *Store) read() (*document, stamp, error) {
 	}
 	// When it is replaced right here, the stamp is that of the one before, and
 	// the next look reads it once more.
-	b, err := os.ReadFile(s.path())
+	b, err := replace.ReadFile(s.path())
 	if errors.Is(err, fs.ErrNotExist) {
 		return &document{}, stamp{}, nil
 	}
@@ -384,7 +403,7 @@ func setAside(path string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return bad, os.Remove(path)
+		return bad, replace.Remove(path)
 	}
 }
 
@@ -396,7 +415,7 @@ func (s *Store) write(d *document) error {
 		if err := s.step("remove"); err != nil {
 			return err
 		}
-		if err := os.Remove(s.path()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := replace.Remove(s.path()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		s.seen = stamp{}
@@ -421,23 +440,27 @@ func (s *Store) write(d *document) error {
 	if err != nil {
 		return err
 	}
-	at, err := s.fill(tmp, b)
+	err = s.fill(tmp, b)
+	var at stamp
+	if err == nil { // after it is closed, as only then Windows tells the time
+		at, err = stampOf(tmp.Name())
+	}
 	if err == nil {
 		if err = s.step("rename"); err == nil {
-			err = os.Rename(tmp.Name(), s.path())
+			err = replace.Rename(tmp.Name(), s.path())
 		}
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())
 		return err
 	}
-	s.seen = stamp{at}
+	s.seen = at
 	_ = s.step("done")
 	s.syncDir()
 	return nil
 }
 
-func (s *Store) fill(f *os.File, b []byte) (fs.FileInfo, error) {
+func (s *Store) fill(f *os.File, b []byte) error {
 	half := len(b) / 2
 	_, err := f.Write(b[:half])
 	if err == nil {
@@ -453,11 +476,7 @@ func (s *Store) fill(f *os.File, b []byte) (fs.FileInfo, error) {
 		// Without it, a power cut could leave the new name on an empty file.
 		err = s.sync(f)
 	}
-	var at fs.FileInfo
-	if err == nil {
-		at, err = f.Stat()
-	}
-	return at, errors.Join(err, f.Close())
+	return errors.Join(err, f.Close())
 }
 
 // syncDir has the names of the files on the disk. Not every file system can,
@@ -504,18 +523,19 @@ func (s *Store) Clean(ctx context.Context, now time.Time) error {
 		fi, err := os.Lstat(path)
 		return err == nil && fi.Mode().IsRegular() && now.Sub(fi.ModTime()) > keepFor
 	}
+	derr := s.cleanDrafts(old)
 	entries = slices.DeleteFunc(entries, func(e fs.DirEntry) bool {
 		return !strings.HasSuffix(e.Name(), ending) || e.Name() == s.name || !old(filepath.Join(s.dir, e.Name()))
 	})
 	if len(entries) == 0 {
-		return nil
+		return derr
 	}
 	unlock, err := lock(ctx, s.dir)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	var errs []error
+	errs := []error{derr}
 	for _, e := range entries {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)

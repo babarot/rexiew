@@ -21,7 +21,7 @@ const programName = "rexiew"
 // is removed some time after an update. Without a link in PATH it is exe,
 // unless that is sure to go away, which is an error.
 func Program(exe string, env xdg.Env) (string, error) {
-	return program(exe, env, []string{env.Get("TMPDIR"), "/tmp", "/private/tmp", "/var/tmp", "/var/folders", "/private/var/folders"}, nixStore)
+	return program(exe, env, []string{xdg.TempDir(env), "/tmp", "/private/tmp", "/var/tmp", "/var/folders", "/private/var/folders"}, nixStore)
 }
 
 func program(exe string, env xdg.Env, temps []string, store string) (string, error) {

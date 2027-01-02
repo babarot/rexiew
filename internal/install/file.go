@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/babarot/rexiew/internal/replace"
 )
 
 // file is a file to change, as it was found.
@@ -48,7 +50,7 @@ func open(path string) (file, error) {
 		return f, errors.New("it is not a regular file")
 	}
 	f.mode = fi.Mode().Perm()
-	b, err := os.ReadFile(f.real)
+	b, err := replace.ReadFile(f.real)
 	f.text = string(b)
 	return f, reason(err)
 }
@@ -130,7 +132,7 @@ func (f file) write(s string) error {
 	}
 	err = errors.Join(err, tmp.Close())
 	if err == nil {
-		err = os.Rename(tmp.Name(), f.real)
+		err = replace.Rename(tmp.Name(), f.real)
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())
@@ -142,7 +144,7 @@ func (f file) remove() error {
 	if err := f.writable(); err != nil {
 		return err
 	}
-	return reason(os.Remove(f.real))
+	return reason(replace.Remove(f.real))
 }
 
 // writable tells why the file may not be written. Neither a rename nor a

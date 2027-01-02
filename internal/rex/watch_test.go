@@ -10,9 +10,10 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/babarot/rexiew/internal/gittest"
 )
 
 type watching struct {
@@ -75,7 +76,7 @@ func TestWatch(t *testing.T) {
 	calls := f.calls("")
 
 	// An agent started in the shell after rexiew.
-	ev.send(ofBlock("b2", "process_changed", `{"generation":1,"foreground":{"pid":7,"name":"codex","cwd":"/shop/sub"}}`),
+	ev.send(ofBlock("b2", "process_changed", `{"generation":1,"foreground":{"pid":7,"name":"codex","cwd":`+quoted(abs("/shop/sub"))+`}}`),
 		statusEvent("b2", "codex", "idle"))
 	w.wants("b1 x t idle /shop /shop\nb2 codex t idle /shop/sub /shop")
 	ev.send(statusEvent("b1", "pi", "working"))
@@ -101,7 +102,7 @@ func TestWatch(t *testing.T) {
 	w.wants("b1 x t blocked /shop /shop\nb2 codex t idle /shop/sub /shop")
 
 	// The program ends, and its status stays or goes.
-	ev.send(ofBlock("b2", "process_changed", `{"generation":2,"foreground":{"pid":3,"name":"zsh","cwd":"/shop"}}`))
+	ev.send(ofBlock("b2", "process_changed", `{"generation":2,"foreground":{"pid":3,"name":"zsh","cwd":`+quoted(abs("/shop"))+`}}`))
 	w.wants("b1 x t blocked /shop /shop")
 	ev.send(ofBlock("b1", "program_status_removed", `{"ids":["","task"],"reason":"foreground"}`))
 	w.wants("")
@@ -323,9 +324,7 @@ func TestWatchSilent(t *testing.T) {
 	t.Parallel()
 	f := newFake(t)
 	f.limits.call = 2 * time.Second // a busy computer has to answer within it
-	if err := syscall.Mkfifo(filepath.Join(f.dir, "events.1"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	gittest.NewStream(t, filepath.Join(f.dir, "events.1"))
 	for n := range 5 { // more than one, for when it still is too busy
 		f.events(n + 2)
 	}
@@ -372,7 +371,7 @@ func TestRootIsFoundLater(t *testing.T) {
 		if len(asked) < 3 {
 			return "", errors.New("git died")
 		}
-		return "/shop", nil
+		return abs("/shop"), nil
 	}
 	w := f.watch()
 	if u := w.next(); show(u.Agents) != "b1 x t idle /shop ?" || u.Err != nil {
@@ -393,7 +392,7 @@ func TestWatchClose(t *testing.T) {
 	f := newFake(t)
 	f.events(1)
 	f.view(tab("w1", "t"))
-	f.write("fail.events", `echo $$ > "$D/pid"; exec cat "$D/events.$n"`)
+	f.write("fail.events", `pid "$D/pid"; follow "$D/events.$n"`)
 	w := f.watch()
 	w.wants("")
 	pid, err := strconv.Atoi(strings.TrimSpace(f.read("pid")))
@@ -415,8 +414,8 @@ func TestWatchClose(t *testing.T) {
 	if err := <-ended; !errors.Is(err, errClosed) {
 		t.Errorf("got %v from Next", err)
 	}
-	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
-		t.Errorf("rex events still runs: %v", err)
+	if gittest.Runs(pid) {
+		t.Error("rex events still runs")
 	}
 }
 
@@ -443,7 +442,7 @@ func TestAnswerOfOldConnection(t *testing.T) {
 	if record, _, _ := m.need("b1"); !record {
 		t.Error("an old status was taken in")
 	}
-	p := &process{PID: 7, Name: "pi", Cwd: "/shop"}
+	p := &process{PID: 7, Name: "pi", Cwd: abs("/shop")}
 	m.setRecord(now, "b1", 0, &record{State: Idle, App: "pi", Owner: p})
 	m.setProcs(old, "b1", 0, processes{Foreground: &process{PID: 8}})
 	if _, procs, _ := m.need("b1"); !procs {
@@ -451,7 +450,7 @@ func TestAnswerOfOldConnection(t *testing.T) {
 	}
 	m.setProcs(now, "b1", 0, processes{Foreground: p})
 	m.work() // /shop is asked for
-	m.setRoot(old, "/shop", "/old", nil)
+	m.setRoot(old, abs("/shop"), abs("/old"), nil)
 	if as, _, _ := m.list(); show(as) != "b1 x t idle /shop ?" {
 		t.Errorf("an old root was taken in: %s", show(as))
 	}
@@ -538,7 +537,7 @@ func TestHungPane(t *testing.T) {
 	f.view(tab("w1", "t", "b1:x", "b2:y"))
 	f.agent("b1", "pi", "idle", "/shop")
 	f.agent("b2", "pi", "idle", "/shop")
-	f.write("fail.program_status.b1", `[ -e "$D/hang" ] || exit 1; trap '' TERM; echo $$ > "$D/pid"; exec sleep 300`)
+	f.write("fail.program_status.b1", `[ -e "$D/hang" ] || exit 1; trap '' TERM; hang "$D/pid"`)
 	w := f.watch()
 	if u := w.next(); show(u.Agents) != "b2 y t idle /shop /shop" || u.Err == nil {
 		t.Fatalf("got %s, %v", show(u.Agents), u.Err)
@@ -553,12 +552,12 @@ func TestHungPane(t *testing.T) {
 	if u := w.next(); show(u.Agents) != "b2 y t done /shop /shop" {
 		t.Errorf("got %s", show(u.Agents))
 	}
-	if err := syscall.Kill(pid, 0); err != nil {
-		t.Errorf("the other was told of only once this one was given up: %v", err)
+	if !gittest.Runs(pid) {
+		t.Error("the other was told of only once this one was given up")
 	}
 	w.w.Close() // it does not stop when it is told to, and is killed
-	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
-		t.Errorf("it still runs: %v", err)
+	if gittest.Runs(pid) {
+		t.Error("it still runs")
 	}
 }
 
@@ -595,7 +594,7 @@ func TestRootIsLookedForAgain(t *testing.T) {
 	var inside atomic.Bool
 	f.root = func(context.Context, string) (string, error) {
 		if inside.Load() {
-			return "/shop", nil
+			return abs("/shop"), nil
 		}
 		return "", nil
 	}

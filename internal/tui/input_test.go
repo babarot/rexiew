@@ -417,3 +417,18 @@ func TestView(t *testing.T) {
 		w.pass(time.Second)
 	})
 }
+
+// TestModifierAlone has the zero of a modifier be no key on Windows, and that of
+// ctrl+space one elsewhere.
+func TestModifierAlone(t *testing.T) {
+	t.Parallel()
+	nul := tea.Key{Code: tea.KeySpace, Mod: tea.ModCtrl}
+	if !isModifierAlone(nul, "windows") || isModifierAlone(nul, "linux") {
+		t.Error("a zero is a key on Windows, or none on Linux")
+	}
+	for _, k := range []tea.Key{{Code: tea.KeySpace, Text: " "}, {Code: 'a', Mod: tea.ModCtrl}, {Code: 'Q', Text: "Q", Mod: tea.ModShift}} {
+		if isModifierAlone(k, "windows") {
+			t.Errorf("%s is no key", k.Keystroke())
+		}
+	}
+}

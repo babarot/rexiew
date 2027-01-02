@@ -28,7 +28,7 @@ func under(t *testing.T, root string, paths []string) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out = append(out, rel)
+		out = append(out, filepath.ToSlash(rel))
 	}
 	slices.Sort(out)
 	return strings.Join(out, " ")
@@ -56,7 +56,7 @@ func TestPlaces(t *testing.T) {
 		gittest.Write(t, dir, name, text)
 	}
 	gittest.Git(t, dir, "add", "src")
-	for _, d := range []string{"empty/below", "src/hollow", ":(x/e", "logs/build", "fake/.git", "fake/e"} {
+	for _, d := range []string{"empty/below", "src/hollow", magic + "x/e", "logs/build", "fake/.git", "fake/e"} {
 		mkdir(t, filepath.Join(dir, d))
 	}
 	gittest.Init(t, filepath.Join(dir, "nested"))
@@ -67,7 +67,9 @@ func TestPlaces(t *testing.T) {
 	if got, want := under(t, r.Root(), p.Files), ".gitignore a.txt b.txt nested new/n.txt src/deep/x.go"; got != want {
 		t.Errorf("Files = %q, want %q", got, want)
 	}
-	if got, want := under(t, r.Root(), p.Dirs), ". :(x :(x/e empty empty/below fake fake/e logs logs/build nested new src src/deep src/hollow venv"; got != want {
+	wantDirs := strings.Fields(". " + magic + "x " + magic + "x/e empty empty/below fake fake/e logs logs/build nested new src src/deep src/hollow venv")
+	slices.Sort(wantDirs)
+	if got, want := under(t, r.Root(), p.Dirs), strings.Join(wantDirs, " "); got != want {
 		t.Errorf("Dirs = %q, want %q", got, want)
 	}
 	if got, want := under(t, r.Root(), p.Rules), ".git/index .git/info/exclude venv/.gitignore"; got != want {

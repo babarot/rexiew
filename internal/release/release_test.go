@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/babarot/rexiew/internal/gittest"
 	"github.com/babarot/rexiew/internal/xdg"
 )
 
@@ -340,9 +341,7 @@ func TestBrokenFiles(t *testing.T) {
 // When nothing can be written every pane would look and tell each time, so
 // none does.
 func TestReadOnly(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root writes everywhere")
-	}
+	gittest.NeedsModes(t)
 	dir := t.TempDir()
 	h := newHub(t, leads(tagPage+"v0.7.0"))
 	write(t, dir, recordFile, `{"checked_at":"2026-12-01T00:00:00Z","latest":"0.6.0"}`)

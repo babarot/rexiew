@@ -174,16 +174,18 @@ func (p *process) isShell() bool {
 }
 
 // dir is the folder the program works in: its own, or else that of the shell
-// it was started from. The child is not always that shell, as a login shell on
+// it was started from, where that one knows. The child is not always that shell, as a login shell on
 // macOS runs under login.
 func (p processes) dir() string {
 	from := []process{}
 	if p.Foreground != nil {
 		from = append(from, *p.Foreground)
 	}
-	from = append(from, p.Ancestors...)
-	if p.Child != nil {
-		from = append(from, *p.Child)
+	if shellKnowsDir {
+		from = append(from, p.Ancestors...)
+		if p.Child != nil {
+			from = append(from, *p.Child)
+		}
 	}
 	for _, q := range from {
 		if q.Cwd != "" {
@@ -202,6 +204,9 @@ func path(s string) string {
 			return ""
 		}
 		s = u.Path
+		if drive := strings.TrimPrefix(s, "/"); filepath.VolumeName(drive) != "" {
+			s = drive // file:///C:/work
+		}
 	}
 	if !filepath.IsAbs(s) {
 		return ""

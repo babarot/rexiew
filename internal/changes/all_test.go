@@ -179,7 +179,7 @@ func TestAllRead(t *testing.T) {
 		"bin":    {File: File{File: git.File{Skip: git.Binary}}},
 		"long":   {File: File{File: git.File{Skip: git.TooManyLines}}},
 		"link":   {Kind: git.Link, To: "a.go"},
-		"out":    {Kind: git.Link, To: "../../secret"},
+		"out":    {Kind: git.Link, To: filepath.FromSlash("../../secret")},
 		"broken": {Kind: git.Link, To: "nothing"},
 		"folder": {Kind: git.Folder},
 		"gone":   {Gone: true},

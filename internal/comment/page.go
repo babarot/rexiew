@@ -2,6 +2,7 @@ package comment
 
 import (
 	"cmp"
+	"crypto/rand"
 	"slices"
 	"strings"
 
@@ -168,7 +169,7 @@ func (p *Page) Start(from, to int, folded func(row int) bool) Draft {
 	if b, ok := p.At(from, to); ok {
 		return p.edit(b, folded)
 	}
-	return Draft{Code: p.code(from, to, folded)}
+	return Draft{Code: p.code(from, to, folded), fresh: rand.Text()}
 }
 
 // Quote begins a comment that starts with text, which quotes what has the ID
@@ -176,7 +177,7 @@ func (p *Page) Start(from, to int, folded func(row int) bool) Draft {
 // rows: what the user wrote there stays as it is. All of the rows are its code,
 // since someone else chose them.
 func (p *Page) Quote(from, to int, text, quote string) Draft {
-	return Draft{Text: below(text), Quote: quote, Code: p.code(from, to, nil)}
+	return Draft{Text: below(text), Quote: quote, Code: p.code(from, to, nil), fresh: rand.Text()}
 }
 
 // below is text with room for the words of the user when it ends with a quote:
@@ -199,7 +200,7 @@ func (p *Page) Edit(id string, folded func(row int) bool) (Draft, bool) {
 }
 
 func (p *Page) edit(b Box, folded func(row int) bool) Draft {
-	return Draft{ID: b.ID, Text: b.toEdit(), Quote: b.Quote, Code: p.code(b.From, b.To, folded), was: b.Code}
+	return Draft{ID: b.ID, Text: b.toEdit(), Quote: b.Quote, Code: p.code(b.From, b.To, folded), was: b.Code, base: b.Comment}
 }
 
 func (p *Page) code(from, to int, folded func(row int) bool) *Code {

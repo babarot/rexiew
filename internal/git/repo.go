@@ -113,7 +113,7 @@ func (r *Repo) git(ctx context.Context, args ...string) (string, error) {
 // each path is asked for alone.
 func (r *Repo) path(ctx context.Context, args ...string) (string, error) {
 	out, err := r.git(ctx, args...)
-	return strings.TrimSuffix(out, "\n"), err
+	return filepath.FromSlash(strings.TrimSuffix(out, "\n")), err
 }
 
 func exitedWith(err error, code int) bool {
@@ -163,13 +163,13 @@ func WorktreeRoot(ctx context.Context, env []string, dir string) (string, error)
 		Env:  without(env, "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"),
 		What: "git rev-parse",
 	})
-	if _, exited := run.ExitCode(err); exited {
+	if code, exited := run.ExitCode(err); exited && code == 128 {
 		return "", nil // git ran, and dir is in no working tree
 	}
 	if err != nil {
 		return "", err
 	}
-	return filepath.EvalSymlinks(strings.TrimSuffix(string(out), "\n"))
+	return filepath.EvalSymlinks(filepath.FromSlash(strings.TrimSuffix(string(out), "\n")))
 }
 
 // without is env with none of the variables named keys.
@@ -177,8 +177,9 @@ func without(env xdg.Env, keys ...string) xdg.Env {
 	var out xdg.Env
 next:
 	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
 		for _, k := range keys {
-			if strings.HasPrefix(kv, k+"=") {
+			if xdg.SameName(name, k) {
 				continue next
 			}
 		}

@@ -132,22 +132,26 @@ func New(w io.Writer, level slog.Leveler) *slog.Logger {
 // have the file open; it goes on writing to the file moved aside. One
 // starting at the same moment may have moved a file first, so a file that is
 // gone is no error.
+//
+// Windows does not let go of a file that is open. So it is moved first, before any
+// other, and when that fails it just gets longer until a start that finds it
+// free.
 func rotate(path string, limit int64, keep int) error {
 	fi, err := os.Stat(path)
 	if err != nil || fi.Size() <= limit {
 		return nil
 	}
 	old := func(n int) string { return fmt.Sprintf("%s.%d", path, n) }
+	if err := os.Rename(path, old(0)); err != nil {
+		return nil
+	}
 	if err := os.Remove(old(keep)); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	for n := keep - 1; n >= 1; n-- {
+	for n := keep - 1; n >= 0; n-- {
 		if err := os.Rename(old(n), old(n+1)); err != nil && !os.IsNotExist(err) {
 			return err
 		}
-	}
-	if err := os.Rename(path, old(1)); err != nil && !os.IsNotExist(err) {
-		return err
 	}
 	return nil
 }

@@ -146,7 +146,12 @@ func (m *model) saveComments() tea.Cmd {
 		return nil
 	}
 	m.saving = true
+	// First, so that the file has no older text of it than that of the comments.
+	keep := m.draftKeeper()
 	return m.call(func(ctx context.Context) tea.Msg {
+		if err := keep(); err != nil {
+			m.log.Warn("cannot keep what is being saved", logging.KeyError, err)
+		}
 		r, err := m.store.Save(ctx, c)
 		return savedCommentsMsg{r, err}
 	})
@@ -235,6 +240,9 @@ func (m *model) finish(ctx context.Context, out io.Writer) (err, cut error) {
 	if took {
 		err = m.keepAll(ctx)
 	}
+	if m.drafts.file != nil {
+		m.drafts.file.Close()
+	}
 	if serr := m.size.flush(); serr != nil {
 		m.log.Warn("cannot keep the size of the list", logging.KeyError, serr)
 	}
@@ -249,15 +257,13 @@ func (m *model) keepAll(ctx context.Context) error {
 	defer m.mu.Unlock()
 	if !m.ended {
 		m.ended = true
-		for _, s := range m.sheets() {
-			if c, ok := s.diff.Writing(); ok && s.diff.Changed() {
-				m.set.Save(s.draft, c.Text)
-			}
-		}
+		m.saveWritten(m.set)
+		m.keepLast()
 	}
 	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), lastSave)
 	defer done()
 	err := keep(ctx, m.set, m.store)
+	m.keepLast()
 	// What was sent comes last, and whatever becomes of it is nothing to the
 	// comments that were not.
 	if serr := keep(ctx, m.sent.set, m.sent.store); serr != nil {

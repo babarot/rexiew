@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/creack/pty"
-
 	"github.com/babarot/rexiew/internal/gittest"
 )
 
@@ -199,7 +197,7 @@ func TestProgramFinger(t *testing.T) {
 	gittest.Write(t, dir, "parting.go", "package main\n\nconst bye = \"see you\"\n")
 	p := startProgram(t, dir, nil)
 	p.wants("Changes (2)")
-	if err := pty.Setsize(p.pty, &pty.Winsize{Cols: 50, Rows: 30}); err != nil {
+	if err := p.pty.resize(50, 30); err != nil {
 		t.Fatal(err)
 	}
 	p.wants("greeting.go ▴")

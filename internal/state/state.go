@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/babarot/rexiew/internal/replace"
 )
 
 // fileName is the file in rexiew's state directory.
@@ -73,7 +75,7 @@ func (s *Store) read() (map[string]json.RawMessage, error) {
 	if !fi.Mode().IsRegular() { // reading a pipe could wait for ever
 		return nil, fmt.Errorf("%s: not a regular file", s.path)
 	}
-	b, err := os.ReadFile(s.path)
+	b, err := replace.ReadFile(s.path)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +154,7 @@ func Replace(path string, b []byte) error {
 	_, werr := tmp.Write(b)
 	err = errors.Join(werr, tmp.Close())
 	if err == nil {
-		err = os.Rename(tmp.Name(), path)
+		err = replace.Rename(tmp.Name(), path)
 	}
 	if err != nil {
 		_ = os.Remove(tmp.Name())

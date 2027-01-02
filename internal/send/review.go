@@ -32,16 +32,13 @@ type Review struct {
 }
 
 // howToReply tells the agent to reply, apart from the prefix, as the user can
-// have changed that. The end of the text is quoted, so that the shell leaves what
-// is in it alone. A command that fails, as in a sandbox, would do so for each
+// have changed that. A command that fails, as in a sandbox, would do so for each
 // comment.
 const howToReply = `When you are done with a comment, reply to it with this command, in a few sentences: ` +
 	`what you did, or your answer. Run it in the worktree. The user reads the reply below the comment. ` +
 	`If it fails for a reason you cannot fix, answer here, and do not run it for the other comments.
 
-rexiew reply <reply ID> <<'EOF'
-your reply
-EOF`
+` + replyCommand
 
 // LogValue leaves the text out.
 func (r Review) LogValue() slog.Value { return slog.IntValue(len(r.Items)) }

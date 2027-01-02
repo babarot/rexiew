@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -298,13 +299,17 @@ func TestOnlyReads(t *testing.T) {
 				strings.Count(a[3], "state=") <= 1
 		},
 	}
+	refName := strings.NewReplacer(":", "", "?", "")
+	if runtime.GOOS == "windows" { // a branch is a file there
+		refName = strings.NewReplacer(":", "", "?", "", `"`, "")
+	}
 	for program, url := range urls {
 		t.Run(program, func(t *testing.T) {
 			t.Parallel()
 			f := newFake(t, "x")
 			ran := 0
 			for i, name := range names {
-				branch := "refs/heads/" + strings.NewReplacer(":", "", "?", "").Replace(name)
+				branch := "refs/heads/" + refName.Replace(name)
 				f.git("update-ref", branch, "HEAD")
 				f.git("symbolic-ref", "HEAD", branch)
 				escaped := escape(name)

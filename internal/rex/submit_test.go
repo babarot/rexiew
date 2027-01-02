@@ -114,7 +114,7 @@ func TestSubmit(t *testing.T) {
 // is pasted all the same.
 func TestSubmitRefuses(t *testing.T) {
 	t.Parallel()
-	other := `{"foreground":{"pid":8,"name":"claude-code","cwd":"/shop"}}`
+	other := `{"foreground":{"pid":8,"name":"claude-code","cwd":` + quoted(abs("/shop")) + `}}`
 	otherReports := strings.Replace(`{"records":[`+status("claude-code", "done")+`]}`, `"pid":7`, `"pid":8`, 1)
 	for name, tt := range map[string]struct {
 		set  func(f *fake)

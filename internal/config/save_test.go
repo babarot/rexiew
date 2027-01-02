@@ -7,13 +7,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/babarot/rexiew/internal/gittest"
 )
 
 var toSplit = []Change{{"diff.view", "split"}}
@@ -64,7 +66,7 @@ func TestSave(t *testing.T) {
 	wantFile(t, path, asSplit)
 	wantOnly(t, dir, FileName)
 	fi, err := os.Stat(path)
-	if err != nil || fi.Mode().Perm() != 0o640 {
+	if err != nil || fi.Mode().Perm() != 0o640 && runtime.GOOS != "windows" {
 		t.Errorf("the file is %v, %v", fi.Mode(), err)
 	}
 
@@ -138,7 +140,7 @@ func TestSaveCleans(t *testing.T) {
 
 func TestReplaceSaysWhy(t *testing.T) {
 	dir := t.TempDir()
-	err := replace(dir, nil, func() bool { return true }) // a directory is no file to replace
+	err := writeWhole(dir, nil, func() bool { return true }) // a directory is no file to replace
 	if err == nil || strings.Contains(err.Error(), "/") {
 		t.Errorf("the error is %v", err)
 	}
@@ -165,19 +167,6 @@ func TestSaveNewFile(t *testing.T) {
 	want, werr := plain.Stat()
 	if fi, err := os.Stat(path); errors.Join(err, werr) != nil || fi.Mode() != want.Mode() {
 		t.Errorf("the mode is %v, and that of any new file %v", fi.Mode(), want.Mode())
-	}
-}
-
-// A new file is as open as the umask lets it be.
-func TestSaveKeepsToTheUmask(t *testing.T) {
-	old := syscall.Umask(0o077) // no other test runs beside this one
-	defer syscall.Umask(old)
-	path := filepath.Join(t.TempDir(), FileName)
-	if err := Save(t.Context(), path, toSplit); err != nil {
-		t.Fatal(err)
-	}
-	if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Errorf("the file is %v, %v", fi.Mode(), err)
 	}
 }
 
@@ -209,9 +198,7 @@ func TestSaveThroughLinks(t *testing.T) {
 }
 
 func TestSaveRefuses(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root writes everywhere")
-	}
+	gittest.NeedsModes(t)
 	for _, tt := range []struct {
 		name, src  string
 		prepare    func(dir, path string) error
@@ -225,7 +212,7 @@ func TestSaveRefuses(t *testing.T) {
 		{"a link to nothing", "", func(_, path string) error {
 			return errors.Join(os.Remove(path), os.Symlink("gone", path))
 		}, "it is a link to a file that is not there", nil},
-		{"a pipe", "", func(_, path string) error { return errors.Join(os.Remove(path), syscall.Mkfifo(path, 0o600)) }, "it is not a regular file", nil},
+		{"a pipe", "", func(_, path string) error { return errors.Join(os.Remove(path), pipe(path)) }, "it is not a regular file", nil},
 		{"one that gets too large", "#" + strings.Repeat("x", maxBytes-2) + "\n", nil, "it would be too large", nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -415,9 +402,7 @@ func TestEditable(t *testing.T) {
 	if err := Editable(at("nowhere")); !errors.Is(err, errDangling) {
 		t.Errorf("a link to nothing gives %v", err)
 	}
-	if os.Getuid() == 0 {
-		t.Skip("root can write to every file")
-	}
+	gittest.NeedsModes(t)
 	if u, ok := errors.AsType[*Unwritable](Editable(at("link"))); !ok || filepath.Base(u.Path) != "fixed" {
 		t.Errorf("a file that is read only gives %+v", u)
 	}

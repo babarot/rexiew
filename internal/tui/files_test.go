@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -522,16 +521,6 @@ func TestPlacesOfFiles(t *testing.T) {
 			t.Errorf("back in the file before the cursor is at %+v", at)
 		}
 	})
-}
-
-// used is how much of the processors the tests have taken so far.
-func used(t *testing.T) time.Duration {
-	t.Helper()
-	var u syscall.Rusage
-	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
-		t.Fatal(err)
-	}
-	return time.Duration(u.Utime.Nano() + u.Stime.Nano())
 }
 
 // TestManyFiles lists 100,000 files, moves among them and folds them. The time is

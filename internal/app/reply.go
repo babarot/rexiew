@@ -1,15 +1,19 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/term"
 
@@ -19,60 +23,61 @@ import (
 	"github.com/babarot/rexiew/internal/xdg"
 )
 
-const replyUsage = `Usage:
-  rexiew reply <ID> <<'EOF'
-  what you have to say
-  EOF
-
-reply is for a coding agent. It saves the answer to a review comment that rexiew
-sent, for the user to read beside the comment. ID is what the review names the
-comment by, such as K7QM2XRA.2. The text comes from standard input: in an
-argument, the shell would take out what is between backquotes.
-
-It works in the pane that the review was sent to, and in the worktree that the
-review names.
-`
-
 // readWait is how long the text may take to arrive. An agent that forgot it can
 // have an input that never ends.
 const readWait = 10 * time.Second
 
 // Whoever reads these is an agent: each tells what to do next.
 const (
-	sayHere  = "Answer in this conversation instead."
-	howReply = "Give the text on standard input, as in: rexiew reply K7QM2XRA.2 <<'EOF'"
+	sayHere = "Answer in this conversation instead."
+	tooLong = "the reply is longer than %d bytes. Make it shorter"
 )
 
 // runReply is rexiew reply, in the folder dir and with the text in in.
 func runReply(args []string, env xdg.Env, dir string, in io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("rexiew reply", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	file := fs.String("file", "", "the file with the text")
 	fs.Usage = func() { fmt.Fprint(stderr, replyUsage) }
 	fail := func(code int, format string, a ...any) int {
 		fmt.Fprintf(stderr, "rexiew: nothing was saved: "+format+"\n", a...)
 		return code
 	}
-	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+	err := fs.Parse(args)
+	ref := fs.Arg(0)
+	if err == nil && fs.NArg() > 1 { // --file can come after the ID as well
+		err = fs.Parse(fs.Args()[1:])
+	} else if err == nil {
+		err = fs.Parse(nil)
+	}
+	if errors.Is(err, flag.ErrHelp) {
 		return exitOK
 	} else if err != nil {
 		return fail(exitUsage, "%s", text.Clean(err.Error()).Line())
 	}
-	ref := fs.Arg(0)
 	switch {
 	case ref == "":
 		return fail(exitUsage, "reply needs the ID of the comment. %s", howReply)
 	case !comment.IsRef(ref):
 		return fail(exitUsage, "%s is not the ID of a comment. It is in the review, and looks like K7QM2XRA.2", text.Name(ref))
-	case fs.NArg() > 1:
+	case fs.NArg() > 0:
 		return fail(exitUsage, "reply takes only the ID. %s", howReply)
 	}
-	if f, ok := in.(*os.File); ok && term.IsTerminal(f.Fd()) {
+	if *file != "" {
+		b, err := readReplyFile(*file, dir)
+		if errors.Is(err, comment.ErrLongReply) {
+			return fail(exitUsage, tooLong, comment.MaxReplyBytes)
+		} else if err != nil {
+			return fail(exitUsage, "%s", text.Clean(err.Error()).Line())
+		}
+		in = bytes.NewReader(b)
+	} else if f, ok := in.(*os.File); ok && term.IsTerminal(f.Fd()) {
 		return fail(exitUsage, "there is no text. %s", howReply)
 	}
 	says, err := readReply(in, readWait)
 	switch {
 	case errors.Is(err, comment.ErrLongReply):
-		return fail(exitUsage, "the reply is longer than %d bytes. Make it shorter", comment.MaxReplyBytes)
+		return fail(exitUsage, tooLong, comment.MaxReplyBytes)
 	case err != nil:
 		return fail(exitUsage, "%s. %s", text.Clean(err.Error()).Line(), howReply)
 	case says == "":
@@ -105,18 +110,57 @@ func runReply(args []string, env xdg.Env, dir string, in io.Reader, stdout, stde
 	return exitOK
 }
 
+// readReplyFile is what is in the file at path, which is relative to dir. What is
+// not UTF-8 is an error and not a reply that nobody can read: PowerShell writes
+// another encoding unless it is told.
+func readReplyFile(path, dir string) ([]byte, error) {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	name := text.Name(path)
+	fi, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s cannot be read: %w", name, reasonOf(err))
+	}
+	if !fi.Mode().IsRegular() { // reading a pipe could wait for ever
+		return nil, fmt.Errorf("%s is not a regular file", name)
+	}
+	if fi.Size() > mostRead {
+		return nil, comment.ErrLongReply
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s cannot be read: %w", name, reasonOf(err))
+	}
+	b = bytes.TrimPrefix(b, []byte("\ufeff"))
+	if !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		return nil, fmt.Errorf("%s is not UTF-8. Write it again as UTF-8", name)
+	}
+	return b, nil
+}
+
+// reasonOf is err without the path, which is told already.
+func reasonOf(err error) error {
+	if p, ok := errors.AsType[*iofs.PathError](err); ok {
+		return p.Err
+	}
+	return err
+}
+
+// mostRead is how much of a text is read. What is taken out of it does not count,
+// but there is an end to it.
+const mostRead = 8 * comment.MaxReplyBytes
+
 // readReply is the text in in, made fit to be kept, without the empty lines
 // around it. It gives up after wait.
 func readReply(in io.Reader, wait time.Duration) (string, error) {
-	// What is taken out below does not count, but there is an end to it.
-	const most = 8 * comment.MaxReplyBytes
 	type read struct {
 		b   []byte
 		err error
 	}
 	done := make(chan read, 1)
 	go func() {
-		b, err := io.ReadAll(io.LimitReader(in, most+1))
+		b, err := io.ReadAll(io.LimitReader(in, mostRead+1))
 		done <- read{b, err}
 	}()
 	select {
@@ -124,7 +168,7 @@ func readReply(in io.Reader, wait time.Duration) (string, error) {
 		if r.err != nil {
 			return "", fmt.Errorf("the text cannot be read: %w", r.err)
 		}
-		if len(r.b) > most {
+		if len(r.b) > mostRead {
 			return "", comment.ErrLongReply
 		}
 		says := strings.TrimRightFunc(text.CleanAll(string(r.b)).String(), unicode.IsSpace)

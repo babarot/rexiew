@@ -96,6 +96,7 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 	editors := &editors{repo: repo, env: environ, settings: file.Settings, lent: lent, ctx: ctx, config: configPath}
 	colors := highlight.New()
 	web := newBrowser(environ, func() string { return file.Settings().Open.URL })
+	comments, sent := comment.Open(stateDir, repo.Root()), comment.OpenSent(stateDir, repo.Root(), time.Now)
 	o := tui.Options{
 		Settings:   begun.Settings,
 		Problems:   begun.Problems,
@@ -111,8 +112,9 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 		PRs:        newPulls(environ, repo, func() config.Forge { return file.Settings().Forge }, log),
 		Browser:    web,
 		Colorer:    colorer(colors),
-		Comments:   comment.Open(stateDir, repo.Root()),
-		Sent:       comment.OpenSent(stateDir, repo.Root(), time.Now),
+		Comments:   comments,
+		Drafts:     drafts(comments, sent),
+		Sent:       sent,
 		Worktree:   repo,
 		Search:     repo,
 		Editor:     editors,
@@ -139,7 +141,7 @@ func (b build) show(ctx context.Context, environ []string, beside string, lent *
 
 // tilde is path as people write it, with ~ for the home directory.
 func tilde(env xdg.Env, path string) string {
-	home := env.Get("HOME")
+	home := xdg.Home(env)
 	if rest, ok := strings.CutPrefix(path, home+string(filepath.Separator)); ok && home != "" {
 		return filepath.Join("~", rest)
 	}

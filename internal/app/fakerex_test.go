@@ -9,9 +9,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -19,7 +19,7 @@ import (
 )
 
 // fakeRex is a rex that answers from files in its folder: view is the session,
-// <method>.<block> what a method of a block gives, and events.<n> a named pipe
+// <method>.<block> what a method of a block gives, and events.<n> a stream
 // with what the nth rex events writes. It puts what a split was given in split, and runs its
 // command with the environment of another shell, as a pane has it. It puts what the nth paste was given in
 // paste.<n>, and then runs the shell commands of after.<n>, if any. A key that
@@ -28,8 +28,8 @@ const fakeRex = `#!/bin/sh
 D='%s'
 if [ "$1" = events ]; then
 	n=1; while [ -e "$D/started.$n" ]; do n=$((n+1)); done; echo yes > "$D/started.$n"
-	[ -p "$D/events.$n" ] || { echo "Error: no server" >&2; exit 4; }
-	exec cat "$D/events.$n"
+	[ -e "$D/events.$n" ] || { echo "Error: no server" >&2; exit 4; }
+	follow "$D/events.$n"
 fi
 if [ "$1" = split ]; then
 	for a; do printf '%%s\n' "$a"; done > "$D/split"
@@ -60,7 +60,7 @@ esac
 type session struct {
 	t      *testing.T
 	dir    string
-	events []*os.File // nil for one that is closed
+	events []*gittest.Stream // nil for one that is closed
 	blocks []string
 	views  int // how often the names of the tabs became others
 }
@@ -70,38 +70,33 @@ func newSession(t *testing.T, rexiews int) *session {
 	t.Helper()
 	s := &session{t: t, dir: t.TempDir()}
 	gittest.Program(t, filepath.Join(s.dir, "rex"), fmt.Sprintf(fakeRex, s.dir))
-	// The only programs of PATH are this rex, git and what the system has.
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(git, filepath.Join(s.dir, "git")); err != nil {
-		t.Fatal(err)
-	}
 	s.view()
 	for n := range rexiews {
 		path := filepath.Join(s.dir, fmt.Sprintf("events.%d", n+1))
-		if err := syscall.Mkfifo(path, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		f, err := os.OpenFile(path, os.O_RDWR, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = f.Close() })
-		s.events = append(s.events, f)
+		f := gittest.NewStream(t, path)
+		s.events = append(s.events, &f)
 		s.tellOne(n, "client_connected", `{"client_id":"client:1"}`)
 	}
 	return s
 }
 
 func (s *session) env() []string {
-	return []string{"PATH=" + s.dir + ":/usr/bin:/bin", "REX_BIN_DIR=" + s.dir, "REX_BLOCK=self"}
+	// The only programs of PATH are this rex, git and what the system has.
+	return []string{"PATH=" + s.dir + string(filepath.ListSeparator) + gittest.Env(s.t).Get("PATH"), "REX_BIN_DIR=" + s.dir, "REX_BLOCK=self"}
 }
 
 func (s *session) start(dir, home string, args ...string) *program {
 	s.t.Helper()
-	return startWith(s.t, s.env(), dir, home, args...)
+	p := startWith(s.t, s.env(), dir, home, args...)
+	// Before the terminal closes, which can wait for the fakes that follow these.
+	s.t.Cleanup(func() {
+		for _, f := range s.events {
+			if f != nil {
+				_ = f.Close()
+			}
+		}
+	})
+	return p
 }
 
 func (s *session) write(name, content string) {
@@ -285,6 +280,9 @@ func TestSend(t *testing.T) {
 // run by a shell, and the open rexiew show what it said.
 func TestReplyAsPasted(t *testing.T) {
 	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("the command is another one, see TestReplyByFile")
+	}
 	dir, home := repository(t), t.TempDir()
 	s := newSession(t, 1)
 	s.agent("b1", dir)
@@ -309,9 +307,7 @@ func TestReplyAsPasted(t *testing.T) {
 	}
 	const says = "`word` is \"$HOME\", it's $(date) \\n of the 朝"
 	command = strings.NewReplacer("<reply ID>", id[1], "your reply", says).Replace("rexiew reply " + command)
-	if err := os.Symlink(binary, filepath.Join(s.dir, "rexiew")); err != nil {
-		t.Fatal(err)
-	}
+	link(t, binary, s.dir, "rexiew")
 	sh := exec.Command("/bin/sh", "-c", command)
 	sh.Dir = dir
 	sh.Env = append(slices.Clone(p.cmd.Env), "REX_BLOCK=b1")
@@ -331,6 +327,9 @@ func TestReplyAsPasted(t *testing.T) {
 // TestSubmit has the agent begin with what it was sent.
 func TestSubmit(t *testing.T) {
 	t.Parallel()
+	if runtime.GOOS == "windows" && runtime.GOARCH == "arm64" {
+		t.Skip("the sh of the fake rex is emulated, and too slow for what it shows to count as of right now")
+	}
 	dir, home := repository(t), t.TempDir()
 	gittest.Write(t, home, ".config/rexiew/config.toml", "agent.submit_after_send = true\n")
 	s := newSession(t, 1)
@@ -499,9 +498,7 @@ func TestEndDuringPaste(t *testing.T) {
 	p.comments("on its way")
 	p.types("s")
 	s.waitsFor("paste.1")
-	if err := p.cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
+	p.terminates()
 	p.ends()
 	s.wantPasted("b1", "on its way")
 	if s.read("whole.1") == "" {
@@ -520,11 +517,6 @@ func TestEndDuringPaste(t *testing.T) {
 // waits for.
 func TestSignalDuringPaste(t *testing.T) {
 	t.Parallel()
-	hangup := func(p *program) {
-		if err := syscall.Kill(-p.cmd.Process.Pid, syscall.SIGHUP); err != nil { // the group of this rexiew
-			p.t.Fatal(err)
-		}
-	}
 	interrupt := func(quit string) func(p *program) {
 		return func(p *program) {
 			p.types(quit)
@@ -533,10 +525,13 @@ func TestSignalDuringPaste(t *testing.T) {
 		}
 	}
 	for name, end := range map[string]func(*program){
-		"hangup": hangup, "ctrl+c twice": interrupt("\x03"), "q twice and ctrl+c": interrupt("qq"),
+		"hangup": hangUpAll, "ctrl+c twice": interrupt("\x03"), "q twice and ctrl+c": interrupt("qq"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			if name == "hangup" && len(fromOutside) == 0 {
+				t.Skip("there is no signal that asks a program to end")
+			}
 			dir, home := repository(t), t.TempDir()
 			s := newSession(t, 1)
 			s.agent("b1", dir)
@@ -630,19 +625,11 @@ func TestPasteFails(t *testing.T) {
 // TestNoRex works without a rex, and tells why it cannot send.
 func TestNoRex(t *testing.T) {
 	t.Parallel()
-	bin := t.TempDir()
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(git, filepath.Join(bin, "git")); err != nil {
-		t.Fatal(err)
-	}
 	for want, env := range map[string][]string{
 		"not in Rex, press y to copy":                    nil,
-		"the rex command is not installed, press y to c": {"PATH=" + bin + ":/usr/bin:/bin", "REX_BLOCK=self"},
+		"the rex command is not installed, press y to c": {"PATH=" + gittest.Only(t, gittest.Env(t), t.TempDir(), "git"), "REX_BLOCK=self"},
 	} {
-		p := startWith(t, env, repository(t), t.TempDir())
+		p := startWith(t, append(env, asTest), repository(t), t.TempDir(), "--debug")
 		p.comments("here")
 		p.types("s")
 		p.wants(want)

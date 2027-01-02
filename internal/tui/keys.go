@@ -39,6 +39,14 @@ func shifted(k tea.Key) tea.Key {
 	return k
 }
 
+// isModifierAlone tells whether k is shift, ctrl or alt, pressed for the key that
+// comes next. The console of Windows gives a zero for one of these, which is also
+// what ctrl+space writes, so there is no ctrl+space there. Taken for a key, the
+// shift of a second Q would take back the first.
+func isModifierAlone(k tea.Key, goos string) bool {
+	return goos == "windows" && k.Code == tea.KeySpace && k.Mod == tea.ModCtrl && k.Text == ""
+}
+
 // heldKey is a key by its name, and the number of the press it came with.
 type heldKey struct {
 	name  string

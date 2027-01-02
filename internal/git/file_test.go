@@ -3,7 +3,7 @@ package git
 import (
 	"os"
 	"path/filepath"
-	"syscall"
+	"runtime"
 	"testing"
 	"time"
 
@@ -24,8 +24,8 @@ func TestReadFileOnlyWhatIsInTheRepository(t *testing.T) {
 	symlink(t, "/dev/zero", filepath.Join(dir, "to-zero"))
 	symlink(t, "sub", filepath.Join(dir, "to-sub"))
 	symlink(t, "a.txt", filepath.Join(dir, "to-a"))
-	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o644); err != nil {
-		t.Fatal(err)
+	if runtime.GOOS != "windows" {
+		gittest.Pipe(t, filepath.Join(dir, "pipe"))
 	}
 	for _, path := range []string{"../secret", secret, "to-secret", "up-to-secret", "up/secret", "to-zero", "to-sub", "sub", "pipe", "gone", ""} {
 		if c, _, err := r.ReadFile(path); err == nil {

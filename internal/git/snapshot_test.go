@@ -7,8 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -170,16 +170,21 @@ func TestSnapshotEditedThenIgnored(t *testing.T) {
 	wantUncommitted(t, r, "A.gitignore")
 }
 
-// A name is not a pattern: an ignored file called *.txt must not take the
+// A name is not a pattern: an ignored file called [n]ew.txt must not take the
 // others out with it.
 func TestSnapshotIgnoredNameLikeAPattern(t *testing.T) {
 	t.Parallel()
-	r, dir := repo(t)
-	gittest.Write(t, dir, "*.txt", "star\n")
-	gittest.Write(t, dir, "new.txt", "new\n")
-	wantUncommitted(t, r, "A*.txt Anew.txt")
-	gittest.Write(t, dir, ".gitignore", "\\*.txt\n")
-	wantUncommitted(t, r, "A.gitignore Anew.txt")
+	for _, name := range []string{"[n]ew.txt", "*.txt"} {
+		if runtime.GOOS == "windows" && strings.Contains(name, "*") {
+			continue // no name has one there
+		}
+		r, dir := repo(t)
+		gittest.Write(t, dir, name, "a name\n")
+		gittest.Write(t, dir, "new.txt", "new\n")
+		wantUncommitted(t, r, "A"+name+" Anew.txt")
+		gittest.Write(t, dir, ".gitignore", "\\"+name+"\n")
+		wantUncommitted(t, r, "A.gitignore Anew.txt")
+	}
 }
 
 // Git cannot add a repository with no commit, nor a file it may not read. The
@@ -202,7 +207,7 @@ func TestSnapshotGoesOnWithoutWhatFails(t *testing.T) {
 	}
 	gittest.Write(t, dir, "z.txt", "z\n")
 	want := "Az.txt"
-	if os.Geteuid() == 0 {
+	if os.Geteuid() == 0 || runtime.GOOS == "windows" { // it can be read
 		want = "Asecret Az.txt"
 	}
 	wantUncommitted(t, r, want)
@@ -332,7 +337,7 @@ func TestSnapshotTemporaryFolderInTheWorkingTree(t *testing.T) {
 	gittest.Init(t, dir)
 	gittest.Write(t, dir, "tmp/a.txt", "a\n")
 	gittest.Commit(t, dir, "one")
-	r := openEnv(t, dir, append(gittest.Env(t), "TMPDIR="+filepath.Join(dir, "tmp")))
+	r := openEnv(t, dir, append(gittest.Env(t), "TMPDIR="+filepath.Join(dir, "tmp"), "TMP="+filepath.Join(dir, "tmp")))
 	wantUncommitted(t, r, "")
 }
 
@@ -341,7 +346,7 @@ func TestSnapshotTemporaryFolderInTheWorkingTree(t *testing.T) {
 func TestSnapshotTemporaryFiles(t *testing.T) {
 	t.Parallel()
 	tmp := t.TempDir()
-	r, dir := repoEnv(t, append(gittest.Env(t), "TMPDIR="+tmp))
+	r, dir := repoEnv(t, append(gittest.Env(t), "TMPDIR="+tmp, "TMP="+tmp))
 	copies := func() []string {
 		t.Helper()
 		m, err := filepath.Glob(filepath.Join(tmp, "*", "index"))
@@ -420,9 +425,7 @@ func hangingAdd(t *testing.T) (*Repo, string) {
 	env, bin := fakeGit(t, `case "$*" in *"add -A"*) echo > "$D/started"; exec sleep 20 ;; esac
 exec "$GIT" "$@"
 `)
-	if err := syscall.Mkfifo(filepath.Join(bin, "started"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	gittest.Pipe(t, filepath.Join(bin, "started"))
 	r, _ := repoEnv(t, env)
 	return r, bin
 }

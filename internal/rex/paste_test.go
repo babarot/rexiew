@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -168,6 +169,9 @@ func TestPasteFails(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			if tt.name == "killed" && runtime.GOOS == "windows" {
+				t.Skip("no signal ends a program")
+			}
 			f := newFake(t)
 			if errors.Is(tt.want, context.DeadlineExceeded) {
 				f.limits.call = 3 * time.Second // for each call, also of those before that answer
@@ -278,22 +282,5 @@ func TestPasteWithoutOwner(t *testing.T) {
 	err := f.Paste(t.Context(), pi, text.Clean(strings.Repeat("x", 3*maxPart)))
 	if pe, ok := errors.AsType[*PasteError](err); !ok || pe.Arrived != 2 || !errors.Is(err, ErrClosed) {
 		t.Errorf("got %v", err)
-	}
-}
-
-// TestPasteToScript pastes to an agent that a shell script started, which has
-// the terminal under the name of the shell.
-func TestPasteToScript(t *testing.T) {
-	t.Parallel()
-	f := newFake(t)
-	f.view(tab("w1", "t", "b1:x"))
-	f.wrapped("b1", "pi", "sh")
-	f.write("process.b1", `{"foreground":{"pid":7,"name":"sh","cwd":"/shop"},"ancestors":[{"pid":6,"name":"-zsh"},{"pid":5,"name":"login"}]}`)
-	agents, err := f.Agents(t.Context())
-	if err != nil || len(agents) != 1 || agents[0].Dir != "/shop" {
-		t.Fatalf("the agents are %v, %v", agents, err)
-	}
-	if err := f.Paste(t.Context(), agents[0], text.Clean("x")); err != nil {
-		t.Error(err)
 	}
 }

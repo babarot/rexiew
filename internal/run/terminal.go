@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"time"
+
+	"github.com/babarot/rexiew/internal/xdg"
 )
 
 // hangUpWait is how long a program that has the terminal gets to keep what is
@@ -41,10 +43,11 @@ func (t *Terminal) SetStderr(w io.Writer) { t.er = w }
 
 // Run runs it to its end. Every error is an *Error.
 func (t *Terminal) Run() error {
-	cmd, _, err := t.cmd.command(t.ctx)
+	cmd, group, _, err := t.cmd.command(t.ctx)
 	if err != nil {
 		return t.cmd.fail(stopOf(t.ctx), err, nil)
 	}
+	defer group.close()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = t.in, t.out, t.er
 	cmd.Cancel = func() error { return hangUp(cmd.Process) }
 	cmd.WaitDelay = hangUpWait
@@ -59,26 +62,34 @@ func (t *Terminal) Run() error {
 // one with a window of its own does. It waits for settle to tell of one that
 // fails at once, and for no longer. Every error is an *Error.
 func Start(ctx context.Context, c Cmd, settle time.Duration) error {
-	cmd, _, err := c.command(context.WithoutCancel(ctx))
+	cmd, group, _, err := c.command(context.WithoutCancel(ctx))
 	if err != nil {
 		return c.fail(nil, err, nil)
 	}
+	defer group.close() // the program is never in it
 	// A pipe would break when this process ends, and take the program along with
-	// the next thing it says. The file has no name, so nothing is left of it.
-	said, err := os.CreateTemp(c.Env.Get("TMPDIR"), "rexiew-")
+	// the next thing it says. The file has no name, so nothing is left of it, but
+	// on Windows, where it keeps the name while it is open.
+	said, err := os.CreateTemp(xdg.TempDir(c.Env), "rexiew-")
 	if err != nil {
 		return c.fail(nil, err, nil)
 	}
-	_ = os.Remove(said.Name())
+	named := os.Remove(said.Name()) != nil
+	done := func() {
+		_ = said.Close()
+		if named {
+			_ = os.Remove(said.Name())
+		}
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, said
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
-		_ = said.Close()
+		done()
 		return c.fail(nil, err, nil)
 	}
 	ended := make(chan error, 1)
 	go func() {
-		defer func() { _ = said.Close() }()
+		defer done()
 		err := cmd.Wait()
 		if _, exited := errors.AsType[*exec.ExitError](err); exited {
 			b, _ := io.ReadAll(io.NewSectionReader(said, 0, maxStderr))

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/babarot/rexiew/internal/run"
@@ -23,10 +22,10 @@ func Env(tb testing.TB) xdg.Env {
 	if err != nil {
 		tb.Skip("git is not installed")
 	}
-	return xdg.Env{
-		"PATH=" + strings.Join([]string{filepath.Dir(git), "/usr/bin", "/bin"}, string(filepath.ListSeparator)),
-		"TMPDIR=" + os.TempDir(),
-		"GIT_CONFIG_GLOBAL=" + os.DevNull,
+	dirs, env := system(git)
+	return append(env,
+		"PATH="+strings.Join(append([]string{filepath.Dir(git)}, dirs...), string(filepath.ListSeparator)),
+		"GIT_CONFIG_GLOBAL="+os.DevNull,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_ATTR_NOSYSTEM=1",
 		"GIT_TEMPLATE_DIR=",
@@ -41,7 +40,7 @@ func Env(tb testing.TB) xdg.Env {
 		"GIT_CONFIG_COUNT=2",
 		"GIT_CONFIG_KEY_0=maintenance.auto", "GIT_CONFIG_VALUE_0=false",
 		"GIT_CONFIG_KEY_1=gc.auto", "GIT_CONFIG_VALUE_1=0",
-	}
+	)
 }
 
 // Git runs git in dir and returns its stdout.
@@ -92,14 +91,8 @@ func Write(tb testing.TB, dir, name, content string) {
 	}
 }
 
-// Program writes a program of a test to path. No other process begins
-// meanwhile: it would have the file open until it is a program of its own, and
-// Linux runs none that somebody can write to.
-func Program(tb testing.TB, path, script string) {
-	tb.Helper()
-	syscall.ForkLock.RLock()
-	defer syscall.ForkLock.RUnlock()
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		tb.Fatal(err)
-	}
+// withFuncs is script with funcs after its first line.
+func withFuncs(script string) []byte {
+	first, rest, _ := strings.Cut(script, "\n")
+	return []byte(first + "\n" + funcs + rest)
 }

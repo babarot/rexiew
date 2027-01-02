@@ -44,10 +44,10 @@ func TestNew(t *testing.T) {
 		{"only a session", []string{path, "REX_SESSION=s1"}, inPath, "s1", nil},
 		{"a block and a session", []string{path, "REX_SESSION=s1", block}, inPath, "b1", nil},
 		{"the app", []string{"PATH=" + dir, block, "HOME=" + home}, app, "b1", nil},
-		{"a relative PATH", []string{"PATH=.:bin", block, "REX_BIN_DIR=bin"}, "", "", ErrNoProgram},
+		{"a relative PATH", []string{"PATH=." + string(filepath.ListSeparator) + "bin", block, "REX_BIN_DIR=bin"}, "", "", ErrNoProgram},
 	} {
 		c, err := New(tt.env, slog.New(slog.DiscardHandler), nil)
-		if !errors.Is(err, tt.err) || err == nil && (c.bin != tt.bin || c.session != tt.session) {
+		if !errors.Is(err, tt.err) || err == nil && (strings.TrimSuffix(c.bin, ".exe") != tt.bin || c.session != tt.session) {
 			t.Errorf("%s: got %+v, %v; want %q for %q, %v", tt.name, c, err, tt.bin, tt.session, tt.err)
 		}
 	}
@@ -87,6 +87,9 @@ func TestAgents(t *testing.T) {
 		"b8 two-agent  done  ?", // a path of another machine is none here
 		"b12 three-agent sub error /shop/a b/sub /shop/a b",
 	}, "\n")
+	if !shellKnowsDir {
+		want = strings.Replace(want, "sub error /shop/a b/sub /shop/a b", " error  ?", 1)
+	}
 	if show(got) != want || err != nil {
 		t.Errorf("got\n%s\n%v; want\n%s", show(got), err, want)
 	}

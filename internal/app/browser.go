@@ -59,8 +59,12 @@ func (b *browser) words(system, url string) []string {
 			return []string{"rex", "open", url}
 		}
 	}
-	if system == "darwin" {
+	switch system {
+	case "darwin":
 		return []string{"open", url}
+	case "windows":
+		// Not start, which is a part of cmd and reads the & of an address.
+		return []string{"rundll32", "url.dll,FileProtocolHandler", url}
 	}
 	return []string{"xdg-open", url}
 }

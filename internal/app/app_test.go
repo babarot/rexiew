@@ -26,12 +26,12 @@ func TestRun(t *testing.T) {
 		{"unknown command", []string{"nope"}, nil, 2, "", `unknown command "nope"`},
 		{"empty command", []string{""}, nil, 2, "", `unknown command ""`},
 		{"bad log level", nil, append([]string{LevelEnv + "=loud"}, env...), 1, "", `REXIEW_LOG_LEVEL: "loud"`},
-		{"no home", nil, nil, 1, "", "$HOME"},
+		{"no home", nil, nil, 1, "", homeName},
 		{"agent without a block", []string{"--agent"}, nil, 2, "", "needs an argument"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run(tt.args, tt.env, &stdout, &stderr); code != tt.code {
+			if code := Run(tt.args, append(tt.env, allowed...), &stdout, &stderr); code != tt.code {
 				t.Errorf("exit code %d, want %d", code, tt.code)
 			}
 			check(t, "stdout", stdout.String(), tt.stdout)
@@ -53,7 +53,7 @@ func check(t *testing.T, name, got, want string) {
 func TestStartLogs(t *testing.T) {
 	state := t.TempDir()
 	var stdout, stderr bytes.Buffer
-	if code := Run(nil, []string{"XDG_STATE_HOME=" + state, "XDG_CONFIG_HOME=" + state}, &stdout, &stderr); code != exitError {
+	if code := Run(nil, append([]string{"XDG_STATE_HOME=" + state, "XDG_CONFIG_HOME=" + state}, allowed...), &stdout, &stderr); code != exitError {
 		t.Errorf("without a terminal it exits with %d", code)
 	}
 	check(t, "stderr", stderr.String(), "not a terminal")

@@ -1,7 +1,12 @@
+//go:build unix
+
 package app
 
 import (
+	"bytes"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -24,27 +29,6 @@ func fakeEditor(t *testing.T, dir, name, script string) (args string) {
 	body := "#!/bin/sh\nfor a; do printf '[%s]' \"$a\"; done > '" + args + ".new'\nmv '" + args + ".new' '" + args + "'\n" + script + "\n"
 	gittest.Program(t, filepath.Join(dir, name), body)
 	return args
-}
-
-// waitsForFile waits until there is something in a file.
-func (p *program) waitsForFile(path string) string {
-	p.t.Helper()
-	s, ok := inFile(path)
-	if !ok {
-		p.t.Fatalf("there is no %s; the screen is\n%s", path, p.screen())
-	}
-	return s
-}
-
-// inFile is what is in a file once there is something, or false when that never
-// comes.
-func inFile(path string) (string, bool) {
-	for until := time.Now().Add(patience); time.Now().Before(until); time.Sleep(5 * time.Millisecond) {
-		if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-			return string(b), true
-		}
-	}
-	return "", false
 }
 
 // oddRepository has a change on the third line of a file with an odd name, and
@@ -254,33 +238,6 @@ func TestFileGone(t *testing.T) {
 	p.ends()
 }
 
-// TestProgramSearch searches the files of a real repository.
-func TestProgramSearch(t *testing.T) {
-	t.Parallel()
-	dir := repository(t)
-	gittest.Write(t, dir, ".gitignore", "secret.go\n")
-	gittest.Write(t, dir, "secret.go", "// morning in a file that is ignored\n")
-	gittest.Write(t, dir, "parting.go", "package main\n\n// Later in the morning.\nconst bye = 1\n")
-	p := startProgram(t, dir, nil, "--debug")
-	p.wants("Changes (3)")
-	p.types("/part")
-	p.wants("files 1 ", "Later in the")
-	p.types("\t\x15morning")
-	p.wants("code 2", "greeting.go  1", "parting.go  1")
-	p.types("\x1b[B\r")
-	p.wants("parting.go  +4 -0", "tab ")
-	p.types("\x06")
-	p.wants("find  morning", "1/1")
-	p.types("\x1b")
-	p.gone("find  morning") // a key right behind the escape would be one with alt
-	p.types(":1\r")
-	p.types("q")
-	p.ends()
-	if l := p.log(); strings.Contains(l, "morning") || strings.Contains(l, "part") {
-		t.Errorf("the words are in the log:\n%s", l)
-	}
-}
-
 // TestEditorOfTheConfig opens the config file from the settings: in the terminal
 // of rexiew in Rex too, with the mistakes and the keys of it there afterwards.
 func TestEditorOfTheConfig(t *testing.T) {
@@ -316,5 +273,130 @@ func TestEditorOfTheConfig(t *testing.T) {
 	p.types("\x1b")
 	p.wants("X settings")
 	p.types("q")
+	p.ends()
+}
+
+// TestConfigEdit runs the program in a terminal, with an editor that has it.
+func TestConfigEdit(t *testing.T) {
+	t.Parallel()
+	bin, home := t.TempDir(), t.TempDir()
+	path := filepath.Join(home, ".config", "rexiew", config.FileName)
+	fakeEditor(t, bin, "vi", "echo EDITING; read x; echo ended > '"+bin+"/ended'")
+	p := startWith(t, []string{"VISUAL=" + bin + "/vi -u"}, t.TempDir(), home, "config", "edit")
+	p.wants("EDITING")
+	p.types("\x03") // ctrl+c ends this editor, and what it had open stays as it was
+	p.wantsWritten("rexiew: ")
+	if code := exitCode(p.wait()); code != 1 {
+		t.Errorf("it exits with %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(bin, "ended")); err == nil {
+		t.Error("the editor went on")
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != config.NewFile {
+		t.Errorf("the file is %q, %v", b, err)
+	}
+
+	args := fakeEditor(t, bin, "vi", "echo EDITING; read x; for f; do :; done; echo \"diff.wrap = $x\" >> \"$f\"")
+	p = startWith(t, []string{"VISUAL=" + bin + "/vi -u"}, t.TempDir(), home, "config", "edit")
+	p.wants("EDITING")
+	p.types("maybe\r")
+	// Not by the screen, where a long path is broken into lines.
+	p.wantsWritten("config.toml:4:13: not TOML")
+	p.wantsWritten("1 error, 0 warnings")
+	if got, want := p.waitsForFile(args), "[-u][+1]["+path+"]"; got != want {
+		t.Errorf("the editor got %s, want %s", got, want)
+	}
+	if code := exitCode(p.wait()); code != 1 {
+		t.Errorf("it exits with %d", code)
+	}
+}
+
+// exitCode is that of a program that ended with err.
+func exitCode(err error) int {
+	if err == nil {
+		return 0
+	}
+	if e, ok := errors.AsType[*exec.ExitError](err); ok {
+		return e.ExitCode()
+	}
+	return -1
+}
+
+func TestConfigEditor(t *testing.T) {
+	bin := t.TempDir()
+	fakeEditor(t, bin, "mine", "")
+	fakeEditor(t, bin, "code", "")
+	fakeEditor(t, bin, "writes", "echo 'diff.view = 1' > \"$2\"")
+	fakeEditor(t, bin, "fails", "exit 3")
+	for _, tt := range []struct {
+		name, file     string
+		env            []string
+		code           int
+		stdout, stderr string
+		ran            string
+	}{
+		{"none", "", nil, 1, "", "rexiew: no editor: set open.editor in config.toml, or $EDITOR\n", ""},
+		{"the setting", "open.editor = 'mine {file}'\n", nil, 0, "config.toml has no mistakes\n", "", "mine"},
+		{"the environment first", "open.editor = 'fails'\n", []string{"EDITOR=mine"}, 0, "config.toml has no mistakes\n", "", "mine"},
+		{"one with a window", "", []string{"EDITOR=code"}, 0, "if code is still open, run rexiew config check after saving\n", "", "code"},
+		{"a mistake", "", []string{"EDITOR=writes"}, 1, "config.toml:1:13: diff.view: must be text in quotes, not 1\n", "", "writes"},
+		{"one that fails", "", []string{"EDITOR=fails"}, 1, "config.toml\n", "rexiew: fails: exit status 3\n", "fails"},
+		{"one that is not there", "", []string{"EDITOR=gone"}, 1, "", "rexiew: gone is not installed\n", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			path := filepath.Join(home, "rexiew", config.FileName)
+			if tt.file != "" {
+				if _, err := config.Init(path); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(tt.file), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			env := append([]string{"PATH=" + bin + ":/usr/bin:/bin", "XDG_CONFIG_HOME=" + home}, tt.env...)
+			var stdout, stderr bytes.Buffer
+			if code := Run([]string{"config", "edit"}, env, &stdout, &stderr); code != tt.code {
+				t.Errorf("exit code %d, want %d", code, tt.code)
+			}
+			check(t, "stdout", stdout.String(), tt.stdout)
+			check(t, "stderr", stderr.String(), tt.stderr)
+			if tt.ran == "" {
+				if _, err := os.Lstat(path); err == nil && tt.file == "" {
+					t.Error("a file was made with nothing to edit it")
+				}
+				return
+			}
+			// One with a window is not waited for, and may only just begin.
+			if args, _ := inFile(filepath.Join(bin, tt.ran+".args")); !strings.Contains(args, path) {
+				t.Errorf("the editor got %q", args)
+			}
+		})
+	}
+}
+
+// TestProgramConfigWritten writes to the config file by hand while rexiew runs:
+// keys, an editor, a mistake and its correction.
+func TestProgramConfigWritten(t *testing.T) {
+	t.Parallel()
+	bin := t.TempDir()
+	args := fakeEditor(t, bin, "ed", "")
+	p := startProgram(t, repository(t), nil)
+	p.wants("good morning", ", settings")
+	gittest.Write(t, p.home, configFile, "[keys]\nsettings = [\"X\"]\n[open]\neditor = \"window "+bin+"/ed\"\n[diff]\nwrap = 1\n")
+	p.wants("● config: 1 error", "X settings")
+	p.types("X")
+	p.wants("config.toml has 1 error; this is not used:", "diff.wrap: must be true or false")
+	p.types("\x1b")
+	p.gone("diff.wrap")
+	gittest.Write(t, p.home, configFile, "[open]\neditor = \""+bin+"/ed\"\n")
+	p.gone("config: 1 error")
+	p.wants(", settings")
+	p.types("e")
+	if got := p.waitsForFile(args); !strings.Contains(got, "[") {
+		t.Errorf("the editor got %q", got)
+	}
+	p.wants("good morning", "Changes (1)")
+	p.types("jq")
 	p.ends()
 }

@@ -162,6 +162,9 @@ func editConfig(path string, env xdg.Env, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "rexiew: %s\n", text.Clean(err.Error()).Line())
 		return exitError
 	}
+	if errNoEditor != nil {
+		return fail(fmt.Errorf("%w; the file is %s", errNoEditor, text.Name(path)))
+	}
 	// open.editor comes last, other than for the files under review: it is for
 	// going to a line, and often one that does not wait for the file to close.
 	s := editor.Sources{Visual: env.Get("VISUAL"), Editor: env.Get("EDITOR")}

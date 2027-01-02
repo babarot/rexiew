@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -53,6 +54,9 @@ type itself struct {
 // wait for that lock by a fake clock, and be past its limit in no time.
 func runItself(t *testing.T, test string, rows uint16, env, value string) *itself {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the terminal of this test is one of Unix; the tests of the app have one")
+	}
 	t.Setenv(env, value)
 	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(stop)

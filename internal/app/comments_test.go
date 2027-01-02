@@ -1,16 +1,15 @@
 package app
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
-
-	"github.com/creack/pty"
 
 	"github.com/babarot/rexiew/internal/gittest"
 )
@@ -18,13 +17,18 @@ import (
 // commentFiles are the files that hold comments in a home.
 func commentFiles(t *testing.T, home string) []string {
 	t.Helper()
-	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return strings.Contains(f, ".sent.json") })
+	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return strings.Contains(f, ".sent.json") || isSendLock(f) })
+}
+
+// isSendLock tells whether a file is the lock of a send, which stays on Windows.
+func isSendLock(path string) bool {
+	return runtime.GOOS == "windows" && strings.HasSuffix(path, ".sending")
 }
 
 // sentFiles are the files with the comments that were sent.
 func sentFiles(t *testing.T, home string) []string {
 	t.Helper()
-	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return !strings.Contains(f, ".sent.json") })
+	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return !strings.Contains(f, ".sent.json") || isSendLock(f) })
 }
 
 func allCommentFiles(t *testing.T, home string) []string {
@@ -99,7 +103,7 @@ func TestCommentsOfTwo(t *testing.T) {
 	a.ends()
 	b.ends()
 
-	p := startAt(t, dir, home)
+	p := startWith(t, []string{asTest}, dir, home, "--debug")
 	p.wants("2 unsent comments are back", "of the first", "of the second")
 	p.types("QQ")
 	p.ends()
@@ -112,18 +116,10 @@ func TestCommentsOfTwo(t *testing.T) {
 // however the program ended.
 func TestDraftKept(t *testing.T) {
 	t.Parallel()
-	send := func(s syscall.Signal) func(*program) {
-		return func(p *program) {
-			if err := p.cmd.Process.Signal(s); err != nil {
-				p.t.Fatal(err)
-			}
-		}
-	}
-	for name, end := range map[string]func(*program){
-		"ctrl+c":    func(p *program) { p.types("\x03") },
-		"terminate": send(syscall.SIGTERM),
-		"hangup":    send(syscall.SIGHUP),
-	} {
+	ends := maps.Clone(fromOutside)
+	delete(ends, "interrupt") // it is a key while a comment is being written
+	ends["ctrl+c"] = func(p *program) { p.types("\x03") }
+	for name, end := range ends {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir, home := repository(t), t.TempDir()
@@ -213,14 +209,12 @@ func TestDraftKeptWithoutTerminal(t *testing.T) {
 	read := sync.OnceFunc(p.mu.Unlock)
 	defer read()
 	for n := range 60 {
-		if err := pty.Setsize(p.pty, &pty.Winsize{Cols: uint16(120 + n%2*50), Rows: uint16(30 + n%3*10)}); err != nil {
+		if err := p.pty.resize(120+n%2*50, 30+n%3*10); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if err := p.cmd.Process.Signal(syscall.SIGTERM); err != nil {
-		t.Fatal(err)
-	}
+	p.terminates()
 	kept := func() bool {
 		for _, f := range commentFiles(t, home) {
 			if b, err := os.ReadFile(f); err == nil && strings.Contains(string(b), "not finished") {

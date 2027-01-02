@@ -3,7 +3,6 @@
 package xdg
 
 import (
-	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +18,7 @@ type Env []string
 // does for a program started with this environment, and empty when none is.
 func (e Env) Get(key string) string {
 	for _, kv := range slices.Backward(e) {
-		if v, ok := strings.CutPrefix(kv, key+"="); ok {
+		if name, v, ok := strings.Cut(kv, "="); ok && SameName(name, key) {
 			return v
 		}
 	}
@@ -27,42 +26,38 @@ func (e Env) Get(key string) string {
 }
 
 // StateDir is where rexiew keeps what it remembers and its log:
-// $XDG_STATE_HOME/rexiew, or ~/.local/state/rexiew.
+// $XDG_STATE_HOME/rexiew, or ~/.local/state/rexiew, which is
+// %LocalAppData%\rexiew on Windows.
 func StateDir(env Env) (string, error) {
-	return under(env, "XDG_STATE_HOME", ".local", "state")
+	return under(env, "XDG_STATE_HOME", stateHome)
 }
 
 // ConfigDir is where the user's settings are: $XDG_CONFIG_HOME/rexiew, or
-// ~/.config/rexiew.
+// ~/.config/rexiew, which is %AppData%\rexiew on Windows.
 func ConfigDir(env Env) (string, error) {
-	return under(env, "XDG_CONFIG_HOME", ".config")
+	return under(env, "XDG_CONFIG_HOME", configHome)
 }
 
 // ConfigHome is where every program has its settings: $XDG_CONFIG_HOME, or
-// ~/.config.
+// ~/.config, which is %AppData% on Windows.
 func ConfigHome(env Env) (string, error) {
-	return base(env, "XDG_CONFIG_HOME", ".config")
+	return base(env, "XDG_CONFIG_HOME", configHome)
 }
 
 // under is rexiew's directory in the base directory.
-func under(env Env, key string, def ...string) (string, error) {
-	d, err := base(env, key, def...)
+func under(env Env, key string, def func(Env) (string, error)) (string, error) {
+	d, err := base(env, key, def)
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(d, dir), nil
 }
 
-// base is the directory the variable names, or the default, given below the
-// home directory. The XDG specification has a relative path in the variable
+// base is the directory the variable names, or the default of the system. The XDG specification has a relative path in the variable
 // ignored.
-func base(env Env, key string, def ...string) (string, error) {
+func base(env Env, key string, def func(Env) (string, error)) (string, error) {
 	if d := env.Get(key); filepath.IsAbs(d) {
 		return d, nil
 	}
-	home := env.Get("HOME")
-	if !filepath.IsAbs(home) {
-		return "", errors.New("$HOME is not set to an absolute path")
-	}
-	return filepath.Join(append([]string{home}, def...)...), nil
+	return def(env)
 }

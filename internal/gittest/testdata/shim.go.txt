@@ -1,0 +1,40 @@
+// This is what a program of a test is on Windows, where a script is none: it runs
+// the script beside it, which has its name without .exe, with the sh of Git.
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+var sh string // set when it is built
+
+func main() {
+	self, err := os.Executable()
+	if err != nil {
+		fail(err)
+	}
+	// The sh takes a quote in an argument for one of its own, so it gets them another
+	// way, quoted for it: funcs takes them from there.
+	var args strings.Builder
+	for _, a := range os.Args[1:] {
+		args.WriteString(" '" + strings.ReplaceAll(a, "'", `'\''`) + "'")
+	}
+	cmd := exec.Command(sh, filepath.ToSlash(strings.TrimSuffix(self, ".exe")))
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	// The programs a script uses come last, after those of the test.
+	cmd.Env = append(os.Environ(), "SHIM_ARGS="+args.String(), "PATH="+os.Getenv("PATH")+";"+filepath.Dir(sh))
+	if err := cmd.Run(); cmd.ProcessState != nil {
+		os.Exit(cmd.ProcessState.ExitCode())
+	} else if err != nil {
+		fail(err)
+	}
+}
+
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, "shim:", err)
+	os.Exit(126)
+}

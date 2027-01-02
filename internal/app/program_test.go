@@ -4,21 +4,18 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
-	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
 	vt "charm.land/cvt"
-	"github.com/charmbracelet/x/term"
-	"github.com/creack/pty"
 
 	"github.com/babarot/rexiew/internal/gittest"
 )
@@ -45,12 +42,35 @@ func testMain(m *testing.M) int {
 		return 1
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	binary = filepath.Join(dir, "rexiew")
+	binary = filepath.Join(dir, "rexiew.exe") // the name it has to have on Windows
 	if out, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "go build: %v\n%s", err, out)
 		return 1
 	}
 	return m.Run()
+}
+
+// stacksEnv names the file in which a rexiew that is this test binary tells what it
+// does, once there is another beside it with the ending .ask.
+const stacksEnv = "REXIEW_TEST_STACKS"
+
+func tellStacks(path string) {
+	for path != "" {
+		time.Sleep(100 * time.Millisecond)
+		if _, err := os.Stat(path + ".ask"); err == nil {
+			b := make([]byte, 1<<20)
+			_ = os.WriteFile(path, b[:runtime.Stack(b, true)], 0o600)
+			return
+		}
+	}
+}
+
+// stuck is what the program does, if it can tell.
+func (p *program) stuck() string {
+	_ = os.WriteFile(p.stacks+".ask", nil, 0o600)
+	time.Sleep(2 * time.Second)
+	b, _ := os.ReadFile(p.stacks)
+	return string(b)
 }
 
 // repository has one file, which was never committed.
@@ -64,12 +84,13 @@ func repository(t *testing.T) string {
 
 // program is rexiew, running in a terminal of its own.
 type program struct {
-	t      *testing.T
-	cmd    *exec.Cmd
-	pty    *os.File
-	before *term.State // of the terminal
-	home   string
-	tmp    string // of this run alone
+	t    *testing.T
+	cmd  *exec.Cmd
+	pty  *terminal
+	home string
+	tmp  string // of this run alone
+
+	stacks string // see stacksEnv
 
 	mu  sync.Mutex
 	emu *vt.Emulator
@@ -97,41 +118,43 @@ func startAt(t *testing.T, dir, home string, args ...string) *program {
 func startWith(t *testing.T, env []string, dir, home string, args ...string) *program {
 	t.Helper()
 	p := &program{t: t, home: home, tmp: t.TempDir(), emu: vt.NewEmulator(120, 30)}
-	master, slave, err := pty.Open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.pty = master
-	if err := pty.Setsize(master, &pty.Winsize{Cols: 120, Rows: 30}); err != nil {
-		t.Fatal(err)
-	}
-	if p.before, err = term.GetState(slave.Fd()); err != nil {
-		t.Fatal(err)
-	}
 	program := binary
 	if slices.ContainsFunc(env, func(s string) bool { return strings.HasPrefix(s, releaseEnv+"=") }) {
+		var err error
 		if program, err = os.Executable(); err != nil {
 			t.Fatal(err)
 		}
 	}
 	p.cmd = exec.Command(program, args...)
 	p.cmd.Dir = dir
-	p.cmd.Env = []string{"PATH=" + gittest.Env(t).Get("PATH"), "HOME=" + p.home, "TMPDIR=" + p.tmp,
+	p.cmd.Env = []string{"PATH=" + gittest.Env(t).Get("PATH"),
 		"TERM=xterm-256color", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1"}
+	p.cmd.Env = append(p.cmd.Env, homeEnv(t, p.home, p.tmp)...)
 	p.cmd.Env = append(p.cmd.Env, noWayOut(t)...)
 	p.cmd.Env = append(p.cmd.Env, env...) // the last of two counts
-	p.cmd.Stdin, p.cmd.Stdout, p.cmd.Stderr = slave, slave, slave
-	p.cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
-	if err := p.cmd.Start(); err != nil {
+	p.stacks = filepath.Join(t.TempDir(), "stacks")
+	p.cmd.Env = append(p.cmd.Env, stacksEnv+"="+p.stacks)
+	// A race that the detector finds is told on the screen, which rexiew draws over.
+	races := filepath.Join(t.TempDir(), "race")
+	p.cmd.Env = append(p.cmd.Env, `GORACE=log_path="`+races+`"`)
+	t.Cleanup(func() {
+		found, _ := filepath.Glob(races + "*")
+		for _, f := range found {
+			b, _ := os.ReadFile(f)
+			t.Errorf("%s", b)
+		}
+	})
+	var err error
+	if p.pty, err = startIn(p.cmd, 120, 30); err != nil {
 		t.Fatal(err)
 	}
 
 	var pipes sync.WaitGroup
-	pipes.Go(func() { _, _ = io.Copy(master, p.emu) }) // what the terminal answers
+	pipes.Go(func() { _, _ = io.Copy(p.pty, p.emu) }) // what the terminal answers
 	pipes.Go(func() {
 		b := make([]byte, 32<<10)
 		for {
-			n, err := master.Read(b)
+			n, err := p.pty.Read(b)
 			p.mu.Lock()
 			_, _ = p.emu.Write(b[:n])
 			p.out.Write(b[:n])
@@ -146,9 +169,7 @@ func startWith(t *testing.T, env []string, dir, home string, args ...string) *pr
 			_ = p.cmd.Process.Kill()
 			_ = p.cmd.Wait()
 		}
-		// Held open until here, to look at how the terminal was left.
-		_ = slave.Close()
-		_ = master.Close()
+		p.pty.close()
 		if in, ok := p.emu.InputPipe().(io.Closer); ok {
 			_ = in.Close() // ends the copy of its answers
 		}
@@ -204,59 +225,32 @@ func (p *program) types(s string) {
 // wait waits for the program to end by itself.
 func (p *program) wait() error {
 	p.t.Helper()
-	stuck := time.AfterFunc(patience, func() { _ = p.cmd.Process.Kill() })
+	stuck := time.AfterFunc(patience, func() {
+		if s := p.stuck(); s != "" {
+			p.t.Logf("it does not end:\n%s", s)
+		}
+		_ = p.cmd.Process.Kill()
+	})
 	defer stuck.Stop()
 	return p.cmd.Wait()
-}
-
-var modes = regexp.MustCompile(`\x1b\[\?([0-9;]+)([hl])`)
-
-// modesLeft tells which modes of the terminal are not as they were before.
-func (p *program) modesLeft() []string {
-	on := map[string]bool{}
-	for _, m := range modes.FindAllStringSubmatch(p.written(), -1) {
-		for mode := range strings.SplitSeq(m[1], ";") {
-			on[mode] = m[2] == "h"
-		}
-	}
-	const cursor, wrap, altScreen, mouse, focus, scheme = "25", "7", "1049", "1002", "1004", "2031"
-	var wrong []string
-	for mode, is := range on {
-		if is != (mode == cursor || mode == wrap) { // the two a shell has on
-			wrong = append(wrong, fmt.Sprintf("mode %s was left %v", mode, is))
-		}
-	}
-	for _, mode := range []string{cursor, altScreen, mouse, focus, scheme} {
-		if _, ok := on[mode]; !ok {
-			wrong = append(wrong, fmt.Sprintf("mode %s was never set", mode))
-		}
-	}
-	return wrong
 }
 
 // ends waits for the program to end well, and looks at what it left.
 func (p *program) ends() {
 	p.t.Helper()
 	if err := p.wait(); err != nil {
-		p.t.Fatalf("it ended with %v:\n%s", err, p.screen())
+		p.t.Fatalf("it ended with %v:\n%s\nthe log:\n%s", err, p.screen(), p.log())
 	}
 	if files, err := os.ReadDir(p.tmp); err != nil || len(files) > 0 {
 		p.t.Errorf("it left the files %v, %v", files, err)
 	}
 	// The last of what it wrote can take a moment to arrive.
-	wrong := p.modesLeft()
-	for until := time.Now().Add(patience); len(wrong) > 0 && time.Now().Before(until); wrong = p.modesLeft() {
+	wrong := p.pty.left(p)
+	for until := time.Now().Add(patience); len(wrong) > 0 && time.Now().Before(until); wrong = p.pty.left(p) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	for _, s := range wrong {
 		p.t.Error(s)
-	}
-	after, err := term.GetState(p.pty.Fd())
-	if err != nil {
-		p.t.Fatal(err)
-	}
-	if !reflect.DeepEqual(after, p.before) {
-		p.t.Errorf("the terminal was %+v and is %+v", p.before, after)
 	}
 }
 
@@ -288,7 +282,7 @@ func TestProgram(t *testing.T) {
 	p.wants("esc close")
 	p.types("q")
 	p.wants("q quit")
-	if err := pty.Setsize(p.pty, &pty.Winsize{Cols: 50, Rows: 20}); err != nil {
+	if err := p.pty.resize(50, 20); err != nil {
 		t.Fatal(err)
 	}
 	p.wants("z files")
@@ -353,19 +347,9 @@ func TestProgramScopes(t *testing.T) {
 // TestProgramEnds ends it in every way there is from outside.
 func TestProgramEnds(t *testing.T) {
 	t.Parallel()
-	send := func(s os.Signal) func(*program) {
-		return func(p *program) {
-			if err := p.cmd.Process.Signal(s); err != nil {
-				p.t.Fatal(err)
-			}
-		}
-	}
-	for name, end := range map[string]func(*program){
-		"ctrl+c":    func(p *program) { p.types("\x03") },
-		"interrupt": send(os.Interrupt),
-		"terminate": send(syscall.SIGTERM),
-		"hangup":    send(syscall.SIGHUP),
-	} {
+	ends := maps.Clone(fromOutside)
+	ends["ctrl+c"] = func(p *program) { p.types("\x03") }
+	for name, end := range ends {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p := startProgram(t, repository(t), nil)
@@ -385,7 +369,8 @@ func TestProgramDoesNotStart(t *testing.T) {
 	if err := p.wait(); err == nil {
 		t.Error("it ended well outside of a repository")
 	}
-	if strings.Contains(p.written(), "\x1b") {
+	// A pseudo console writes some of its own.
+	if s := p.written(); strings.Contains(s, "\x1b[?1049h") || runtime.GOOS != "windows" && strings.Contains(s, "\x1b") {
 		t.Errorf("it opened the screen: %q", p.written())
 	}
 }
@@ -402,4 +387,52 @@ func TestProgramWithMistakes(t *testing.T) {
 	}
 	p.types("q")
 	p.ends()
+}
+
+// waitsForFile waits until there is something in a file.
+func (p *program) waitsForFile(path string) string {
+	p.t.Helper()
+	s, ok := inFile(path)
+	if !ok {
+		p.t.Fatalf("there is no %s; the screen is\n%s", path, p.screen())
+	}
+	return s
+}
+
+// inFile is what is in a file once there is something, or false when that never
+// comes.
+func inFile(path string) (string, bool) {
+	for until := time.Now().Add(patience); time.Now().Before(until); time.Sleep(5 * time.Millisecond) {
+		if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
+			return string(b), true
+		}
+	}
+	return "", false
+}
+
+// TestProgramSearch searches the files of a real repository.
+func TestProgramSearch(t *testing.T) {
+	t.Parallel()
+	dir := repository(t)
+	gittest.Write(t, dir, ".gitignore", "secret.go\n")
+	gittest.Write(t, dir, "secret.go", "// morning in a file that is ignored\n")
+	gittest.Write(t, dir, "parting.go", "package main\n\n// Later in the morning.\nconst bye = 1\n")
+	p := startProgram(t, dir, nil, "--debug")
+	p.wants("Changes (3)")
+	p.types("/part")
+	p.wants("files 1 ", "Later in the")
+	p.types("\t\x15morning")
+	p.wants("code 2", "greeting.go  1", "parting.go  1")
+	p.types("\x1b[B\r")
+	p.wants("parting.go  +4 -0", "tab ")
+	p.types("\x06")
+	p.wants("find  morning", "1/1")
+	p.types("\x1b")
+	p.gone("find  morning") // a key right behind the escape would be one with alt
+	p.types(":1\r")
+	p.types("q")
+	p.ends()
+	if l := p.log(); strings.Contains(l, "morning") || strings.Contains(l, "part") {
+		t.Errorf("the words are in the log:\n%s", l)
+	}
 }
