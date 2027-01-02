@@ -42,6 +42,13 @@ func TestInUse(t *testing.T) {
 				put(t, a, "old")
 				put(t, b, "new")
 				let := hold(t, a, share)
+				for range 3 {
+					f, err := os.Open(a)
+					t.Logf("opened at once: %v", err)
+					if err == nil {
+						_ = f.Close()
+					}
+				}
 				begun := time.Now()
 				if err := do(a, b); err == nil || !inUse(err) {
 					t.Errorf("held for long it gives %v", err)

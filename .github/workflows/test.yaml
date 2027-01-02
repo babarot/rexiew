@@ -43,6 +43,7 @@ jobs:
   windows:
     name: windows (${{ matrix.os }})
     strategy:
+      fail-fast: false # each of them tells something of its own
       matrix:
         include:
           - os: windows-2025
