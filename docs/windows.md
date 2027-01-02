@@ -1,6 +1,11 @@
 # rexiew on Windows
 
-rexiew runs in a Rex server on Windows, on x64 and Arm. This is new: it is tested with a real Rex on each change, but with a small program in the place of the agent. If something goes wrong, please open an [issue](https://github.com/babarot/rexiew/issues).
+rexiew runs in a Rex server on Windows, on x64 and Arm. This is new: it is tested with a real Rex on each change, but with a small program in the place of the agent, and the key was not tried in the Rex app. If rexiew does not list your agent, `y` copies the comments for you to paste. If something goes wrong, please open an [issue](https://github.com/babarot/rexiew/issues).
+
+How you open it depends on where the Rex app runs:
+
+- With the app on this Windows machine, add rexiew to Rex as below, and use the key.
+- With the app on another machine, such as a Mac, the key does not work for a session on Windows. Run `rexiew` in a pane beside the agent, and leave out `rexiew install`.
 
 ## Install
 
