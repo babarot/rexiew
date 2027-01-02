@@ -62,7 +62,7 @@ func TestConfigCheck(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run(append([]string{"config"}, tt.args...), tt.env, &stdout, &stderr); code != tt.code {
+			if code := Run(append([]string{"config"}, tt.args...), append(tt.env, allowed...), &stdout, &stderr); code != tt.code {
 				t.Errorf("exit code %d, want %d", code, tt.code)
 			}
 			check(t, "stdout", stdout.String(), tt.stdout)

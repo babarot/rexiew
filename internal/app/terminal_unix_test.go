@@ -16,6 +16,12 @@ import (
 	"github.com/creack/pty"
 )
 
+// allowed is what rexiew needs in its environment to run at all.
+var allowed []string
+
+// homeName is the variable that is named when there is no home.
+const homeName = "$HOME"
+
 // homeEnv has rexiew keep its files in home and tmp.
 func homeEnv(_ *testing.T, home, tmp string) []string {
 	return []string{"HOME=" + home, "TMPDIR=" + tmp}

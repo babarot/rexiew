@@ -44,7 +44,7 @@ func TestProgramSettings(t *testing.T) {
 	p.types("\x1b")
 	p.wants("● 2 settings not saved")
 	p.types(",s")
-	p.wants("saved 2 settings to ~/" + configFile)
+	p.wants("saved 2 settings to " + filepath.Join("~", configFile))
 	p.configIs("#:schema", "[panes]\nframe = \"square\"", "[file_list]\nposition = \"left\"")
 	other.wants("┌")
 	other.gone("not saved")
@@ -78,7 +78,7 @@ func TestProgramSettingsByLink(t *testing.T) {
 	p.types(",jjjjjls")
 	p.wants("saved 1 setting to")
 	p.configIs("# mine\n[diff]\nwrap = false # long lines\n")
-	if to, err := os.Readlink(link); err != nil || to != "../../dotfiles/rexiew.toml" {
+	if to, err := os.Readlink(link); err != nil || filepath.ToSlash(to) != "../../dotfiles/rexiew.toml" {
 		t.Errorf("the link leads to %q, %v", to, err)
 	}
 	p.types("jq")

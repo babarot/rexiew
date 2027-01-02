@@ -2,6 +2,11 @@ package app
 
 import (
 	"bytes"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/babarot/rexiew/internal/gittest"
@@ -15,7 +20,7 @@ func TestPaneClosed(t *testing.T) {
 	dir, home := repository(t), t.TempDir()
 	p := startAt(t, dir, home)
 	p.comments("the first")
-	p.types("jjc")
+	p.types("jjjc")
 	p.wants("greeting.go:3", "enter save")
 	p.types("not finished")
 	p.wants("not finished")
@@ -59,9 +64,40 @@ func TestNoEditor(t *testing.T) {
 	p.ends()
 
 	var stdout, stderr bytes.Buffer
-	env := append(gittest.Env(t), "EDITOR=notepad", "XDG_CONFIG_HOME="+t.TempDir(), "REXIEW_WINDOWS_PREVIEW=1")
+	env := append(gittest.Env(t), "EDITOR=notepad", "XDG_CONFIG_HOME="+t.TempDir(), previewEnv+"=1")
 	if code := Run([]string{"config", "edit"}, env, &stdout, &stderr); code != exitError {
 		t.Errorf("exit code %d", code)
 	}
 	check(t, "stderr", stderr.String(), "config.toml")
+}
+
+// TestReplyByFile has the agent reply as the review tells it to, and the open
+// rexiew show what it said.
+func TestReplyByFile(t *testing.T) {
+	t.Parallel()
+	dir, home := repository(t), t.TempDir()
+	s := newSession(t, 1)
+	s.agent("b1", dir)
+	p := s.start(dir, home)
+	p.comments("which morning")
+	p.types("s")
+	p.wants("sent 1 comment to claude")
+	p.noneUnsent()
+	review := s.read("paste.1")
+	id := regexp.MustCompile(`Reply ID: ([A-Z2-7]{8}\.1)`).FindStringSubmatch(review)
+	if id == nil || !strings.Contains(review, "rexiew reply --file <path> <reply ID>") || strings.Contains(review, "<<") {
+		t.Fatalf("the review does not tell how to reply:\n%s", review)
+	}
+	gittest.Write(t, home, "the reply & 朝.md", "`word` is %PATH%, of the 朝\r\n")
+	cmd := exec.Command(binary, "reply", "--file", filepath.Join(home, "the reply & 朝.md"), id[1])
+	cmd.Dir = dir
+	cmd.Env = append(slices.Clone(p.cmd.Env), "REX_BLOCK=b1")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	p.wants("replied  which morning")
+	p.types("Cjjl")
+	p.wants("`word` is %PATH%, of the 朝")
+	p.types("qq")
+	p.ends()
 }

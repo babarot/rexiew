@@ -89,10 +89,10 @@ func TestReply(t *testing.T) {
 		stdout, stderr string
 		said           string // what is saved by it
 	}{
-		{name: "help", args: []string{"--help"}, stderr: "<<'EOF'"},
+		{name: "help", args: []string{"--help"}, stderr: "rexiew reply --file <path> <ID>"},
 		{name: "no ID", in: "x", code: 2, stderr: "needs the ID"},
 		{name: "a number alone", args: []string{"1"}, in: "x", code: 2, stderr: "K7QM2XRA.2"},
-		{name: "the text as an argument", args: []string{r.ref, "SECRET"}, in: "x", code: 2, stderr: "standard input"},
+		{name: "the text as an argument", args: []string{r.ref, "SECRET"}, in: "x", code: 2, stderr: "only the ID"},
 		{name: "an unknown flag", args: []string{"--nope", r.ref}, in: "x", code: 2, stderr: "-nope"},
 		{name: "empty", args: []string{r.ref}, code: 2, stderr: "empty"},
 		{name: "nothing to see", args: []string{r.ref}, in: " \n\x1b\n", code: 2, stderr: "empty"},
@@ -103,7 +103,7 @@ func TestReply(t *testing.T) {
 		{name: "no pane", args: []string{r.ref}, in: "SECRET", env: noBlock, code: 1, stderr: "REX_BLOCK"},
 		{name: "no repository", args: []string{r.ref}, in: "SECRET", dir: elsewhere, code: 1, stderr: "Worktree:"},
 		{name: "another repository", args: []string{r.ref}, in: "SECRET", dir: other, code: 1, stderr: "Worktree:"},
-		{name: "no home", args: []string{r.ref}, in: "x", env: append(gittest.Env(t), "REX_BLOCK=b1"), code: 1, stderr: "$HOME"},
+		{name: "no home", args: []string{r.ref}, in: "x", env: append(gittest.Env(t), "REX_BLOCK=b1"), code: 1, stderr: homeName},
 		{name: "saved", args: []string{r.ref}, in: "\n  Yes: `x` costs $1.\r\n\n\x1b[31mred\x1b[0m \u202e\xff\n\n", stdout: "saved the reply to " + r.ref + ", which is on a.go:3\n", said: "  Yes: `x` costs $1.\n\n[31mred[0m \ufffd"},
 		{name: "in a folder", args: []string{r.ref}, in: "done", dir: filepath.Join(r.dir, "sub"), stdout: "saved", said: "done"},
 		{name: "as long as can be", args: []string{r.ref}, in: strings.Repeat("y", comment.MaxReplyBytes) + "\n", stdout: "saved", said: strings.Repeat("y", comment.MaxReplyBytes)},
@@ -163,10 +163,10 @@ func TestReplyWithoutText(t *testing.T) {
 // The command is reached from the command line.
 func TestReplyIsACommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"reply", "--help"}, nil, &stdout, &stderr); code != 0 {
+	if code := Run([]string{"reply", "--help"}, allowed, &stdout, &stderr); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	check(t, "stderr", stderr.String(), "rexiew reply <ID>")
+	check(t, "stderr", stderr.String(), "rexiew reply --file <path> <ID>")
 }
 
 func TestReplyFile(t *testing.T) {

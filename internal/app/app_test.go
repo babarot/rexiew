@@ -26,12 +26,12 @@ func TestRun(t *testing.T) {
 		{"unknown command", []string{"nope"}, nil, 2, "", `unknown command "nope"`},
 		{"empty command", []string{""}, nil, 2, "", `unknown command ""`},
 		{"bad log level", nil, append([]string{LevelEnv + "=loud"}, env...), 1, "", `REXIEW_LOG_LEVEL: "loud"`},
-		{"no home", nil, nil, 1, "", "$HOME"},
+		{"no home", nil, nil, 1, "", homeName},
 		{"agent without a block", []string{"--agent"}, nil, 2, "", "needs an argument"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			if code := Run(tt.args, tt.env, &stdout, &stderr); code != tt.code {
+			if code := Run(tt.args, append(tt.env, allowed...), &stdout, &stderr); code != tt.code {
 				t.Errorf("exit code %d, want %d", code, tt.code)
 			}
 			check(t, "stdout", stdout.String(), tt.stdout)

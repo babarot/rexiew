@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -16,13 +17,18 @@ import (
 // commentFiles are the files that hold comments in a home.
 func commentFiles(t *testing.T, home string) []string {
 	t.Helper()
-	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return strings.Contains(f, ".sent.json") })
+	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return strings.Contains(f, ".sent.json") || isSendLock(f) })
+}
+
+// isSendLock tells whether a file is the lock of a send, which stays on Windows.
+func isSendLock(path string) bool {
+	return runtime.GOOS == "windows" && strings.HasSuffix(path, ".sending")
 }
 
 // sentFiles are the files with the comments that were sent.
 func sentFiles(t *testing.T, home string) []string {
 	t.Helper()
-	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return !strings.Contains(f, ".sent.json") })
+	return slices.DeleteFunc(allCommentFiles(t, home), func(f string) bool { return !strings.Contains(f, ".sent.json") || isSendLock(f) })
 }
 
 func allCommentFiles(t *testing.T, home string) []string {

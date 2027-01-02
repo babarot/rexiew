@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -270,6 +271,9 @@ func TestSend(t *testing.T) {
 // run by a shell, and the open rexiew show what it said.
 func TestReplyAsPasted(t *testing.T) {
 	t.Parallel()
+	if runtime.GOOS == "windows" {
+		t.Skip("the command is another one, see TestReplyByFile")
+	}
 	dir, home := repository(t), t.TempDir()
 	s := newSession(t, 1)
 	s.agent("b1", dir)

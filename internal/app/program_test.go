@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -106,6 +107,16 @@ func startWith(t *testing.T, env []string, dir, home string, args ...string) *pr
 	p.cmd.Env = append(p.cmd.Env, homeEnv(t, p.home, p.tmp)...)
 	p.cmd.Env = append(p.cmd.Env, noWayOut(t)...)
 	p.cmd.Env = append(p.cmd.Env, env...) // the last of two counts
+	// A race that the detector finds is told on the screen, which rexiew draws over.
+	races := filepath.Join(t.TempDir(), "race")
+	p.cmd.Env = append(p.cmd.Env, "GORACE=log_path="+races)
+	t.Cleanup(func() {
+		found, _ := filepath.Glob(races + "*")
+		for _, f := range found {
+			b, _ := os.ReadFile(f)
+			t.Errorf("%s", b)
+		}
+	})
 	var err error
 	if p.pty, err = startIn(p.cmd, 120, 30); err != nil {
 		t.Fatal(err)
@@ -326,7 +337,8 @@ func TestProgramDoesNotStart(t *testing.T) {
 	if err := p.wait(); err == nil {
 		t.Error("it ended well outside of a repository")
 	}
-	if strings.Contains(p.written(), "\x1b") {
+	// A pseudo console writes some of its own.
+	if s := p.written(); strings.Contains(s, "\x1b[?1049h") || runtime.GOOS != "windows" && strings.Contains(s, "\x1b") {
 		t.Errorf("it opened the screen: %q", p.written())
 	}
 }

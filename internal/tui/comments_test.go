@@ -806,6 +806,26 @@ func TestQuitDropping(t *testing.T) {
 	})
 }
 
+// TestQuitDroppingWithShift has the terminal tell of shift on its way to the
+// second Q, which is no other key.
+func TestQuitDroppingWithShift(t *testing.T) {
+	t.Parallel()
+	in(t, 170, 40, nil, func(w *world) {
+		w.files(shop()...)
+		w.comments("sum := 0")
+		shift := tea.KeyPressMsg{Code: tea.KeyLeftShift, Mod: tea.ModShift}
+		w.send(shift)
+		w.keys("Q")
+		w.want("Q drop 1 comment and quit")
+		w.send(shift)
+		w.want("Q drop 1 comment and quit")
+		w.keys("Q")
+		if !w.quit {
+			t.Error("it does not quit")
+		}
+	})
+}
+
 // TestEndInTheMiddle keeps what is written when the program ends, also while a
 // save goes on.
 func TestEndInTheMiddle(t *testing.T) {
