@@ -59,6 +59,7 @@ func (r *realRex) opens(dir string, command ...string) pane {
 	if id == "" {
 		r.t.Fatalf("the session %q has no pane", session)
 	}
+	r.t.Cleanup(func() { r.closes(id) })
 	return pane{r, id}
 }
 
@@ -69,7 +70,15 @@ func (p pane) beside(dir string, command ...string) pane {
 	if id == "" {
 		p.t.Fatal("the split gives no pane")
 	}
+	p.t.Cleanup(func() { p.closes(id) })
 	return pane{p.realRex, id}
+}
+
+// closes closes a pane that may be closed already, and waits until its program has
+// let go of the folder that it is in.
+func (*realRex) closes(id string) {
+	_ = exec.Command("rex", "block", "close", id).Run()
+	time.Sleep(500 * time.Millisecond)
 }
 
 func (p pane) types(s string) {
@@ -84,11 +93,10 @@ func (p pane) types(s string) {
 func (p pane) screen() string {
 	out, _ := p.rex(`{"format":"text","trim":true}`, "block", "call", "-b", p.id, "format", "-")
 	var answer struct {
-		Text string `json:"text"`
-		Data string `json:"data"`
+		Content string `json:"content"`
 	}
-	if json.Unmarshal([]byte(out), &answer) == nil && answer.Text+answer.Data != "" {
-		return answer.Text + answer.Data
+	if json.Unmarshal([]byte(out), &answer) == nil {
+		return answer.Content
 	}
 	return out
 }
@@ -174,7 +182,7 @@ func (*realRex) sent(t *testing.T, r *realRex, tree, log string) {
 	agent := r.opens(tree, r.agent, log)
 	agent.wants("the agent is ready")
 	p := agent.beside(tree, binary)
-	p.wants("send → standin")
+	p.wants("→ standin")
 	p.comments()
 	p.types("s")
 	p.wants("sent 1 comment to standin")
@@ -210,7 +218,7 @@ func (*realRex) backInTheShell(t *testing.T, r *realRex, tree, log string) {
 	shell.types("& '" + r.agent + "' '" + log + "'\r")
 	shell.wants("the agent is ready")
 	p := shell.beside(tree, binary)
-	p.wants("send → standin")
+	p.wants("→ standin")
 	p.comments()
 	shell.types("q")
 	shell.wants("the agent has ended")
