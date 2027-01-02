@@ -139,8 +139,9 @@ func TestProgramPR(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// One that was ended can take a moment for it.
-		p.until(fmt.Sprintf("the program %d ends", pid), func() bool { return !gittest.Runs(pid) })
+		if gittest.Runs(pid) {
+			t.Errorf("the program %d still runs", pid)
+		}
 		if !strings.HasPrefix(args, "api graphql ") {
 			t.Errorf("gh was started with %q", args)
 		}

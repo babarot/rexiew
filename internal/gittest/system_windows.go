@@ -162,7 +162,8 @@ func Runs(pid int) bool {
 		return false
 	}
 	defer func() { _ = windows.CloseHandle(h) }()
-	s, err := windows.WaitForSingleObject(h, 0)
+	// One that was ended can take a moment for it.
+	s, err := windows.WaitForSingleObject(h, 2000)
 	return err == nil && s == uint32(windows.WAIT_TIMEOUT)
 }
 

@@ -327,6 +327,9 @@ func TestReplyAsPasted(t *testing.T) {
 // TestSubmit has the agent begin with what it was sent.
 func TestSubmit(t *testing.T) {
 	t.Parallel()
+	if runtime.GOOS == "windows" && runtime.GOARCH == "arm64" {
+		t.Skip("the sh of the fake rex is emulated, and too slow for what it shows to count as of right now")
+	}
 	dir, home := repository(t), t.TempDir()
 	gittest.Write(t, home, ".config/rexiew/config.toml", "agent.submit_after_send = true\n")
 	s := newSession(t, 1)

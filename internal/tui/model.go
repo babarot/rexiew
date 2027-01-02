@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime"
 	"sync"
 	"time"
 
@@ -184,6 +185,9 @@ func (m *model) goOn() tea.Cmd {
 }
 
 func (m *model) take(msg tea.Msg) tea.Cmd {
+	if k, ok := msg.(tea.KeyPressMsg); ok && isModifierAlone(k.Key(), runtime.GOOS) {
+		return nil
+	}
 	switch msg.(type) {
 	case tea.KeyPressMsg, tea.PasteMsg, tea.MouseClickMsg, tea.MouseWheelMsg, tea.WindowSizeMsg:
 		m.steady.on = false // what it does is to be seen
