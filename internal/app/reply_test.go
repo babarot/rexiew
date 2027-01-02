@@ -163,7 +163,7 @@ func TestReplyWithoutText(t *testing.T) {
 // The command is reached from the command line.
 func TestReplyIsACommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"reply", "--help"}, allowed, &stdout, &stderr); code != 0 {
+	if code := Run([]string{"reply", "--help"}, nil, &stdout, &stderr); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
 	check(t, "stderr", stderr.String(), "rexiew reply --file <path> <ID>")

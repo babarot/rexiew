@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -139,7 +140,7 @@ func TestRealRex(t *testing.T) {
 		t.Fatalf("%v: %s", err, out)
 	}
 	t.Log(r.must("", "version"))
-	r.must("", "server", "start", "--env", "PATH", "--env", previewEnv+"=1", "--env", "XDG_STATE_HOME="+filepath.Join(r.dir, "state"), "--env", "XDG_CONFIG_HOME="+filepath.Join(r.dir, "config"))
+	r.must("", "server", "start", "--env", "PATH", "--env", "XDG_STATE_HOME="+filepath.Join(r.dir, "state"), "--env", "XDG_CONFIG_HOME="+filepath.Join(r.dir, "config"))
 	t.Cleanup(func() {
 		if out, err := exec.Command("rex", "server", "stop").CombinedOutput(); err != nil {
 			t.Errorf("%v: %s", err, out)
@@ -156,6 +157,7 @@ func TestRealRex(t *testing.T) {
 			p.must("", "do", "-s", p.id, "-b", p.id, "--origin", "key", "-e",
 				`rex.call("block.close", { session_id = rex.args.session, block_id = rex.args.block })`, "session="+p.session(), "block="+p.id)
 		}),
+		"installed": r.installed,
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := *r
@@ -166,6 +168,71 @@ func TestRealRex(t *testing.T) {
 			gittest.Write(t, tree, "greeting.go", "package main\n\nconst word = \"good morning\"\n")
 			test(t, &r, tree, filepath.Join(t.TempDir(), "log"))
 		})
+	}
+}
+
+// installed has rexiew add itself to Rex, and the action of its key open and close
+// it, also after Rex has read its settings again.
+func (*realRex) installed(t *testing.T, r *realRex, tree, _ string) {
+	// Not in a folder for temporary files, where it would not add itself.
+	dir, err := os.MkdirTemp(".", "b 日本 & %PATH% ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err = filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	program := filepath.Join(dir, "rexiew.exe")
+	b, err := os.ReadFile(binary)
+	if err == nil {
+		err = os.WriteFile(program, b, 0o700)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	does := func(command string) {
+		t.Helper()
+		out, err := exec.CommandContext(t.Context(), program, command).CombinedOutput()
+		t.Logf("%s", out)
+		if err != nil {
+			t.Fatalf("rexiew %s: %v", command, err)
+		}
+		t.Logf("%s", r.must("", "config", "check"))
+		r.must("", "config", "reload")
+	}
+	does("install")
+	t.Cleanup(func() { does("uninstall") })
+
+	shell := r.opens(t.TempDir(), "pwsh.exe", "-NoLogo", "-NoProfile")
+	shell.wants("PS ")
+	shell.types(`function prompt { "$([char]27)]7;$(([uri]$PWD.Path).AbsoluteUri)$([char]7)at $(Split-Path -Leaf $PWD)> " }` + "\r")
+	shell.types("cd '" + tree + "'\r")
+	shell.wants("at " + filepath.Base(tree) + ">")
+	t.Log(shell.must("", "block", "call", "-b", shell.id, "pwd"))
+	panes := func() []string {
+		ids := blockID.FindAllString(shell.must("", "api", "call", "-s", shell.id, "session.view"), -1)
+		slices.Sort(ids)
+		return slices.Compact(ids)
+	}
+	press := func() {
+		t.Helper()
+		t.Log(shell.must("", "do", "rexiew_toggle", "-s", shell.id, "-b", shell.id, "--origin", "key", "--json"))
+	}
+	for range 2 {
+		press()
+		i := slices.IndexFunc(panes(), func(id string) bool { return id != shell.id })
+		if i < 0 {
+			t.Fatal("the key opens nothing")
+		}
+		pane{r, panes()[i]}.wants("good morning")
+		time.Sleep(11 * time.Second) // until then any pane counts as rexiew
+		r.must("", "config", "reload")
+		press()
+		if left := panes(); len(left) != 1 {
+			t.Fatalf("the key does not close it: there are %q", left)
+		}
 	}
 }
 

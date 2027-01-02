@@ -16,9 +16,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// allowed is what rexiew needs in its environment to run at all.
-var allowed = []string{previewEnv + "=1"}
-
 // homeName is the variable that is named when there is no home.
 const homeName = "%USERPROFILE%"
 
@@ -35,7 +32,7 @@ const (
 // Unix, where the tests look for them.
 func homeEnv(t *testing.T, home, tmp string) []string {
 	t.Helper()
-	return []string{"USERPROFILE=" + home, "TMP=" + tmp, "TEMP=" + tmp, "SystemRoot=" + os.Getenv("SystemRoot"), previewEnv + "=1",
+	return []string{"USERPROFILE=" + home, "TMP=" + tmp, "TEMP=" + tmp, "SystemRoot=" + os.Getenv("SystemRoot"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"), "XDG_STATE_HOME=" + filepath.Join(home, ".local", "state")}
 }
 
